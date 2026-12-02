@@ -1,0 +1,88 @@
+name: CI-CD Docker
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set image variables
+        run: |
+          echo "OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+          echo "REPO=$(echo '${{ github.event.repository.name }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+          echo "S3_REPO=${{ github.event.repository.name }}" >> $GITHUB_ENV
+          echo "IMAGE_TAG=ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/$(echo '${{ github.event.repository.name }}' | tr '[:upper:]' '[:lower:]'):latest" >> $GITHUB_ENV
+
+      - name: Login to GHCR
+        run: echo "${{ secrets.TOKEN_GITHUB }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Build Docker Image
+        run: |
+          docker build -t $IMAGE_TAG .
+
+      - name: Push Docker Image
+        run: |
+          for i in 1 2 3; do
+            docker push $IMAGE_TAG && break
+            echo "Reintentando push en 10 segundos..."
+            sleep 10
+          done
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Deploy on EC2 via SSM
+        run: |
+          CONTAINER_NAME="$REPO"
+          NGINX_CONF_PATH="/home/ec2-user/nginx/services/$REPO.conf"
+
+          aws ssm send-command \
+            --instance-ids "${{ secrets.EC2_INSTANCE_ID_LINUX }}" \
+            --document-name "AWS-RunShellScript" \
+            --parameters "commands=[
+
+              \"echo '${{ secrets.TOKEN_GITHUB }}' | docker login ghcr.io -u robsupertd --password-stdin\",
+
+              \"docker stop $CONTAINER_NAME || true\",
+              \"docker rm -f $CONTAINER_NAME || true\",
+              \"docker rmi $IMAGE_TAG || true\",
+              \"docker pull $IMAGE_TAG\",
+
+              \"mkdir -p /home/ec2-user/nginx/services\",
+              \"mkdir -p /home/ec2-user/apps-config/$CONTAINER_NAME\",
+
+              \"rm -rf /home/ec2-user/apps-config/$CONTAINER_NAME/appsettings.json\",
+
+              \"aws s3 cp s3://pdn-artifacts-super/$S3_REPO/appsettings.json /home/ec2-user/apps-config/$CONTAINER_NAME/appsettings.json --region ${{ secrets.AWS_REGION }} || { echo 'ERROR: fallo al descargar appsettings.json desde S3'; exit 1; }\",
+              \"test -f /home/ec2-user/apps-config/$CONTAINER_NAME/appsettings.json || { echo 'ERROR: appsettings.json no existe'; exit 1; }\",
+
+              \"docker run -d --name $CONTAINER_NAME --restart always --network ms-network -v /home/ec2-user/apps-config/$CONTAINER_NAME/appsettings.json:/app/appsettings.json:ro $IMAGE_TAG\",
+
+              \"cat > $NGINX_CONF_PATH <<'NGINX_EOF'\",
+              \"location /$CONTAINER_NAME/ {\",
+              \"    proxy_pass http://$CONTAINER_NAME:8080/;\",
+              \"    proxy_http_version 1.1;\",
+              \"    proxy_set_header Host \$host;\",
+              \"    proxy_set_header X-Real-IP \$remote_addr;\",
+              \"    proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;\",
+              \"    proxy_set_header X-Forwarded-Proto \$scheme;\",
+              \"    proxy_connect_timeout 30s;\",
+              \"    proxy_send_timeout 30s;\",
+              \"    proxy_read_timeout 30s;\",
+              \"}\",
+              \"NGINX_EOF\",
+
+              \"docker exec nginx-server nginx -s reload || docker restart nginx-server\"
+
+            ]" \
+            --region "${{ secrets.AWS_REGION }}" \
+            --output text

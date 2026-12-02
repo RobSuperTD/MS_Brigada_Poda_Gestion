@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: brigada_de_poda_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: brigada_de_poda
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - brigada_de_poda_pgdata:/var/lib/postgresql/data
+
+volumes:
+  brigada_de_poda_pgdata:

@@ -1,0 +1,35 @@
+# Build results
+bin/
+obj/
+out/
+
+# Sensitive configuration
+appsettings.json
+appsettings.*.json
+!appsettings.example.json
+
+# Keys and certificates
+*.p8
+*.pem
+*.key
+*.crt
+
+# Database
+*.db
+*.sqlite
+
+# Logs
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Rider
+.idea/
+
+# User files
+*.user
+*.suo
+.editorconfig
