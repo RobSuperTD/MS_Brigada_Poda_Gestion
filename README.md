@@ -1,90 +1,122 @@
 # MS Brigada de Poda - Backend
 
-API .NET 8 de la aplicacion **Brigada de Poda**.
+API .NET 8 de la aplicación **Brigada de Poda**.
 
 ## Stack
 
 - .NET 8 (ASP.NET Core Web API)
-- JWT Bearer + validacion de firma via JWKS de SuperIdentity
-- Entity Framework Core + Npgsql (PostgreSQL)
+- JWT Bearer + validación de firma via JWKS de SuperIdentity
+- Entity Framework Core 8 + Npgsql (**PostgreSQL 18.6**)
 - Swashbuckle (Swagger en Development)
 
 ## Estructura
 
 ```
 MS_Brigada_De_Poda/
-├── Authentication/
-│   ├── DTOs/                     # LoginDirecto, ValidarUsuario, EnviarToken, VerificarToken
-│   ├── ISuperIdentityClient.cs  # Contrato del microservicio SuperIdentity
-│   ├── SuperIdentityClient.cs   # Cliente HTTP (App-Token) hacia SuperIdentity
-│   └── JwksSigningKeyResolver.cs# Cache de llaves publicas JWKS (1 h)
+├── Authentication/                 # SuperIdentity (login, OTP, refresh, silent, JWKS)
+│   ├── DTOs/
+│   ├── ISuperIdentityClient.cs
+│   ├── SuperIdentityClient.cs
+│   └── JwksSigningKeyResolver.cs
 ├── Controllers/
-│   ├── AuthController.cs         # Proxy de los endpoints de SuperIdentity
+│   ├── AuthController.cs           # proxy de SuperIdentity
+│   ├── PropuestasController.cs     # flujo principal de propuestas
+│   ├── OlasController.cs
+│   ├── CatalogosController.cs
+│   ├── ParametrosController.cs
+│   ├── OrganizacionController.cs   # mock de estructura organizacional
+│   ├── MeController.cs             # perfil y permisos
 │   └── HealthController.cs
 ├── Data/
-│   └── AppDbContext.cs           # DbContext de PostgreSQL
+│   ├── AppDbContext.cs
+│   ├── AppDbContextFactory.cs      # design-time (migraciones)
+│   ├── Migraciones/                # migraciones EF Core
+│   └── Seeds/SeedDatos.cs          # seeders de catálogos, parámetros y demo
+├── Domain/
+│   ├── Entidades/                  # Propuesta, Ola, EventoPropuesta, DecisionJefe, catálogos...
+│   ├── Enumeraciones/              # estados del flujo (constantes de dominio)
+│   └── Servicios/                  # CalculadoraHoras, ResolutorOla
+├── Dtos/                           # requests/responses (camelCase, sin prefijo de BD)
+├── Middleware/ManejadorExcepciones.cs
+├── Seguridad/                      # ICurrentUser, permisos, policies, auth simulada (dev)
+├── Servicios/                      # casos de uso (PropuestaService, OlaService, CatalogoService)
+│   └── Externos/                   # IIdentityService, IOrganizacionService (+ Mocks, + Real)
 ├── Properties/launchSettings.json
 ├── Dockerfile
-└── Program.cs
+└── docker-compose.yml              # PostgreSQL 18.6 para desarrollo local
 ```
 
-## Autenticacion (SuperIdentity)
+## Base de datos y nomenclatura
 
-`AuthController` es un proxy transparente hacia `MS_SuperIdentity`:
+Esquema conforme al **Gobierno de Datos** (`db_brigada_poda`, esquema `public`):
 
-| Endpoint                     | Metodo | SuperIdentity             |
-| ---------------------------- | ------ | ------------------------- |
-| `/api/auth/validar-usuario`  | POST   | `Api/Auth/ValidarUsuario` |
-| `/api/auth/enviar-token`     | POST   | `Api/Auth/EnviarToken`    |
-| `/api/auth/verificar-token`  | POST   | `Api/Auth/VerificarToken` |
-| `/api/auth/login-directo`    | POST   | `Api/Auth/LoginDirecto`   |
-| `/api/auth/refresh`          | POST   | `Api/Auth/RefreshToken`   |
-| `/api/auth/silent`           | POST   | `Api/Auth/SilentLogin`    |
-| `/api/auth/cerrar-sesion`    | POST   | `Api/Auth/CerrarSesion`   |
+- Tablas `snake_case` en **singular** y sin tildes: `propuesta`, `evento_propuesta`, `decision_jefe`.
+- Campos con prefijo de 3 letras derivado del nombre de la tabla: `pre_id_propuesta`, `evt_id_evento`,
+  `dec_id_decision_jefe`, `ola_id_ola`.
+- PK `<PREFIJO>_id_<TABLA>`; FK con doble prefijo (`evt_pre_id_propuesta`, `dec_sol_id_solicitud_aprobacion`).
+- Identificadores = `ID`; numéricos no-ID con `CANTIDAD`/`VALOR`.
+- Bloque de auditoría de 6 campos en cada tabla (`*_usuario_creacion`, `*_fecha_creacion`,
+  `*_usuario_modificacion`, `*_fecha_modificacion`, `*_estado`, `*_fecha_insercion`).
+- **Nunca** hay `DELETE`: el borrado lógico es `*_estado = false`.
+- Las personas **no** se persisten aquí: se referencian por documento (`*_id_documento_*`).
 
-Las respuestas `Set-Cookie` se reenvian al frontend normalizando `Path=/` y eliminando `Domain`.
-
-La proteccion de los endpoints de negocio se activa con `Auth:Enabled = true`:
-un filtro global `AuthorizeFilter` protege todos los controllers salvo los que usan
-`[AllowAnonymous]` (Auth y Health). Los tokens se validan contra el JWKS de SuperIdentity
-con `ValidateIssuer`, `ValidateAudience`, `ValidateLifetime`, `ClockSkew = TimeSpan.Zero`
-y `RoleClaimType = "rol"`.
-
-### Rate limiting
-
-- `auth-login`: 5 requests/minuto por IP.
-- `auth-session`: 60 requests/minuto por IP.
-
-## Configuracion (`appsettings.json`)
-
-```jsonc
-{
-  "Auth": {
-    "Enabled": true,
-    "Issuer": "superidentity",
-    "Audience": "Brigada_De_Poda"   // debe coincidir con el app registrado en SuperIdentity
-  },
-  "SuperIdentity": {
-    "Url": "https://app.administracionsuper.com/Microservices/MS_SuperIdentity",
-    "AppToken": "SET-VIA-ENVIRONMENT-VARIABLE",
-    "JwksUrl": "https://app.administracionsuper.com/Microservices/MS_SuperIdentity/Api/Auth/.well-known/jwks.json"
-  },
-  "AllowedCorsOrigins": ["http://app.administracionsuper.com"],
-  "ConnectionStrings": {
-    "Default": "Host=localhost;Port=5432;Database=brigada_de_poda;Username=postgres;Password=postgres"
-  }
-}
-```
-
-> `SuperIdentity:AppToken` debe proveerse via variable de entorno o gestor de secretos.
-> `appsettings.json` esta en `.gitignore`; `appsettings.example.json` es la plantilla.
-
-## Comandos
+## Desarrollo local
 
 ```bash
-dotnet restore
-dotnet run --project BrigadaDePoda.Api.csproj   # http://localhost:5065
-dotnet build
+docker compose up -d                      # PostgreSQL 18.6 (base brigada_de_poda)
+dotnet ef database update                 # aplica migraciones
+dotnet run --project BrigadaDePoda.Api.csproj
 ```
 
-Swagger: `http://localhost:5065/swagger` (entorno Development).
+Al arrancar en `Development` la API ejecuta `MigrateAsync()` y los **seeders**
+(catálogos, parámetros y datos demo). Se controlan con:
+
+```jsonc
+"Seed": { "EjecutarAlIniciar": true, "EjecutarDemo": true }
+```
+
+### Autenticación simulada (solo Development)
+
+Para ejercitar el flujo completo sin SuperIdentity:
+
+```jsonc
+"Auth": { "Simular": true, "Simulado": { "Documento": "1000000301", "Rol": "COMITE" } }
+```
+
+La cabecera `X-Usuario-Simulado: <documento>` permite cambiar de actor en cada petición
+(colaborador, comité o jefe inmediato).
+
+## API del flujo principal
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| `GET` | `/api/health` | Estado + origen de los servicios externos (`mock`/`real`) |
+| `GET` | `/api/me` | Perfil, atributos (comité/jefe) y permisos |
+| `GET` | `/api/catalogos/{tipo}` | Catálogos maestros |
+| `POST` | `/api/propuestas` | Crear propuesta (calcula horas y asocia la Ola vigente) |
+| `GET` | `/api/propuestas?alcance=mio\|equipo\|backlog` | Listado por alcance |
+| `GET` | `/api/propuestas/{id}` | Detalle + línea de tiempo + decisiones |
+| `PATCH` | `/api/propuestas/{id}` | Complementar (autor) |
+| `PATCH` | `/api/propuestas/{id}/clasificacion` | Clasificación del Comité |
+| `POST` | `/api/propuestas/{id}/acciones` | Acción a tomar (pasa a `en_progreso`) |
+| `PATCH` | `/api/propuestas/{id}/estado` | Cambio de estado |
+| `POST` | `/api/propuestas/{id}/solicitud-aprobacion` | Solicita aprobación al jefe |
+| `POST` | `/api/propuestas/{id}/decision` | Aprobar/rechazar (justificación obligatoria) |
+| `GET/POST/PATCH` | `/api/olas` | Olas (reglas R-OLA-01..08) |
+| `GET` | `/api/organizacion/estructura` | Estructura organizacional (mock) |
+
+El alcance `equipo` devuelve el DTO **anónimo** (`PropuestaJefeResponse`): ningún dato de
+identidad del autor viaja en la respuesta.
+
+## Servicios externos (mock-first)
+
+`IIdentityService` (identidad/rol) e `IOrganizacionService` (jefe inmediato) se implementan con
+`Mock*` en v1; el cambio a la fuente real es solo DI (`ExternalServices:Identity|Organizacion`).
+Detalle de las dependencias en `docs/especificaciones.md` §13.
+
+## Autenticación (SuperIdentity)
+
+`AuthController` es un proxy transparente hacia `MS_SuperIdentity`: `validar-usuario`,
+`enviar-token`, `verificar-token`, `login-directo`, `refresh`, `silent`, `cerrar-sesion`.
+La protección de negocio se activa con `Auth:Enabled = true` (filtro `AuthorizeFilter` global
+salvo `[AllowAnonymous]`), validando el token contra el JWKS de SuperIdentity.

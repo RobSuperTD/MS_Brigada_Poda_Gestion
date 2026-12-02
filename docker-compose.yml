@@ -1,16 +1,23 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18.6
     container_name: brigada_de_poda_postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: brigada_de_poda
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
+      TZ: America/Bogota
     ports:
       - "5432:5432"
     volumes:
-      - brigada_de_poda_pgdata:/var/lib/postgresql/data
+      # PostgreSQL 18 requiere un unico mount en /var/lib/postgresql (ver docker-library/postgres#37)
+      - brigada_de_poda_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d brigada_de_poda"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   brigada_de_poda_pgdata:

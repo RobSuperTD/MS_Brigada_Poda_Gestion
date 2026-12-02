@@ -6,6 +6,7 @@ out/
 # Sensitive configuration
 appsettings.json
 appsettings.*.json
+!appsettings.Development.json
 !appsettings.example.json
 
 # Keys and certificates

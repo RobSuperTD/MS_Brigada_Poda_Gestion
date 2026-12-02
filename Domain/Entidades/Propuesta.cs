@@ -1,0 +1,326 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore;
+using BrigadaDePoda.Api.Domain.Enumeraciones;
+
+namespace BrigadaDePoda.Api.Domain.Entidades;
+
+/// <summary>
+/// Propuesta (idea) de poda postulada por un colaborador.
+/// La persona se referencia únicamente por su número de documento (identidad vive fuera de este dominio).
+/// </summary>
+[Table("propuesta")]
+[Index(nameof(PreIdDocumentoCreador), Name = "ix_propuesta_documento_creador")]
+[Index(nameof(PreOlaIdOla), Name = "ix_propuesta_ola")]
+[Index(nameof(PreEstadoPropuesta), Name = "ix_propuesta_estado_propuesta")]
+[Index(nameof(PreValorHorasMesTotal), Name = "ix_propuesta_horas")]
+[Index(nameof(PreRequiereAprobacion), Name = "ix_propuesta_requiere_aprobacion")]
+public class Propuesta
+{
+    [Key]
+    [Column("pre_id_propuesta")]
+    public long PreIdPropuesta { get; set; }
+
+    // ---------- Identidad (referencia lógica a la fuente de identidad) ----------
+    [Required]
+    [MaxLength(20)]
+    [Column("pre_id_documento_creador")]
+    public string PreIdDocumentoCreador { get; set; } = string.Empty;
+
+    [MaxLength(200)]
+    [Column("pre_nombre_creador")]
+    public string? PreNombreCreador { get; set; }
+
+    // ---------- Clasificación del formulario ----------
+    [Required]
+    [MaxLength(400)]
+    [Column("pre_actividad_proceso")]
+    public string PreActividadProceso { get; set; } = string.Empty;
+
+    [Column("pre_sit_id_tipo_situacion")]
+    public long? PreSitIdTipoSituacion { get; set; }
+
+    [ForeignKey("PreSitIdTipoSituacion")]
+    public TipoSituacion? PreSitTipoSituacion { get; set; }
+
+    [Required]
+    [Column("pre_que_pasa")]
+    public string PreQuePasa { get; set; } = string.Empty;
+
+    [Column("pre_fre_id_frecuencia")]
+    public long? PreFreIdFrecuencia { get; set; }
+
+    [ForeignKey("PreFreIdFrecuencia")]
+    public Frecuencia? PreFreFrecuencia { get; set; }
+
+    [Column("pre_cantidad_veces", TypeName = "numeric(10,2)")]
+    public decimal? PreCantidadVeces { get; set; }
+
+    [Column("pre_valor_minutos_por_vez", TypeName = "numeric(10,2)")]
+    public decimal? PreValorMinutosPorVez { get; set; }
+
+    [Column("pre_cantidad_eventos_al_mes", TypeName = "numeric(10,2)")]
+    public decimal? PreCantidadEventosAlMes { get; set; }
+
+    [Column("pre_cantidad_personas", TypeName = "numeric(10,2)")]
+    public decimal? PreCantidadPersonas { get; set; }
+
+    [Column("pre_valor_factor_mensual", TypeName = "numeric(10,4)")]
+    public decimal? PreValorFactorMensual { get; set; }
+
+    [Column("pre_valor_horas_mes_total", TypeName = "numeric(14,2)")]
+    public decimal PreValorHorasMesTotal { get; set; }
+
+    [Column("pre_valor_horas_ano_total", TypeName = "numeric(14,2)")]
+    public decimal PreValorHorasAnoTotal { get; set; }
+
+    [Column("pre_con_id_control")]
+    public long? PreConIdControl { get; set; }
+
+    [ForeignKey("PreConIdControl")]
+    public Control? PreConControl { get; set; }
+
+    [MaxLength(400)]
+    [Column("pre_otras_areas_involucradas")]
+    public string? PreOtrasAreasInvolucradas { get; set; }
+
+    [Column("pre_cam_id_camino_sugerido")]
+    public long? PreCamIdCaminoSugerido { get; set; }
+
+    [ForeignKey("PreCamIdCaminoSugerido")]
+    public Camino? PreCamCaminoSugerido { get; set; }
+
+    [Column("pre_cam_id_camino_decidido")]
+    public long? PreCamIdCaminoDecidido { get; set; }
+
+    [ForeignKey("PreCamIdCaminoDecidido")]
+    public Camino? PreCamCaminoDecidido { get; set; }
+
+    [Column("pre_pro_id_proceso")]
+    public long? PreProIdProceso { get; set; }
+
+    [ForeignKey("PreProIdProceso")]
+    public Proceso? PreProProceso { get; set; }
+
+    [MaxLength(20)]
+    [Column("pre_tipo_proceso")]
+    public string? PreTipoProceso { get; set; }
+
+    [Column("pre_valor_puntaje_criticidad", TypeName = "numeric(6,2)")]
+    public decimal? PreValorPuntajeCriticidad { get; set; }
+
+    [Column("pre_cri_id_criticidad")]
+    public long? PreCriIdCriticidad { get; set; }
+
+    [ForeignKey("PreCriIdCriticidad")]
+    public Criticidad? PreCriCriticidad { get; set; }
+
+    [Column("pre_gru_id_grupo_duplicado")]
+    public long? PreGruIdGrupoDuplicado { get; set; }
+
+    [ForeignKey("PreGruIdGrupoDuplicado")]
+    public GrupoDuplicado? PreGruGrupoDuplicado { get; set; }
+
+    [MaxLength(400)]
+    [Column("pre_idea_mejora")]
+    public string? PreIdeaMejora { get; set; }
+
+    [Column("pre_analisis_informacion")]
+    public string? PreAnalisisInformacion { get; set; }
+
+    [MaxLength(200)]
+    [Column("pre_responsable")]
+    public string? PreResponsable { get; set; }
+
+    [Column("pre_accion_a_tomar")]
+    public string? PreAccionATomar { get; set; }
+
+    // ---------- Flujo ----------
+    [Required]
+    [MaxLength(30)]
+    [Column("pre_estado_propuesta")]
+    public string PreEstadoPropuesta { get; set; } = EstadoPropuesta.Nueva;
+
+    [Column("pre_ola_id_ola")]
+    public long? PreOlaIdOla { get; set; }
+
+    [ForeignKey("PreOlaIdOla")]
+    public Ola? PreOla { get; set; }
+
+    [Column("pre_requiere_aprobacion")]
+    public bool PreRequiereAprobacion { get; set; }
+
+    [Column("pre_clasificacion_automatica")]
+    public bool PreClasificacionAutomatica { get; set; }
+
+    [Column("pre_datos_incompletos")]
+    public bool PreDatosIncompletos { get; set; }
+
+    [Column("pre_fecha_creacion_formulario")]
+    public DateTime? PreFechaCreacionFormulario { get; set; }
+
+    [MaxLength(40)]
+    [Column("pre_origen")]
+    public string? PreOrigen { get; set; }
+
+    // ---------- Auditoría ----------
+    [Required]
+    [MaxLength(200)]
+    [Column("pre_usuario_creacion")]
+    public string PreUsuarioCreacion { get; set; } = string.Empty;
+
+    [Column("pre_fecha_creacion")]
+    public DateTime PreFechaCreacion { get; set; }
+
+    [MaxLength(200)]
+    [Column("pre_usuario_modificacion")]
+    public string? PreUsuarioModificacion { get; set; }
+
+    [Column("pre_fecha_modificacion")]
+    public DateTime? PreFechaModificacion { get; set; }
+
+    [Column("pre_estado")]
+    public bool PreEstado { get; set; } = true;
+
+    [Column("pre_fecha_insercion")]
+    public DateTime PreFechaInsercion { get; set; } = DateTime.UtcNow;
+
+    // ---------- Colecciones ----------
+    public ICollection<PropuestaHerramienta> PrePropuestaHerramientas { get; set; } = new List<PropuestaHerramienta>();
+    public ICollection<PropuestaAfectacion> PrePropuestaAfectaciones { get; set; } = new List<PropuestaAfectacion>();
+    public ICollection<PropuestaCategoria> PrePropuestaCategorias { get; set; } = new List<PropuestaCategoria>();
+    public ICollection<EventoPropuesta> PreEventos { get; set; } = new List<EventoPropuesta>();
+}
+
+/// <summary>Herramienta utilizada en una propuesta (relación muchos a muchos).</summary>
+[Table("propuesta_herramienta")]
+[Index(nameof(PrePreIdPropuesta), Name = "ix_propuesta_herramienta_propuesta")]
+public class PropuestaHerramienta
+{
+    [Key]
+    [Column("pre_id_propuesta_herramienta")]
+    public long PreIdPropuestaHerramienta { get; set; }
+
+    [Column("pre_pre_id_propuesta")]
+    public long PrePreIdPropuesta { get; set; }
+
+    [ForeignKey("PrePreIdPropuesta")]
+    public Propuesta? PrePrePropuesta { get; set; }
+
+    [Column("pre_her_id_herramienta")]
+    public long PreHerIdHerramienta { get; set; }
+
+    [ForeignKey("PreHerIdHerramienta")]
+    public Herramienta? PreHerHerramienta { get; set; }
+
+    [Required]
+    [MaxLength(200)]
+    [Column("pre_usuario_creacion")]
+    public string PreUsuarioCreacion { get; set; } = string.Empty;
+
+    [Column("pre_fecha_creacion")]
+    public DateTime PreFechaCreacion { get; set; }
+
+    [MaxLength(200)]
+    [Column("pre_usuario_modificacion")]
+    public string? PreUsuarioModificacion { get; set; }
+
+    [Column("pre_fecha_modificacion")]
+    public DateTime? PreFechaModificacion { get; set; }
+
+    [Column("pre_estado")]
+    public bool PreEstado { get; set; } = true;
+
+    [Column("pre_fecha_insercion")]
+    public DateTime PreFechaInsercion { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>A quién afecta la propuesta (relación muchos a muchos).</summary>
+[Table("propuesta_afectacion")]
+[Index(nameof(PrePreIdPropuesta), Name = "ix_propuesta_afectacion_propuesta")]
+public class PropuestaAfectacion
+{
+    [Key]
+    [Column("pre_id_propuesta_afectacion")]
+    public long PreIdPropuestaAfectacion { get; set; }
+
+    [Column("pre_pre_id_propuesta")]
+    public long PrePreIdPropuesta { get; set; }
+
+    [ForeignKey("PrePreIdPropuesta")]
+    public Propuesta? PrePrePropuesta { get; set; }
+
+    [Column("pre_afe_id_afectacion")]
+    public long PreAfeIdAfectacion { get; set; }
+
+    [ForeignKey("PreAfeIdAfectacion")]
+    public Afectacion? PreAfeAfectacion { get; set; }
+
+    [MaxLength(150)]
+    [Column("pre_otra_area")]
+    public string? PreOtraArea { get; set; }
+
+    [Required]
+    [MaxLength(200)]
+    [Column("pre_usuario_creacion")]
+    public string PreUsuarioCreacion { get; set; } = string.Empty;
+
+    [Column("pre_fecha_creacion")]
+    public DateTime PreFechaCreacion { get; set; }
+
+    [MaxLength(200)]
+    [Column("pre_usuario_modificacion")]
+    public string? PreUsuarioModificacion { get; set; }
+
+    [Column("pre_fecha_modificacion")]
+    public DateTime? PreFechaModificacion { get; set; }
+
+    [Column("pre_estado")]
+    public bool PreEstado { get; set; } = true;
+
+    [Column("pre_fecha_insercion")]
+    public DateTime PreFechaInsercion { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Clasificación adicional de la propuesta (macroproyecto, proyecto, grupo).</summary>
+[Table("propuesta_categoria")]
+[Index(nameof(PrePreIdPropuesta), Name = "ix_propuesta_categoria_propuesta")]
+public class PropuestaCategoria
+{
+    [Key]
+    [Column("pre_id_propuesta_categoria")]
+    public long PreIdPropuestaCategoria { get; set; }
+
+    [Column("pre_pre_id_propuesta")]
+    public long PrePreIdPropuesta { get; set; }
+
+    [ForeignKey("PrePreIdPropuesta")]
+    public Propuesta? PrePrePropuesta { get; set; }
+
+    [Column("pre_cat_id_categoria")]
+    public long PreCatIdCategoria { get; set; }
+
+    [ForeignKey("PreCatIdCategoria")]
+    public Categoria? PreCatCategoria { get; set; }
+
+    [Required]
+    [MaxLength(200)]
+    [Column("pre_usuario_creacion")]
+    public string PreUsuarioCreacion { get; set; } = string.Empty;
+
+    [Column("pre_fecha_creacion")]
+    public DateTime PreFechaCreacion { get; set; }
+
+    [MaxLength(200)]
+    [Column("pre_usuario_modificacion")]
+    public string? PreUsuarioModificacion { get; set; }
+
+    [Column("pre_fecha_modificacion")]
+    public DateTime? PreFechaModificacion { get; set; }
+
+    [Column("pre_estado")]
+    public bool PreEstado { get; set; } = true;
+
+    [Column("pre_fecha_insercion")]
+    public DateTime PreFechaInsercion { get; set; } = DateTime.UtcNow;
+}

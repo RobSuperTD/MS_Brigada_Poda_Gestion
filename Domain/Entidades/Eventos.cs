@@ -1,0 +1,181 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore;
+
+namespace BrigadaDePoda.Api.Domain.Entidades;
+
+/// <summary>Línea de tiempo de una propuesta: todo evento deja rastro auditable.</summary>
+[Table("evento_propuesta")]
+[Index(nameof(EvtPreIdPropuesta), Name = "ix_evento_propuesta_propuesta")]
+public class EventoPropuesta
+{
+    [Key]
+    [Column("evt_id_evento")]
+    public long EvtIdEvento { get; set; }
+
+    [Column("evt_pre_id_propuesta")]
+    public long EvtPreIdPropuesta { get; set; }
+
+    [ForeignKey("EvtPreIdPropuesta")]
+    public Propuesta? EvtPrePropuesta { get; set; }
+
+    [Required]
+    [MaxLength(40)]
+    [Column("evt_tipo_evento")]
+    public string EvtTipoEvento { get; set; } = string.Empty;
+
+    [Column("evt_descripcion")]
+    public string? EvtDescripcion { get; set; }
+
+    [Column("evt_accion_a_tomar")]
+    public string? EvtAccionATomar { get; set; }
+
+    [MaxLength(30)]
+    [Column("evt_estado_resultante")]
+    public string? EvtEstadoResultante { get; set; }
+
+    [MaxLength(20)]
+    [Column("evt_id_documento_actor")]
+    public string? EvtIdDocumentoActor { get; set; }
+
+    [Column("evt_visible_para_jefe")]
+    public bool EvtVisibleParaJefe { get; set; } = true;
+
+    [Required]
+    [MaxLength(200)]
+    [Column("evt_usuario_creacion")]
+    public string EvtUsuarioCreacion { get; set; } = string.Empty;
+
+    [Column("evt_fecha_creacion")]
+    public DateTime EvtFechaCreacion { get; set; }
+
+    [MaxLength(200)]
+    [Column("evt_usuario_modificacion")]
+    public string? EvtUsuarioModificacion { get; set; }
+
+    [Column("evt_fecha_modificacion")]
+    public DateTime? EvtFechaModificacion { get; set; }
+
+    [Column("evt_estado")]
+    public bool EvtEstado { get; set; } = true;
+
+    [Column("evt_fecha_insercion")]
+    public DateTime EvtFechaInsercion { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Solicitud del Comité para que el jefe inmediato approve o rechace.</summary>
+[Table("solicitud_aprobacion")]
+[Index(nameof(SolPreIdPropuesta), Name = "ix_solicitud_aprobacion_propuesta")]
+public class SolicitudAprobacion
+{
+    [Key]
+    [Column("sol_id_solicitud_aprobacion")]
+    public long SolIdSolicitudAprobacion { get; set; }
+
+    [Column("sol_pre_id_propuesta")]
+    public long SolPreIdPropuesta { get; set; }
+
+    [ForeignKey("SolPreIdPropuesta")]
+    public Propuesta? SolPrePropuesta { get; set; }
+
+    [Required]
+    [MaxLength(20)]
+    [Column("sol_id_documento_solicitante")]
+    public string SolIdDocumentoSolicitante { get; set; } = string.Empty;
+
+    [MaxLength(20)]
+    [Column("sol_id_documento_destinatario")]
+    public string? SolIdDocumentoDestinatario { get; set; }
+
+    [Column("sol_comentario")]
+    public string? SolComentario { get; set; }
+
+    [Column("sol_fecha_solicitud")]
+    public DateTime SolFechaSolicitud { get; set; }
+
+    [Required]
+    [MaxLength(20)]
+    [Column("sol_estado_solicitud")]
+    public string SolEstadoSolicitud { get; set; } = "pendiente";
+
+    [Required]
+    [MaxLength(200)]
+    [Column("sol_usuario_creacion")]
+    public string SolUsuarioCreacion { get; set; } = string.Empty;
+
+    [Column("sol_fecha_creacion")]
+    public DateTime SolFechaCreacion { get; set; }
+
+    [MaxLength(200)]
+    [Column("sol_usuario_modificacion")]
+    public string? SolUsuarioModificacion { get; set; }
+
+    [Column("sol_fecha_modificacion")]
+    public DateTime? SolFechaModificacion { get; set; }
+
+    [Column("sol_estado")]
+    public bool SolEstado { get; set; } = true;
+
+    [Column("sol_fecha_insercion")]
+    public DateTime SolFechaInsercion { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Decisión del jefe inmediato (aprobación o rechazo) con justificación obligatoria.</summary>
+[Table("decision_jefe")]
+[Index(nameof(DecPreIdPropuesta), Name = "ix_decision_jefe_propuesta")]
+public class DecisionJefe
+{
+    [Key]
+    [Column("dec_id_decision_jefe")]
+    public long DecIdDecisionJefe { get; set; }
+
+    [Column("dec_sol_id_solicitud_aprobacion")]
+    public long? DecSolIdSolicitudAprobacion { get; set; }
+
+    [ForeignKey("DecSolIdSolicitudAprobacion")]
+    public SolicitudAprobacion? DecSolSolicitudAprobacion { get; set; }
+
+    [Column("dec_pre_id_propuesta")]
+    public long DecPreIdPropuesta { get; set; }
+
+    [ForeignKey("DecPreIdPropuesta")]
+    public Propuesta? DecPrePropuesta { get; set; }
+
+    [Required]
+    [MaxLength(20)]
+    [Column("dec_id_documento_jefe")]
+    public string DecIdDocumentoJefe { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(20)]
+    [Column("dec_decision")]
+    public string DecDecision { get; set; } = string.Empty;
+
+    [Required]
+    [Column("dec_justificacion")]
+    public string DecJustificacion { get; set; } = string.Empty;
+
+    [Column("dec_fecha_decision")]
+    public DateTime DecFechaDecision { get; set; }
+
+    [Required]
+    [MaxLength(200)]
+    [Column("dec_usuario_creacion")]
+    public string DecUsuarioCreacion { get; set; } = string.Empty;
+
+    [Column("dec_fecha_creacion")]
+    public DateTime DecFechaCreacion { get; set; }
+
+    [MaxLength(200)]
+    [Column("dec_usuario_modificacion")]
+    public string? DecUsuarioModificacion { get; set; }
+
+    [Column("dec_fecha_modificacion")]
+    public DateTime? DecFechaModificacion { get; set; }
+
+    [Column("dec_estado")]
+    public bool DecEstado { get; set; } = true;
+
+    [Column("dec_fecha_insercion")]
+    public DateTime DecFechaInsercion { get; set; } = DateTime.UtcNow;
+}
