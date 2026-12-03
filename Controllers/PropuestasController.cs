@@ -36,16 +36,16 @@ public class PropuestasController : ControllerBase
     [Authorize]
     public async Task<ActionResult<RespuestaPaginada<object>>> Listar(
         [FromQuery] string alcance = AlcancePropuesta.Mio,
-        [FromQuery] string? estado = null,
+        [FromQuery] string[]? estado = null,
         [FromQuery] string? busqueda = null,
-        [FromQuery] string? caminoDecidido = null,
-        [FromQuery] string? caminoSugerido = null,
+        [FromQuery] string[]? caminoDecidido = null,
+        [FromQuery] string[]? caminoSugerido = null,
         [FromQuery] string? criticidad = null,
-        [FromQuery] string? proceso = null,
+        [FromQuery] string[]? proceso = null,
         [FromQuery] string? area = null,
         [FromQuery] string? subarea = null,
         [FromQuery] long? grupoDuplicadoId = null,
-        [FromQuery] long? olaId = null,
+        [FromQuery] long[]? olaId = null,
         [FromQuery] bool? requiereAprobacion = null,
         [FromQuery] decimal? horasMesMin = null,
         [FromQuery] decimal? horasMesMax = null,
@@ -54,7 +54,7 @@ public class PropuestasController : ControllerBase
         [FromQuery] string? orden = null,
         [FromQuery] string? direccion = null,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 25,
+        [FromQuery] int pageSize = 15,
         CancellationToken cancellationToken = default)
     {
         var filtro = ConstruirFiltro(
@@ -105,16 +105,16 @@ public class PropuestasController : ControllerBase
     [Authorize]
     public async Task<ActionResult<ResumenPropuestas>> Resumen(
         [FromQuery] string alcance = AlcancePropuesta.Mio,
-        [FromQuery] string? estado = null,
+        [FromQuery] string[]? estado = null,
         [FromQuery] string? busqueda = null,
-        [FromQuery] string? caminoDecidido = null,
-        [FromQuery] string? caminoSugerido = null,
+        [FromQuery] string[]? caminoDecidido = null,
+        [FromQuery] string[]? caminoSugerido = null,
         [FromQuery] string? criticidad = null,
-        [FromQuery] string? proceso = null,
+        [FromQuery] string[]? proceso = null,
         [FromQuery] string? area = null,
         [FromQuery] string? subarea = null,
         [FromQuery] long? grupoDuplicadoId = null,
-        [FromQuery] long? olaId = null,
+        [FromQuery] long[]? olaId = null,
         [FromQuery] bool? requiereAprobacion = null,
         [FromQuery] decimal? horasMesMin = null,
         [FromQuery] decimal? horasMesMax = null,
@@ -148,6 +148,56 @@ public class PropuestasController : ControllerBase
     }
 
     /// <summary>
+    /// Analítica consolidada del alcance: series para las gráficas de la página de analítica.
+    /// Respeta los mismos filtros combinables del listado.
+    /// </summary>
+    [HttpGet("analitica")]
+    [Authorize]
+    public async Task<ActionResult<AnaliticaPropuestas>> Analitica(
+        [FromQuery] string alcance = AlcancePropuesta.Mio,
+        [FromQuery] string[]? estado = null,
+        [FromQuery] string? busqueda = null,
+        [FromQuery] string[]? caminoDecidido = null,
+        [FromQuery] string[]? caminoSugerido = null,
+        [FromQuery] string? criticidad = null,
+        [FromQuery] string[]? proceso = null,
+        [FromQuery] string? area = null,
+        [FromQuery] string? subarea = null,
+        [FromQuery] long? grupoDuplicadoId = null,
+        [FromQuery] long[]? olaId = null,
+        [FromQuery] bool? requiereAprobacion = null,
+        [FromQuery] decimal? horasMesMin = null,
+        [FromQuery] decimal? horasMesMax = null,
+        [FromQuery] DateTime? desde = null,
+        [FromQuery] DateTime? hasta = null,
+        CancellationToken cancellationToken = default)
+    {
+        var filtro = ConstruirFiltro(
+            alcance,
+            estado,
+            busqueda,
+            caminoDecidido,
+            caminoSugerido,
+            criticidad,
+            proceso,
+            area,
+            subarea,
+            grupoDuplicadoId,
+            olaId,
+            requiereAprobacion,
+            horasMesMin,
+            horasMesMax,
+            desde,
+            hasta,
+            null,
+            null,
+            1,
+            1);
+
+        return Ok(await _propuestaService.ObtenerAnaliticaAsync(filtro, cancellationToken));
+    }
+
+    /// <summary>
     /// Exporta el backlog en un libro de Excel (.xlsx) con el mismo corte de filtros del
     /// listado (US-CM-01).
     /// </summary>
@@ -155,16 +205,16 @@ public class PropuestasController : ControllerBase
     [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
     public async Task<IActionResult> Exportar(
         [FromQuery] string alcance = AlcancePropuesta.Backlog,
-        [FromQuery] string? estado = null,
+        [FromQuery] string[]? estado = null,
         [FromQuery] string? busqueda = null,
-        [FromQuery] string? caminoDecidido = null,
-        [FromQuery] string? caminoSugerido = null,
+        [FromQuery] string[]? caminoDecidido = null,
+        [FromQuery] string[]? caminoSugerido = null,
         [FromQuery] string? criticidad = null,
-        [FromQuery] string? proceso = null,
+        [FromQuery] string[]? proceso = null,
         [FromQuery] string? area = null,
         [FromQuery] string? subarea = null,
         [FromQuery] long? grupoDuplicadoId = null,
-        [FromQuery] long? olaId = null,
+        [FromQuery] long[]? olaId = null,
         [FromQuery] bool? requiereAprobacion = null,
         [FromQuery] decimal? horasMesMin = null,
         [FromQuery] decimal? horasMesMax = null,
@@ -269,16 +319,16 @@ public class PropuestasController : ControllerBase
 
     private static FiltroPropuestas ConstruirFiltro(
         string? alcance,
-        string? estado,
+        string[]? estado,
         string? busqueda,
-        string? caminoDecidido,
-        string? caminoSugerido,
+        string[]? caminoDecidido,
+        string[]? caminoSugerido,
         string? criticidad,
-        string? proceso,
+        string[]? proceso,
         string? area,
         string? subarea,
         long? grupoDuplicadoId,
-        long? olaId,
+        long[]? olaId,
         bool? requiereAprobacion,
         decimal? horasMesMin,
         decimal? horasMesMax,
@@ -314,16 +364,16 @@ public class PropuestasController : ControllerBase
         return new FiltroPropuestas
         {
             Alcance = alcanceNormalizado,
-            Estado = estado,
+            Estados = Normalizar(estado),
             Busqueda = busqueda,
-            CaminoDecidido = caminoDecidido,
-            CaminoSugerido = caminoSugerido,
+            CaminosDecididos = Normalizar(caminoDecidido),
+            CaminosSugeridos = Normalizar(caminoSugerido),
             Criticidad = criticidad,
-            Proceso = proceso,
+            Procesos = Normalizar(proceso),
             Area = area,
             Subarea = subarea,
             GrupoDuplicadoId = grupoDuplicadoId,
-            OlaId = olaId,
+            OlaIds = olaId?.Where(id => id > 0).ToList(),
             RequiereAprobacion = requiereAprobacion,
             HorasMesMin = horasMesMin,
             HorasMesMax = horasMesMax,
@@ -334,6 +384,25 @@ public class PropuestasController : ControllerBase
             Page = page,
             PageSize = pageSize
         };
+    }
+
+    /// <summary>
+    /// Normaliza un filtro de catálogo múltiple: descarta vacíos y valores repetidos.
+    /// </summary>
+    private static IReadOnlyList<string>? Normalizar(string[]? valores)
+    {
+        if (valores is null || valores.Length == 0)
+        {
+            return null;
+        }
+
+        var resultado = valores
+            .Where(valor => !string.IsNullOrWhiteSpace(valor))
+            .Select(valor => valor.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return resultado.Count == 0 ? null : resultado;
     }
 
     /// <summary>Detalle de una propuesta con su línea de tiempo y decisiones del jefe.</summary>
@@ -463,15 +532,6 @@ public class PropuestasController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Asigna la acción a tomar (la propuesta queda en progreso).</summary>
-    [HttpPost("{id}/acciones")]
-    [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
-    public async Task<IActionResult> AsignarAccion(long id, [FromBody] AccionPropuestaRequest request, CancellationToken cancellationToken = default)
-    {
-        await _propuestaService.AsignarAccionAsync(id, request, cancellationToken);
-        return NoContent();
-    }
-
     /// <summary>Cambia el estado de la propuesta.</summary>
     [HttpPatch("{id}/estado")]
     [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
@@ -481,12 +541,12 @@ public class PropuestasController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Solicita la aprobación del jefe inmediato del autor.</summary>
-    [HttpPost("{id}/solicitud-aprobacion")]
+    /// <summary>Asigna un miembro del Comité como responsable de la propuesta.</summary>
+    [HttpPatch("{id}/responsable")]
     [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
-    public async Task<IActionResult> SolicitarAprobacion(long id, [FromBody] SolicitarAprobacionRequest? request, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> AsignarResponsable(long id, [FromBody] AsignarResponsableRequest request, CancellationToken cancellationToken = default)
     {
-        await _propuestaService.SolicitarAprobacionAsync(id, request ?? new SolicitarAprobacionRequest(), cancellationToken);
+        await _propuestaService.AsignarResponsableAsync(id, request.ResponsableId, cancellationToken);
         return NoContent();
     }
 
@@ -588,8 +648,9 @@ public class PropuestasController : ControllerBase
         GrupoDuplicadoLabel = p.PreGruGrupoDuplicado?.GruLabel,
         IdeaMejora = p.PreIdeaMejora,
         AnalisisInformacion = p.PreAnalisisInformacion,
-        Responsable = p.PreResponsable,
-        AccionATomar = p.PreAccionATomar,
+        ResponsableId = p.PrePerIdPersonaRol,
+        ResponsableDocumento = p.PrePerPersonaRol?.PerIdDocumentoPersona,
+        Responsable = p.PrePerPersonaRol?.PerNombrePersona,
         EstadoPropuesta = p.PreEstadoPropuesta,
         EstadoPropuestaLabel = Etiquetas.De(Etiquetas.EstadoPropuesta, p.PreEstadoPropuesta),
         OlaId = p.PreOlaIdOla,
@@ -641,7 +702,8 @@ public class PropuestasController : ControllerBase
         Criticidad = p.PreCriCriticidad?.CriCriticidad,
         CriticidadLabel = p.PreCriCriticidad?.CriLabel,
         IdeaMejora = p.PreIdeaMejora,
-        AccionATomar = p.PreAccionATomar,
+        ResponsableId = p.PrePerIdPersonaRol,
+        Responsable = p.PrePerPersonaRol?.PerNombrePersona,
         EstadoPropuesta = p.PreEstadoPropuesta,
         EstadoPropuestaLabel = Etiquetas.De(Etiquetas.EstadoPropuesta, p.PreEstadoPropuesta),
         OlaId = p.PreOlaIdOla,
@@ -666,7 +728,6 @@ public class PropuestasController : ControllerBase
         TipoEvento = e.EvtTieTipoEvento?.TieTipoEvento ?? string.Empty,
         TipoEventoLabel = e.EvtTieTipoEvento?.TieLabel ?? string.Empty,
         Descripcion = e.EvtDescripcion,
-        AccionATomar = e.EvtAccionATomar,
         EstadoResultante = e.EvtEstadoResultante,
         EstadoResultanteLabel = Etiquetas.De(Etiquetas.EstadoPropuesta, e.EvtEstadoResultante),
         Actor = e.EvtIdDocumentoActor,

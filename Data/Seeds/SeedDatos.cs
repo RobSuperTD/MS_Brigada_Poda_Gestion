@@ -18,11 +18,74 @@ public static class SeedDatos
         await TiposAsync(db);
         await CatalogoAsync(db);
         await ParametrosAsync(db);
+        await RolesAsync(db);
 
         if (incluirDemo)
         {
             await DemoAsync(db);
         }
+    }
+
+    /// <summary>
+    /// Roles de negocio y personas por rol. El Comité de Poda se siembra con los miembros
+    /// reales (cédulas consultadas en la fuente de colaboradores de Snowflake); la tabla
+    /// alimenta las listas desplegables de responsable y el balanceo de carga, **no** la
+    /// autorización (esa es de SuperIdentity).
+    /// </summary>
+    private static async Task RolesAsync(AppDbContext db)
+    {
+        if (!await db.Rol.AnyAsync())
+        {
+            db.Rol.Add(new Rol
+            {
+                RolRol = RolComite.MiembroComite,
+                RolLabel = RolComite.MiembroComiteLabel,
+                RolDescripcionRol = "Persona que integra el Comité de Poda y puede clasificar propuestas.",
+                RolUsuarioCreacion = "seed",
+                RolFechaCreacion = DateTime.UtcNow
+            });
+
+            await db.SaveChangesAsync();
+        }
+
+        var rolComite = await db.Rol.FirstAsync(r => r.RolRol == RolComite.MiembroComite);
+
+        // Miembros del Comité de Poda (documento, nombre legible, área y cargo).
+        var miembros = new (string Documento, string Nombre, string? Area, string? Cargo)[]
+        {
+            ("1000000307", "Brigada Sintética Dos", "TRANSFORMACION DIGITAL", "Desarrollador de analítica de datos"),
+            ("1000000310", "Brigada Sintética Tres", "DESARROLLO DEL TALENTO HUMANO", "Líder de sistema integrado de gestión"),
+            ("1000000306", "Brigada Sintética Cuatro", "DESARROLLO DEL TALENTO HUMANO", "Jefe de modelo integrado de gestión"),
+            ("1000000305", "Brigada Sintética Cinco", "DESARROLLO DEL TALENTO HUMANO", "Líder de seguridad y salud en el trabajo"),
+            ("1000000308", "Brigada Sintética Uno", "TRANSFORMACION PRODUCTIVA", "Jefe de sistemas de información"),
+            ("1000000311", "Brigada Sintética Seis", "GESTION ESTRATEGICA", "Gerente de proyectos"),
+            ("1000000312", "Brigada Sintética Siete", "GESTION ESTRATEGICA", "Planeador de producción"),
+            ("1000000313", "Brigada Sintética Ocho", "DESARROLLO DEL TALENTO HUMANO", "Analista de bienestar y comunicaciones")
+        };
+
+        foreach (var miembro in miembros)
+        {
+            var existente = await db.PersonaRol
+                .FirstOrDefaultAsync(p => p.PerIdDocumentoPersona == miembro.Documento && p.PerRolIdRol == rolComite.RolIdRol);
+
+            if (existente is not null)
+            {
+                continue;
+            }
+
+            db.PersonaRol.Add(new PersonaRol
+            {
+                PerRolIdRol = rolComite.RolIdRol,
+                PerIdDocumentoPersona = miembro.Documento,
+                PerNombrePersona = miembro.Nombre,
+                PerAreaPersona = miembro.Area,
+                PerCargoPersona = miembro.Cargo,
+                PerUsuarioCreacion = "seed",
+                PerFechaCreacion = DateTime.UtcNow
+            });
+        }
+
+        await db.SaveChangesAsync();
     }
 
     /// <summary>Catálogos de tipos: eventos, tipos de categoría y estados de solicitud.</summary>
@@ -36,7 +99,6 @@ public static class SeedDatos
                 new TipoEvento { TieTipoEvento = TipoEventoPropuesta.Lectura, TieLabel = "Consulta del Comité", TieDescripcionTipoEvento = "El Comité revisó la propuesta." },
                 new TipoEvento { TieTipoEvento = TipoEventoPropuesta.EdicionColaborador, TieLabel = "Propuesta Editada", TieDescripcionTipoEvento = "El autor actualizó la información de la propuesta." },
                 new TipoEvento { TieTipoEvento = TipoEventoPropuesta.Clasificacion, TieLabel = "Clasificación", TieDescripcionTipoEvento = "El Comité clasificó la propuesta (proceso, camino, criticidad o categoría)." },
-                new TipoEvento { TieTipoEvento = TipoEventoPropuesta.AccionAsignada, TieLabel = "Acción Asignada", TieDescripcionTipoEvento = "Se asignó una acción y un responsable." },
                 new TipoEvento { TieTipoEvento = TipoEventoPropuesta.CambioEstado, TieLabel = "Cambio de Estado", TieDescripcionTipoEvento = "La propuesta cambió de estado." },
                 new TipoEvento { TieTipoEvento = TipoEventoPropuesta.Comentario, TieLabel = "Comentario", TieDescripcionTipoEvento = "Se dejó un comentario en la línea de tiempo." },
                 new TipoEvento { TieTipoEvento = TipoEventoPropuesta.SolicitudAprobacion, TieLabel = "Solicitud de Aprobación", TieDescripcionTipoEvento = "El Comité solicitó la aprobación del jefe inmediato." },
@@ -349,7 +411,6 @@ public static class SeedDatos
                 PreValorPuntajeCriticidad = criticidadAlta.CriValorPuntajeMinimo,
                 PreOlaIdOla = ola.OlaIdOla,
                 PreEstadoPropuesta = EstadoPropuesta.EnProgreso,
-                PreAccionATomar = "Complementar la cuantificación de horas por el área.",
                 PreUsuarioCreacion = "1000000301",
                 PreFechaCreacion = DateTime.UtcNow.AddDays(-3)
             }

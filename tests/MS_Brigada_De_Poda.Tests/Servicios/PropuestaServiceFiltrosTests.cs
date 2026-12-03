@@ -138,7 +138,7 @@ public class PropuestaServiceFiltrosTests
         var (items, total) = await servicio.ListarAsync(new FiltroPropuestas
         {
             Alcance = AlcancePropuesta.Backlog,
-            Estado = EstadoPropuesta.Ejecutada
+            Estados = new[] { EstadoPropuesta.Ejecutada }
         });
 
         total.Should().Be(1);
@@ -156,7 +156,7 @@ public class PropuestaServiceFiltrosTests
         var (items, _) = await servicio.ListarAsync(new FiltroPropuestas
         {
             Alcance = AlcancePropuesta.Backlog,
-            CaminoDecidido = "automatizar"
+            CaminosDecididos = new[] { "automatizar" }
         });
 
         items.Should().HaveCount(1);
@@ -192,7 +192,7 @@ public class PropuestaServiceFiltrosTests
         var (items, _) = await servicio.ListarAsync(new FiltroPropuestas
         {
             Alcance = AlcancePropuesta.Backlog,
-            Proceso = "Producir"
+            Procesos = new[] { "Producir" }
         });
 
         items.Should().HaveCount(1);

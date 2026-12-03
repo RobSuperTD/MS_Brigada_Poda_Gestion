@@ -276,10 +276,73 @@ public class PropuestaServiceAnonimizacionTests
     }
 
     [Fact]
-    public async Task SolicitarAprobacion_SinJefeInmediato_Responde409YDejaLaPropuestaMarcada()
+    public async Task Clasificar_CaminosCoinciden_SolicitaLaAprobacionAutomaticamente()
     {
         var (servicio, contexto) = CrearServicio("1000000304");
         var propuesta = CrearPropuesta(contexto, DocumentoColaborador, "Autor Del Equipo");
+
+        var camino = new Camino { CamCamino = "automatizar", CamTipoCamino = "decidido" };
+        contexto.Db.Camino.Add(camino);
+        await contexto.Db.SaveChangesAsync();
+
+        propuesta.PreCamIdCaminoSugerido = camino.CamIdCamino;
+        await contexto.Db.SaveChangesAsync();
+
+        await servicio.ClasificarAsync(propuesta.PreIdPropuesta, new ClasificarPropuestaRequest
+        {
+            CaminoDecididoId = camino.CamIdCamino
+        });
+
+        var solicitudes = await contexto.Db.SolicitudAprobacion
+            .Where(s => s.SolPreIdPropuesta == propuesta.PreIdPropuesta)
+            .ToListAsync();
+
+        solicitudes.Should().HaveCount(1);
+        solicitudes.Single().SolIdDocumentoDestinatario.Should().Be(DocumentoJefe);
+
+        var propuestaActualizada = await contexto.Db.Propuesta
+            .FirstAsync(p => p.PreIdPropuesta == propuesta.PreIdPropuesta);
+        propuestaActualizada.PreRequiereAprobacion.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Clasificar_CaminosDistintos_NoSolicitaLaAprobacion()
+    {
+        var (servicio, contexto) = CrearServicio("1000000304");
+        var propuesta = CrearPropuesta(contexto, DocumentoColaborador, "Autor Del Equipo");
+
+        var sugerido = new Camino { CamCamino = "automatizar", CamTipoCamino = "sugerido" };
+        var decidido = new Camino { CamCamino = "eliminar", CamTipoCamino = "decidido" };
+        contexto.Db.Camino.AddRange(sugerido, decidido);
+        await contexto.Db.SaveChangesAsync();
+
+        propuesta.PreCamIdCaminoSugerido = sugerido.CamIdCamino;
+        await contexto.Db.SaveChangesAsync();
+
+        await servicio.ClasificarAsync(propuesta.PreIdPropuesta, new ClasificarPropuestaRequest
+        {
+            CaminoDecididoId = decidido.CamIdCamino
+        });
+
+        var solicitudes = await contexto.Db.SolicitudAprobacion
+            .Where(s => s.SolPreIdPropuesta == propuesta.PreIdPropuesta)
+            .ToListAsync();
+
+        solicitudes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Clasificar_CaminosCoinciden_SinJefeInmediato_DejaLaPropuestaMarcada()
+    {
+        var (servicio, contexto) = CrearServicio("1000000304");
+        var propuesta = CrearPropuesta(contexto, DocumentoColaborador, "Autor Del Equipo");
+
+        var camino = new Camino { CamCamino = "automatizar", CamTipoCamino = "decidido" };
+        contexto.Db.Camino.Add(camino);
+        await contexto.Db.SaveChangesAsync();
+
+        propuesta.PreCamIdCaminoSugerido = camino.CamIdCamino;
+        await contexto.Db.SaveChangesAsync();
 
         var organizacionSinJefe = new Mock<IOrganizacionService>();
         organizacionSinJefe
@@ -303,11 +366,16 @@ public class PropuestaServiceAnonimizacionTests
             organizacionSinJefe.Object,
             currentUser.Object);
 
-        var error = await Assert.ThrowsAsync<ErrorNegocioException>(() =>
-            servicioConJefeAusente.SolicitarAprobacionAsync(propuesta.PreIdPropuesta, new SolicitarAprobacionRequest()));
+        await servicioConJefeAusente.ClasificarAsync(propuesta.PreIdPropuesta, new ClasificarPropuestaRequest
+        {
+            CaminoDecididoId = camino.CamIdCamino
+        });
 
-        error.Codigo.Should().Be("JEFE_NO_ENCONTRADO");
-        error.StatusCode.Should().Be(409);
+        var solicitudes = await contexto.Db.SolicitudAprobacion
+            .Where(s => s.SolPreIdPropuesta == propuesta.PreIdPropuesta)
+            .ToListAsync();
+
+        solicitudes.Should().BeEmpty();
 
         var propuestaActualizada = await contexto.Db.Propuesta
             .FirstAsync(p => p.PreIdPropuesta == propuesta.PreIdPropuesta);

@@ -1,5 +1,7 @@
 using BrigadaDePoda.Api.Data;
 using BrigadaDePoda.Api.Domain.Entidades;
+using BrigadaDePoda.Api.Domain.Enumeraciones;
+using BrigadaDePoda.Api.Domain.Servicios;
 using BrigadaDePoda.Api.Servicios.Externos;
 using Microsoft.EntityFrameworkCore;
 
@@ -85,6 +87,32 @@ public class CatalogoService
                 .OrderBy(g => g.GruGrupoDuplicado)
                 .Select(g => new { id = g.GruIdGrupoDuplicado, valor = g.GruGrupoDuplicado, label = g.GruLabel, descripcion = g.GruDescripcionGrupoDuplicado })
                 .ToListAsync(cancellationToken),
+            // Los estados del flujo no viven en una tabla propia: se sirven desde las etiquetas
+            // del dominio con el mismo contrato (valor + label) que el resto de catálogos.
+            // Miembros del Comité de Poda: catálogo de personas por rol (persona_rol).
+            // Sirve para las listas desplegables de responsable y para el balanceo de carga.
+            "miembrocomite" => await _db.PersonaRol
+                .Where(p => p.PerEstado && p.PerRol!.RolEstado && p.PerRol.RolRol == RolComite.MiembroComite)
+                .OrderBy(p => p.PerNombrePersona)
+                .Select(p => new
+                {
+                    id = p.PerIdPersonaRol,
+                    valor = p.PerIdDocumentoPersona,
+                    label = p.PerNombrePersona,
+                    descripcion = (string?)p.PerCargoPersona,
+                    cargo = p.PerCargoPersona,
+                    area = p.PerAreaPersona
+                })
+                .ToListAsync(cancellationToken),
+            "estadopropuesta" => Etiquetas.EstadoPropuesta
+                .Select(item => new { id = 0, valor = item.Key, label = item.Value, descripcion = (string?)null })
+                .ToList(),
+            "estadoola" => Etiquetas.EstadoOla
+                .Select(item => new { id = 0, valor = item.Key, label = item.Value, descripcion = (string?)null })
+                .ToList(),
+            "tipoproceso" => Etiquetas.TipoProceso
+                .Select(item => new { id = 0, valor = item.Key, label = item.Value, descripcion = (string?)null })
+                .ToList(),
             _ => throw new ErrorNegocioException("CATALOGO_INVALIDO", $"El catálogo '{tipo}' no existe.")
         };
     }
@@ -95,7 +123,8 @@ public class CatalogoService
         {
             "area", "subarea", "nivel", "proceso", "herramienta", "camino", "categoria",
             "tipocategoria", "tipoevento", "estadosolicitudaprobacion", "tiposituacion",
-            "frecuencia", "control", "afectacion", "criticidad", "grupoduplicado"
+            "frecuencia", "control", "afectacion", "criticidad", "grupoduplicado",
+            "estadopropuesta", "estadoola", "tipoproceso", "miembrocomite"
         };
 
         var resultado = new List<object>();

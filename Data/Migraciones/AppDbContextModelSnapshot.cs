@@ -488,7 +488,8 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("EvtIdEvento"));
 
                     b.Property<string>("EvtAccionATomar")
-                        .HasColumnType("text")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
                         .HasColumnName("evt_accion_a_tomar");
 
                     b.Property<string>("EvtDescripcion")
@@ -500,8 +501,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnName("evt_estado");
 
                     b.Property<string>("EvtEstadoResultante")
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
+                        .HasColumnType("text")
                         .HasColumnName("evt_estado_resultante");
 
                     b.Property<DateTime>("EvtFechaCreacion")
@@ -991,6 +991,77 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.ToTable("parametro");
                 });
 
+            modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.PersonaRol", b =>
+                {
+                    b.Property<long>("PerIdPersonaRol")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("per_id_persona_rol");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PerIdPersonaRol"));
+
+                    b.Property<string>("PerAreaPersona")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("per_area_persona");
+
+                    b.Property<string>("PerCargoPersona")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("per_cargo_persona");
+
+                    b.Property<bool>("PerEstado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("per_estado");
+
+                    b.Property<DateTime>("PerFechaCreacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("per_fecha_creacion");
+
+                    b.Property<DateTime>("PerFechaInsercion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("per_fecha_insercion");
+
+                    b.Property<DateTime?>("PerFechaModificacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("per_fecha_modificacion");
+
+                    b.Property<string>("PerIdDocumentoPersona")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("per_id_documento_persona");
+
+                    b.Property<string>("PerNombrePersona")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("per_nombre_persona");
+
+                    b.Property<long>("PerRolIdRol")
+                        .HasColumnType("bigint")
+                        .HasColumnName("per_rol_id_rol");
+
+                    b.Property<string>("PerUsuarioCreacion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("per_usuario_creacion");
+
+                    b.Property<string>("PerUsuarioModificacion")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("per_usuario_modificacion");
+
+                    b.HasKey("PerIdPersonaRol");
+
+                    b.HasIndex(new[] { "PerIdDocumentoPersona" }, "ix_persona_rol_documento");
+
+                    b.HasIndex(new[] { "PerRolIdRol" }, "ix_persona_rol_rol");
+
+                    b.ToTable("persona_rol");
+                });
+
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Proceso", b =>
                 {
                     b.Property<long>("ProIdProceso")
@@ -1180,6 +1251,10 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnType("character varying(400)")
                         .HasColumnName("pre_otras_areas_involucradas");
 
+                    b.Property<long?>("PrePerIdPersonaRol")
+                        .HasColumnType("bigint")
+                        .HasColumnName("pre_per_id_persona_rol");
+
                     b.Property<long?>("PreProIdProceso")
                         .HasColumnType("bigint")
                         .HasColumnName("pre_pro_id_proceso");
@@ -1251,6 +1326,8 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex("PreFreIdFrecuencia");
 
                     b.HasIndex("PreGruIdGrupoDuplicado");
+
+                    b.HasIndex("PrePerIdPersonaRol");
 
                     b.HasIndex("PreProIdProceso");
 
@@ -1498,6 +1575,67 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "RegTipoRegla" }, "ix_regla_tipo");
 
                     b.ToTable("regla");
+                });
+
+            modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Rol", b =>
+                {
+                    b.Property<long>("RolIdRol")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("rol_id_rol");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("RolIdRol"));
+
+                    b.Property<string>("RolDescripcionRol")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("rol_descripcion_rol");
+
+                    b.Property<bool>("RolEstado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("rol_estado");
+
+                    b.Property<DateTime>("RolFechaCreacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rol_fecha_creacion");
+
+                    b.Property<DateTime>("RolFechaInsercion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rol_fecha_insercion");
+
+                    b.Property<DateTime?>("RolFechaModificacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rol_fecha_modificacion");
+
+                    b.Property<string>("RolLabel")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("rol_label");
+
+                    b.Property<string>("RolRol")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("rol_rol");
+
+                    b.Property<string>("RolUsuarioCreacion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("rol_usuario_creacion");
+
+                    b.Property<string>("RolUsuarioModificacion")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("rol_usuario_modificacion");
+
+                    b.HasKey("RolIdRol");
+
+                    b.HasIndex(new[] { "RolRol" }, "ix_rol_codigo")
+                        .IsUnique();
+
+                    b.ToTable("rol");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.SolicitudAprobacion", b =>
@@ -1809,6 +1947,17 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.Navigation("OlaOlaOla");
                 });
 
+            modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.PersonaRol", b =>
+                {
+                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Rol", "PerRol")
+                        .WithMany("PersonaRoles")
+                        .HasForeignKey("PerRolIdRol")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PerRol");
+                });
+
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Propuesta", b =>
                 {
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Camino", "PreCamCaminoDecidido")
@@ -1839,6 +1988,10 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .WithMany()
                         .HasForeignKey("PreOlaIdOla");
 
+                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.PersonaRol", "PrePerPersonaRol")
+                        .WithMany()
+                        .HasForeignKey("PrePerIdPersonaRol");
+
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Proceso", "PreProProceso")
                         .WithMany()
                         .HasForeignKey("PreProIdProceso");
@@ -1860,6 +2013,8 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.Navigation("PreGruGrupoDuplicado");
 
                     b.Navigation("PreOla");
+
+                    b.Navigation("PrePerPersonaRol");
 
                     b.Navigation("PreProProceso");
 
@@ -1954,6 +2109,11 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.Navigation("PrePropuestaCategorias");
 
                     b.Navigation("PrePropuestaHerramientas");
+                });
+
+            modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Rol", b =>
+                {
+                    b.Navigation("PersonaRoles");
                 });
 #pragma warning restore 612, 618
         }

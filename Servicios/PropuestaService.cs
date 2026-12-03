@@ -173,6 +173,10 @@ public class PropuestaService
         }, cancellationToken);
 
         var ahora = DateTime.UtcNow;
+
+        // RF-01: asignacion automatica de responsable por balanceo de carga.
+        var responsable = await ResolverResponsablePorBalanceoAsync(cancellationToken);
+
         var propuesta = new Propuesta
         {
             PreIdDocumentoCreador = documento,
@@ -193,7 +197,9 @@ public class PropuestaService
             PreCamIdCaminoSugerido = caminoSugerido?.CamIdCamino,
             PreIdeaMejora = request.IdeaMejora,
             PreOlaIdOla = ola?.OlaIdOla,
-            PreEstadoPropuesta = request.Borrador ? EstadoPropuesta.Nueva : EstadoPropuesta.Nueva,
+            PrePerIdPersonaRol = responsable?.PerIdPersonaRol,
+            PreResponsable = responsable?.PerNombrePersona,
+            PreEstadoPropuesta = EstadoPropuesta.Nueva,
             PreDatosIncompletos = calculo.DatosIncompletos || request.Borrador,
             PreUsuarioCreacion = documento,
             PreFechaCreacion = ahora,
@@ -211,7 +217,9 @@ public class PropuestaService
             EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.Creacion, cancellationToken),
             EvtDescripcion = request.Borrador
                 ? "Borrador creado desde el formulario de poda."
-                : "Propuesta creada desde el formulario de poda.",
+                : responsable is null
+                    ? "Propuesta creada desde el formulario de poda."
+                    : $"Propuesta creada desde el formulario de poda. Responsable asignado: {responsable.PerNombrePersona}.",
             EvtIdDocumentoActor = documento,
             EvtUsuarioCreacion = documento,
             EvtFechaCreacion = ahora,
@@ -269,6 +277,98 @@ public class PropuestaService
         }
     }
 
+    /// <summary>
+    /// Asigna un miembro del Comité como responsable de la propuesta (acción masiva
+    /// «asignar» y reasignación individual).
+    /// </summary>
+    public async Task AsignarResponsableAsync(long id, long? responsableId, CancellationToken cancellationToken = default)
+    {
+        var propuesta = await ObtenerAsync(id, cancellationToken);
+        if (propuesta is null)
+        {
+            throw new ErrorNegocioException("NOT_FOUND", "La propuesta no existe.", 404);
+        }
+
+        if (!responsableId.HasValue)
+        {
+            throw new ErrorNegocioException("RESPONSABLE_INVALIDO", "Debe indicar un miembro del Comité.", 422);
+        }
+
+        var responsable = await _db.PersonaRol
+            .Include(p => p.PerRol)
+            .FirstOrDefaultAsync(p => p.PerIdPersonaRol == responsableId.Value
+                                     && p.PerEstado
+                                     && p.PerRol!.RolEstado, cancellationToken);
+
+        if (responsable is null)
+        {
+            throw new ErrorNegocioException(
+                "RESPONSABLE_INVALIDO",
+                "El responsable debe ser un miembro activo del Comité de Poda.",
+                422);
+        }
+
+        var ahora = DateTime.UtcNow;
+        var documento = _currentUser.Documento;
+
+        propuesta.PrePerIdPersonaRol = responsable.PerIdPersonaRol;
+        propuesta.PreResponsable = responsable.PerNombrePersona;
+        propuesta.PreUsuarioModificacion = documento;
+        propuesta.PreFechaModificacion = ahora;
+
+        _db.EventoPropuesta.Add(new EventoPropuesta
+        {
+            EvtPreIdPropuesta = propuesta.PreIdPropuesta,
+            EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.Clasificacion, cancellationToken),
+            EvtDescripcion = $"El Comité asignó a {responsable.PerNombrePersona} como responsable de la propuesta.",
+            EvtIdDocumentoActor = documento,
+            EvtUsuarioCreacion = documento,
+            EvtFechaCreacion = ahora,
+            EvtFechaInsercion = ahora
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// RF-01: balanceo de carga. Elige el miembro del Comité con menos propuestas asignadas
+    /// todavía en curso. La carga se mide sobre las propuestas en estados activos
+    /// (<c>nueva</c>, <c>revisada</c>, <c>en_progreso</c>).
+    /// </summary>
+    private async Task<PersonaRol?> ResolverResponsablePorBalanceoAsync(CancellationToken cancellationToken)
+    {
+        var miembros = await _db.PersonaRol
+            .Include(p => p.PerRol)
+            .Where(p => p.PerEstado && p.PerRol!.RolEstado && p.PerRol.RolRol == RolComite.MiembroComite)
+            .ToListAsync(cancellationToken);
+
+        if (miembros.Count == 0)
+        {
+            return null;
+        }
+
+        var estadosActivos = new[]
+        {
+            EstadoPropuesta.Nueva,
+            EstadoPropuesta.Revisada,
+            EstadoPropuesta.EnProgreso
+        };
+
+        var cargas = await _db.Propuesta
+            .Where(p => p.PreEstado
+                        && p.PrePerIdPersonaRol.HasValue
+                        && estadosActivos.Contains(p.PreEstadoPropuesta))
+            .GroupBy(p => p.PrePerIdPersonaRol!.Value)
+            .Select(g => new { Id = g.Key, Carga = g.Count() })
+            .ToDictionaryAsync(x => x.Id, x => x.Carga, cancellationToken);
+
+        // Menor carga; a igual carga se resuelve por documento (determinista, sin saltos).
+        return miembros
+            .OrderBy(m => cargas.TryGetValue(m.PerIdPersonaRol, out var carga) ? carga : 0)
+            .ThenBy(m => m.PerIdDocumentoPersona, StringComparer.Ordinal)
+            .First();
+    }
+
     // ---------------------------------------------------------------- Consultas
 
     public async Task<(IReadOnlyList<Propuesta> Items, int Total)> ListarAsync(
@@ -286,6 +386,7 @@ public class PropuestaService
             .Include(p => p.PreGruGrupoDuplicado)
             .Include(p => p.PreProProceso)
             .Include(p => p.PreOla)
+            .Include(p => p.PrePerPersonaRol)
             .Include(p => p.PrePropuestaHerramientas).ThenInclude(h => h.PreHerHerramienta)
             .Include(p => p.PrePropuestaAfectaciones).ThenInclude(a => a.PreAfeAfectacion)
             .Include(p => p.PrePropuestaCategorias).ThenInclude(c => c.PreCatCategoria)
@@ -295,7 +396,7 @@ public class PropuestaService
 
         var total = await query.CountAsync(cancellationToken);
         var page = filtro.Page <= 0 ? 1 : filtro.Page;
-        var pageSize = filtro.PageSize is <= 0 or > 200 ? 25 : filtro.PageSize;
+        var pageSize = filtro.PageSize is <= 0 or > 200 ? 15 : filtro.PageSize;
 
         query = AplicarOrden(query, filtro);
 
@@ -341,7 +442,14 @@ public class PropuestaService
             OrdenPropuesta.Estado => ascendente
                 ? query.OrderBy(p => p.PreEstadoPropuesta).ThenByDescending(p => p.PreFechaCreacion)
                 : query.OrderByDescending(p => p.PreEstadoPropuesta).ThenByDescending(p => p.PreFechaCreacion),
-            OrdenPropuesta.Camino => ascendente
+            OrdenPropuesta.CaminoSugerido => ascendente
+                ? query.OrderBy(p => p.PreCamCaminoSugerido == null ? 1 : 0)
+                    .ThenBy(p => p.PreCamCaminoSugerido!.CamCamino)
+                    .ThenByDescending(p => p.PreFechaCreacion)
+                : query.OrderBy(p => p.PreCamCaminoSugerido == null ? 1 : 0)
+                    .ThenByDescending(p => p.PreCamCaminoSugerido!.CamCamino)
+                    .ThenByDescending(p => p.PreFechaCreacion),
+            OrdenPropuesta.CaminoDecidido => ascendente
                 ? query.OrderBy(p => p.PreCamCaminoDecidido == null ? 1 : 0)
                     .ThenBy(p => p.PreCamCaminoDecidido!.CamCamino)
                     .ThenByDescending(p => p.PreFechaCreacion)
@@ -407,21 +515,23 @@ public class PropuestaService
             query = query.Where(p => documentosArea.Contains(p.PreIdDocumentoCreador));
         }
 
-        if (!string.IsNullOrWhiteSpace(filtro.Estado))
+        // Los filtros de catálogo aceptan varios valores simultaneos.
+        if (filtro.Estados is { Count: > 0 })
         {
-            query = query.Where(p => p.PreEstadoPropuesta == filtro.Estado);
+            var estados = filtro.Estados.Select(e => e.Trim()).ToList();
+            query = query.Where(p => estados.Contains(p.PreEstadoPropuesta));
         }
 
-        if (!string.IsNullOrWhiteSpace(filtro.CaminoDecidido))
+        if (filtro.CaminosDecididos is { Count: > 0 })
         {
-            var camino = filtro.CaminoDecidido.Trim();
-            query = query.Where(p => p.PreCamCaminoDecidido != null && p.PreCamCaminoDecidido.CamCamino == camino);
+            var caminos = filtro.CaminosDecididos.Select(c => c.Trim()).ToList();
+            query = query.Where(p => p.PreCamCaminoDecidido != null && caminos.Contains(p.PreCamCaminoDecidido.CamCamino));
         }
 
-        if (!string.IsNullOrWhiteSpace(filtro.CaminoSugerido))
+        if (filtro.CaminosSugeridos is { Count: > 0 })
         {
-            var camino = filtro.CaminoSugerido.Trim();
-            query = query.Where(p => p.PreCamCaminoSugerido != null && p.PreCamCaminoSugerido.CamCamino == camino);
+            var caminos = filtro.CaminosSugeridos.Select(c => c.Trim()).ToList();
+            query = query.Where(p => p.PreCamCaminoSugerido != null && caminos.Contains(p.PreCamCaminoSugerido.CamCamino));
         }
 
         if (!string.IsNullOrWhiteSpace(filtro.Criticidad))
@@ -430,10 +540,10 @@ public class PropuestaService
             query = query.Where(p => p.PreCriCriticidad != null && p.PreCriCriticidad.CriCriticidad == criticidad);
         }
 
-        if (!string.IsNullOrWhiteSpace(filtro.Proceso))
+        if (filtro.Procesos is { Count: > 0 })
         {
-            var proceso = filtro.Proceso.Trim();
-            query = query.Where(p => p.PreProProceso != null && p.PreProProceso.ProProceso == proceso);
+            var procesos = filtro.Procesos.Select(p => p.Trim()).ToList();
+            query = query.Where(p => p.PreProProceso != null && procesos.Contains(p.PreProProceso.ProProceso));
         }
 
         if (filtro.GrupoDuplicadoId.HasValue)
@@ -441,22 +551,22 @@ public class PropuestaService
             query = query.Where(p => p.PreGruIdGrupoDuplicado == filtro.GrupoDuplicadoId);
         }
 
-        if (filtro.OlaId.HasValue)
+        if (filtro.OlaIds is { Count: > 0 })
         {
-            query = query.Where(p => p.PreOlaIdOla == filtro.OlaId);
+            var olas = filtro.OlaIds.ToList();
+            query = query.Where(p => p.PreOlaIdOla.HasValue && olas.Contains(p.PreOlaIdOla.Value));
         }
 
         if (!string.IsNullOrWhiteSpace(filtro.Busqueda))
         {
             // La busqueda libre cubre los campos de texto que el usuario puede escribir:
-            // actividad, descripcion, autor, documento, accion a tomar, responsable e idea.
+            // actividad, descripcion, autor, documento, responsable e idea de mejora.
             var busqueda = filtro.Busqueda.Trim();
 
             query = query.Where(p => p.PreActividadProceso.Contains(busqueda)
                                      || p.PreQuePasa.Contains(busqueda)
                                      || (p.PreNombreCreador != null && p.PreNombreCreador.Contains(busqueda))
                                      || p.PreIdDocumentoCreador.Contains(busqueda)
-                                     || (p.PreAccionATomar != null && p.PreAccionATomar.Contains(busqueda))
                                      || (p.PreResponsable != null && p.PreResponsable.Contains(busqueda))
                                      || (p.PreIdeaMejora != null && p.PreIdeaMejora.Contains(busqueda)));
         }
@@ -501,6 +611,7 @@ public class PropuestaService
             .Include(p => p.PreGruGrupoDuplicado)
             .Include(p => p.PreProProceso)
             .Include(p => p.PreOla)
+            .Include(p => p.PrePerPersonaRol)
             .Include(p => p.PrePropuestaHerramientas).ThenInclude(h => h.PreHerHerramienta)
             .Include(p => p.PrePropuestaAfectaciones).ThenInclude(a => a.PreAfeAfectacion)
             .Include(p => p.PrePropuestaCategorias).ThenInclude(c => c.PreCatCategoria)
@@ -789,27 +900,11 @@ public class PropuestaService
             var criticidad = await _db.Criticidad.FirstOrDefaultAsync(c => c.CriIdCriticidad == request.CriticidadId, cancellationToken);
             propuesta.PreCriIdCriticidad = criticidad?.CriIdCriticidad;
 
-            // Al cambiar la criticidad, el backend recalcula el puntaje y guarda ambos valores
-            // (US-CM-02). El puntaje de referencia es el minimo de la criticidad elegida; si el
-            // Comite envia un puntaje explicito, ese manda.
-            propuesta.PreValorPuntajeCriticidad = request.PuntajeCriticidad
-                ?? criticidad?.CriValorPuntajeMinimo
+            // RF-04: el puntaje de criticidad es un valor calculado (reglas R-CRIT) que pertenece
+            // al analisis de BI. El Comite ya no lo envia: el backend lo recalcula a partir de la
+            // criticidad elegida.
+            propuesta.PreValorPuntajeCriticidad = criticidad?.CriValorPuntajeMinimo
                 ?? propuesta.PreValorPuntajeCriticidad;
-        }
-        else if (request.PuntajeCriticidad.HasValue)
-        {
-            // Puntaje manual sin criticidad: se deriva la criticidad con las reglas R-CRIT.
-            propuesta.PreValorPuntajeCriticidad = request.PuntajeCriticidad;
-
-            var criticidadDerivada = await _db.Criticidad
-                .Where(c => c.CriEstado && c.CriValorPuntajeMinimo <= request.PuntajeCriticidad.Value)
-                .OrderByDescending(c => c.CriValorPuntajeMinimo)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (criticidadDerivada is not null)
-            {
-                propuesta.PreCriIdCriticidad = criticidadDerivada.CriIdCriticidad;
-            }
         }
 
         if (request.GrupoDuplicadoId.HasValue)
@@ -818,9 +913,24 @@ public class PropuestaService
             propuesta.PreGruIdGrupoDuplicado = grupo?.GruIdGrupoDuplicado;
         }
 
-        if (request.Responsable is not null)
+        if (request.ResponsableId.HasValue)
         {
-            propuesta.PreResponsable = request.Responsable;
+            var responsable = await _db.PersonaRol
+                .Include(p => p.PerRol)
+                .FirstOrDefaultAsync(p => p.PerIdPersonaRol == request.ResponsableId.Value
+                                         && p.PerEstado
+                                         && p.PerRol!.RolEstado, cancellationToken);
+
+            if (responsable is null)
+            {
+                throw new ErrorNegocioException(
+                    "RESPONSABLE_INVALIDO",
+                    "El responsable debe ser un miembro activo del Comite de Poda.",
+                    422);
+            }
+
+            propuesta.PrePerIdPersonaRol = responsable.PerIdPersonaRol;
+            propuesta.PreResponsable = responsable.PerNombrePersona;
         }
 
         if (request.AnalisisInformacion is not null)
@@ -855,6 +965,112 @@ public class PropuestaService
             EvtPreIdPropuesta = propuesta.PreIdPropuesta,
             EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.Clasificacion, cancellationToken),
             EvtDescripcion = "El Comité clasificó la propuesta.",
+            EvtIdDocumentoActor = documento,
+            EvtUsuarioCreacion = documento,
+            EvtFechaCreacion = ahora,
+            EvtFechaInsercion = ahora
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        // RF-05: la aprobacion del jefe se solicita automaticamente cuando el camino decidido
+        // por el Comite coincide con el camino sugerido por el autor.
+        await SolicitarAprobacionSiCoincidenCaminosAsync(propuesta, documento, ahora, cancellationToken);
+    }
+
+    /// <summary>
+    /// RF-05: si el camino decidido coincide con el camino sugerido, se genera la solicitud de
+    /// aprobacion del jefe inmediato de forma automatica. No se duplica la solicitud si ya
+    /// existe una pendiente para la propuesta.
+    /// </summary>
+    private async Task SolicitarAprobacionSiCoincidenCaminosAsync(
+        Propuesta propuesta,
+        string documento,
+        DateTime ahora,
+        CancellationToken cancellationToken)
+    {
+        if (propuesta.PreCamIdCaminoDecidido is null || propuesta.PreCamIdCaminoSugerido is null)
+        {
+            return;
+        }
+
+        // La comparacion es por codigo de camino, no por identificador: el camino sugerido y
+        // el decidido son filas distintas del catalogo (`automatizar` sugerido y `automatizar`
+        // decidido) pero significan lo mismo para el autor.
+        var caminoDecidido = await _db.Camino
+            .FirstOrDefaultAsync(c => c.CamIdCamino == propuesta.PreCamIdCaminoDecidido.Value, cancellationToken);
+
+        var caminoSugerido = await _db.Camino
+            .FirstOrDefaultAsync(c => c.CamIdCamino == propuesta.PreCamIdCaminoSugerido.Value, cancellationToken);
+
+        if (caminoDecidido is null || caminoSugerido is null)
+        {
+            return;
+        }
+
+        if (!string.Equals(caminoDecidido.CamCamino, caminoSugerido.CamCamino, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var idPendiente = await ResolverEstadoSolicitudIdAsync(EstadoSolicitudAprobacionTipo.Pendiente, cancellationToken);
+
+        var yaSolicitada = await _db.SolicitudAprobacion
+            .AnyAsync(s => s.SolPreIdPropuesta == propuesta.PreIdPropuesta
+                           && s.SolEstado
+                           && s.SolEstIdEstadoSolicitudAprobacion == idPendiente, cancellationToken);
+
+        if (yaSolicitada)
+        {
+            return;
+        }
+
+        var jefe = await _organizacionService.ResolverJefeInmediatoAsync(propuesta.PreIdDocumentoCreador, cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(jefe))
+        {
+            // Sin jefe inmediato: la propuesta queda marcada para seguimiento manual del Comite.
+            propuesta.PreRequiereAprobacion = true;
+            propuesta.PreUsuarioModificacion = documento;
+            propuesta.PreFechaModificacion = ahora;
+
+            _db.EventoPropuesta.Add(new EventoPropuesta
+            {
+                EvtPreIdPropuesta = propuesta.PreIdPropuesta,
+                EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.SolicitudAprobacion, cancellationToken),
+                EvtDescripcion = "El camino decidido coincide con el sugerido: se solicito la aprobacion del jefe inmediato, pero el autor no tiene jefe registrado.",
+                EvtIdDocumentoActor = documento,
+                EvtUsuarioCreacion = documento,
+                EvtFechaCreacion = ahora,
+                EvtFechaInsercion = ahora
+            });
+
+            await _db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        _db.SolicitudAprobacion.Add(new SolicitudAprobacion
+        {
+            SolPreIdPropuesta = propuesta.PreIdPropuesta,
+            SolIdDocumentoSolicitante = documento,
+            SolIdDocumentoDestinatario = jefe,
+            SolComentario = "El camino decidido por el Comité coincide con el camino sugerido por el autor.",
+            SolFechaSolicitud = ahora,
+            SolEstIdEstadoSolicitudAprobacion = idPendiente,
+            SolUsuarioCreacion = documento,
+            SolFechaCreacion = ahora,
+            SolFechaInsercion = ahora
+        });
+
+        propuesta.PreRequiereAprobacion = true;
+        propuesta.PreUsuarioModificacion = documento;
+        propuesta.PreFechaModificacion = ahora;
+
+        _db.EventoPropuesta.Add(new EventoPropuesta
+        {
+            EvtPreIdPropuesta = propuesta.PreIdPropuesta,
+            EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.SolicitudAprobacion, cancellationToken),
+            EvtDescripcion = "El camino decidido coincide con el sugerido: se solicito automaticamente la aprobación del jefe inmediato.",
             EvtIdDocumentoActor = documento,
             EvtUsuarioCreacion = documento,
             EvtFechaCreacion = ahora,
@@ -915,47 +1131,6 @@ public class PropuestaService
             PreFechaCreacion = ahora,
             PreFechaInsercion = ahora
         });
-    }
-
-    public async Task AsignarAccionAsync(long id, AccionPropuestaRequest request, CancellationToken cancellationToken = default)
-    {
-        var propuesta = await ObtenerAsync(id, cancellationToken);
-        if (propuesta is null)
-        {
-            throw new ErrorNegocioException("NOT_FOUND", "La propuesta no existe.", 404);
-        }
-
-        var ahora = DateTime.UtcNow;
-        var documento = _currentUser.Documento;
-
-        propuesta.PreAccionATomar = request.Accion.Trim();
-        if (!string.IsNullOrWhiteSpace(request.Responsable))
-        {
-            propuesta.PreResponsable = request.Responsable;
-        }
-
-        if (!string.IsNullOrWhiteSpace(propuesta.PreAccionATomar))
-        {
-            propuesta.PreEstadoPropuesta = EstadoPropuesta.EnProgreso;
-        }
-
-        propuesta.PreUsuarioModificacion = documento;
-        propuesta.PreFechaModificacion = ahora;
-
-        _db.EventoPropuesta.Add(new EventoPropuesta
-        {
-            EvtPreIdPropuesta = propuesta.PreIdPropuesta,
-            EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.AccionAsignada, cancellationToken),
-            EvtDescripcion = "El Comité asignó una acción a tomar.",
-            EvtAccionATomar = propuesta.PreAccionATomar,
-            EvtEstadoResultante = propuesta.PreEstadoPropuesta,
-            EvtIdDocumentoActor = documento,
-            EvtUsuarioCreacion = documento,
-            EvtFechaCreacion = ahora,
-            EvtFechaInsercion = ahora
-        });
-
-        await _db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task CambiarEstadoAsync(long id, CambiarEstadoPropuestaRequest request, CancellationToken cancellationToken = default)
@@ -1030,59 +1205,17 @@ public class PropuestaService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task SolicitarAprobacionAsync(long id, SolicitarAprobacionRequest request, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Marca la propuesta para revision del jefe sin crear la solicitud de aprobacion.
+    /// La solicitud se genera de forma automatica cuando el camino decidido coincide con el
+    /// camino sugerido (RF-05); este metodo solo deja la marca de seguimiento.
+    /// </summary>
+    private async Task MarcarRequiereAprobacionAsync(
+        Propuesta propuesta,
+        string documento,
+        DateTime ahora,
+        CancellationToken cancellationToken)
     {
-        var propuesta = await ObtenerAsync(id, cancellationToken);
-        if (propuesta is null)
-        {
-            throw new ErrorNegocioException("NOT_FOUND", "La propuesta no existe.", 404);
-        }
-
-        var ahora = DateTime.UtcNow;
-        var documento = _currentUser.Documento;
-
-        var jefe = await _organizacionService.ResolverJefeInmediatoAsync(propuesta.PreIdDocumentoCreador, cancellationToken);
-        if (string.IsNullOrWhiteSpace(jefe))
-        {
-            // La propuesta queda marcada para seguimiento manual del Comité (US-CM-05).
-            propuesta.PreRequiereAprobacion = true;
-            propuesta.PreUsuarioModificacion = documento;
-            propuesta.PreFechaModificacion = ahora;
-
-            _db.EventoPropuesta.Add(new EventoPropuesta
-            {
-                EvtPreIdPropuesta = propuesta.PreIdPropuesta,
-                EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.SolicitudAprobacion, cancellationToken),
-                EvtDescripcion = "El Comité solicitó la aprobación del jefe inmediato, pero el autor no tiene jefe registrado.",
-                EvtIdDocumentoActor = documento,
-                EvtUsuarioCreacion = documento,
-                EvtFechaCreacion = ahora,
-                EvtFechaInsercion = ahora
-            });
-
-            await _db.SaveChangesAsync(cancellationToken);
-
-            throw new ErrorNegocioException(
-                "JEFE_NO_ENCONTRADO",
-                "El autor de la propuesta no tiene jefe inmediato registrado en la fuente organizacional. La propuesta queda pendiente de seguimiento manual.",
-                409);
-        }
-
-        var solicitud = new SolicitudAprobacion
-        {
-            SolPreIdPropuesta = propuesta.PreIdPropuesta,
-            SolIdDocumentoSolicitante = documento,
-            SolIdDocumentoDestinatario = jefe,
-            SolComentario = request.Comentario,
-            SolFechaSolicitud = ahora,
-            SolEstIdEstadoSolicitudAprobacion = await ResolverEstadoSolicitudIdAsync(EstadoSolicitudAprobacionTipo.Pendiente, cancellationToken),
-            SolUsuarioCreacion = documento,
-            SolFechaCreacion = ahora,
-            SolFechaInsercion = ahora
-        };
-
-        _db.SolicitudAprobacion.Add(solicitud);
-
         propuesta.PreRequiereAprobacion = true;
         propuesta.PreUsuarioModificacion = documento;
         propuesta.PreFechaModificacion = ahora;
@@ -1091,7 +1224,7 @@ public class PropuestaService
         {
             EvtPreIdPropuesta = propuesta.PreIdPropuesta,
             EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.SolicitudAprobacion, cancellationToken),
-            EvtDescripcion = "El Comité solicitó la aprobación del jefe inmediato.",
+            EvtDescripcion = "La propuesta quedó pendiente de aprobación del jefe inmediato.",
             EvtIdDocumentoActor = documento,
             EvtUsuarioCreacion = documento,
             EvtFechaCreacion = ahora,
@@ -1227,11 +1360,11 @@ public class PropuestaService
         CancellationToken cancellationToken = default)
     {
         var accion = request.Accion?.Trim().ToLowerInvariant() ?? string.Empty;
-        if (accion is not (AccionMasivaTipo.Estado or AccionMasivaTipo.Accion or AccionMasivaTipo.Aprobacion))
+        if (accion is not (AccionMasivaTipo.Estado or AccionMasivaTipo.Asignar or AccionMasivaTipo.Clasificar))
         {
             throw new ErrorNegocioException(
                 "ACCION_INVALIDA",
-                "La acción debe ser 'estado', 'accion' o 'aprobacion'.");
+                "La acción debe ser 'estado', 'asignar' o 'clasificar'.");
         }
 
         if (request.IdsPropuesta is null || request.IdsPropuesta.Count == 0)
@@ -1255,19 +1388,12 @@ public class PropuestaService
                         }, cancellationToken);
                         break;
 
-                    case AccionMasivaTipo.Accion:
-                        await AsignarAccionAsync(id, new AccionPropuestaRequest
-                        {
-                            Accion = request.AccionATomar ?? string.Empty,
-                            Responsable = request.Responsable
-                        }, cancellationToken);
+                    case AccionMasivaTipo.Asignar:
+                        await AsignarResponsableAsync(id, request.ResponsableId, cancellationToken);
                         break;
 
                     default:
-                        await SolicitarAprobacionAsync(id, new SolicitarAprobacionRequest
-                        {
-                            Comentario = request.Motivo
-                        }, cancellationToken);
+                        await ClasificarAsync(id, request.Clasificacion ?? new ClasificarPropuestaRequest(), cancellationToken);
                         break;
                 }
 
@@ -1602,6 +1728,7 @@ public class PropuestaService
             .Include(p => p.PreGruGrupoDuplicado)
             .Include(p => p.PreProProceso)
             .Include(p => p.PreOla)
+            .Include(p => p.PrePerPersonaRol)
             .Include(p => p.PrePropuestaCategorias).ThenInclude(c => c.PreCatCategoria)
             .OrderByDescending(p => p.PreFechaCreacion)
             .Take(maximoFilas)
@@ -1631,13 +1758,226 @@ public class PropuestaService
                 .Select(c => c.PreCatCategoria!.CatLabel)),
             Etiquetas.De(Etiquetas.EstadoPropuesta, p.PreEstadoPropuesta),
             p.PreRequiereAprobacion ? "Sí" : "No",
-            p.PreAccionATomar,
-            p.PreResponsable,
+            p.PrePerPersonaRol?.PerNombrePersona,
             p.PreOla?.OlaOla,
             p.PreFechaCreacion
         });
 
         return ExportadorXlsx.Construir("Backlog", filas);
+    }
+
+    // ---------------------------------------------------------------- Analítica
+
+    /// <summary>
+    /// Analítica consolidada del alcance pedido: series para las gráficas de la analítica.
+    /// Respeta los mismos filtros combinables del listado.
+    /// </summary>
+    public async Task<AnaliticaPropuestas> ObtenerAnaliticaAsync(
+        FiltroPropuestas filtro,
+        CancellationToken cancellationToken = default)
+    {
+        var query = await AplicarFiltrosAsync(
+            _db.Propuesta.Where(p => p.PreEstado).AsNoTracking(),
+            filtro,
+            cancellationToken);
+
+        var propuestas = await query
+            .Select(p => new
+            {
+                p.PreIdPropuesta,
+                p.PreEstadoPropuesta,
+                p.PreActividadProceso,
+                p.PreValorHorasMesTotal,
+                p.PreValorHorasAnoTotal,
+                p.PreCamIdCaminoSugerido,
+                p.PreCamIdCaminoDecidido,
+                p.PreCriIdCriticidad,
+                p.PreProIdProceso,
+                p.PreOlaIdOla,
+                p.PreRequiereAprobacion,
+                p.PreGruIdGrupoDuplicado,
+                p.PrePerIdPersonaRol,
+                p.PreIdDocumentoCreador,
+                p.PreFechaCreacion
+            })
+            .ToListAsync(cancellationToken);
+
+        // Etiquetas legibles de los catálogos: se resuelven en una sola consulta cada uno.
+        var caminos = await _db.Camino
+            .Where(c => c.CamEstado)
+            .ToDictionaryAsync(c => c.CamIdCamino, c => EtiquetaDeCamino(c), cancellationToken);
+
+        var criticidades = await _db.Criticidad
+            .Where(c => c.CriEstado)
+            .ToDictionaryAsync(c => c.CriIdCriticidad, c => EtiquetaDeCriticidad(c), cancellationToken);
+
+        var procesos = await _db.Proceso
+            .Where(p => p.ProEstado)
+            .ToDictionaryAsync(p => p.ProIdProceso, p => EtiquetaDeProceso(p), cancellationToken);
+
+        var olas = await _db.Ola
+            .Where(o => o.OlaEstado)
+            .ToDictionaryAsync(o => o.OlaIdOla, o => o.OlaOla, cancellationToken);
+
+        // El área del autor vive en la fuente organizacional externa: se resuelve por documento.
+        var areasPorDocumento = await ResolverAreasAsync(
+            propuestas.Select(p => p.PreIdDocumentoCreador).Distinct().ToList(),
+            cancellationToken);
+
+        var porEstado = Agrupar(propuestas, p => p.PreEstadoPropuesta, p => 1m);
+        var porCaminoSugerido = Agrupar(propuestas, p => EtiquetaDe(caminos, p.PreCamIdCaminoSugerido), p => 1m);
+        var porCaminoDecidido = Agrupar(propuestas, p => EtiquetaDe(caminos, p.PreCamIdCaminoDecidido), p => 1m);
+        var porProceso = Agrupar(propuestas, p => EtiquetaDe(procesos, p.PreProIdProceso), p => 1m);
+        var porCriticidad = Agrupar(propuestas, p => EtiquetaDe(criticidades, p.PreCriIdCriticidad), p => 1m);
+        var porOla = Agrupar(propuestas, p => EtiquetaDe(olas, p.PreOlaIdOla), p => 1m);
+        var porArea = Agrupar(
+            propuestas,
+            p => areasPorDocumento.TryGetValue(p.PreIdDocumentoCreador, out var area) && !string.IsNullOrWhiteSpace(area)
+                ? area
+                : null,
+            p => 1m);
+
+        var horasPorProceso = Agrupar(propuestas, p => EtiquetaDe(procesos, p.PreProIdProceso), p => p.PreValorHorasMesTotal);
+        var horasPorCamino = Agrupar(propuestas, p => EtiquetaDe(caminos, p.PreCamIdCaminoDecidido), p => p.PreValorHorasMesTotal);
+
+        var topActividades = propuestas
+            .GroupBy(p => p.PreActividadProceso)
+            .Select(g => new SerieAnalitica { Etiqueta = g.Key, Valor = g.Count() })
+            .OrderByDescending(item => item.Valor)
+            .ThenBy(item => item.Etiqueta)
+            .Take(10)
+            .ToArray();
+
+        var tendencia = propuestas
+            .GroupBy(p => p.PreFechaCreacion.ToString("yyyy-MM"))
+            .OrderBy(g => g.Key)
+            .Select(g => new PuntoTendencia
+            {
+                Periodo = g.Key,
+                Propuestas = g.Count(),
+                HorasMes = g.Sum(p => p.PreValorHorasMesTotal)
+            })
+            .ToArray();
+
+        var miembros = await _db.PersonaRol
+            .Where(p => p.PerEstado && p.PerRol!.RolEstado && p.PerRol.RolRol == RolComite.MiembroComite)
+            .OrderBy(p => p.PerNombrePersona)
+            .Select(p => new { p.PerIdPersonaRol, p.PerNombrePersona })
+            .ToListAsync(cancellationToken);
+
+        var cargaPorResponsable = miembros
+            .Select(miembro => new CargaResponsable
+            {
+                ResponsableId = miembro.PerIdPersonaRol,
+                Responsable = miembro.PerNombrePersona,
+                Propuestas = propuestas.Count(x => x.PrePerIdPersonaRol == miembro.PerIdPersonaRol),
+                HorasMes = propuestas
+                    .Where(x => x.PrePerIdPersonaRol == miembro.PerIdPersonaRol)
+                    .Sum(x => x.PreValorHorasMesTotal)
+            })
+            .OrderByDescending(c => c.Propuestas)
+            .ThenBy(c => c.Responsable)
+            .ToList();
+
+        // Ahorro estimado: las horas de las propuestas que están dentro de un grupo de duplicados
+        // (solo la primera del grupo acumula horas, segun la regla R-DUP).
+        var gruposDuplicado = await _db.GrupoDuplicado
+            .Where(g => g.GruEstado && g.GruGrupoDuplicado != "Sin duplicado")
+            .Select(g => g.GruIdGrupoDuplicado)
+            .ToListAsync(cancellationToken);
+
+        var duplicadas = propuestas
+            .Where(p => p.PreGruIdGrupoDuplicado.HasValue && gruposDuplicado.Contains(p.PreGruIdGrupoDuplicado.Value))
+            .ToList();
+
+        var total = propuestas.Count;
+        var horasMesTotal = propuestas.Sum(p => p.PreValorHorasMesTotal);
+
+        return new AnaliticaPropuestas
+        {
+            Total = total,
+            HorasMesTotal = horasMesTotal,
+            HorasAnoTotal = propuestas.Sum(p => p.PreValorHorasAnoTotal),
+            SinClasificar = propuestas.Count(p => p.PreCamIdCaminoDecidido == null),
+            RequierenAprobacion = propuestas.Count(p => p.PreRequiereAprobacion),
+            SinDuplicar = total - duplicadas.Count,
+            ConDuplicado = duplicadas.Count,
+            HorasMesSinDuplicar = horasMesTotal - duplicadas.Sum(p => p.PreValorHorasMesTotal),
+            HorasMesAhorro = duplicadas.Sum(p => p.PreValorHorasMesTotal),
+            PromedioHorasPropuesta = total == 0 ? 0 : Math.Round(horasMesTotal / total, 2),
+            PorEstado = porEstado,
+            PorCaminoSugerido = porCaminoSugerido,
+            PorCaminoDecidido = porCaminoDecidido,
+            PorProceso = porProceso,
+            PorCriticidad = porCriticidad,
+            PorOla = porOla,
+            PorArea = porArea,
+            HorasPorProceso = horasPorProceso,
+            HorasPorCamino = horasPorCamino,
+            TopActividades = topActividades,
+            Tendencia = tendencia,
+            CargaPorResponsable = cargaPorResponsable
+        };
+    }
+
+    /// <summary>
+    /// Arma una serie de la analítica: agrupa por una clave y suma un valor.
+    /// Las claves vacías se descartan (no hay categoria que graficar).
+    /// </summary>
+    private static SerieAnalitica[] Agrupar<T>(
+        IReadOnlyCollection<T> items,
+        Func<T, string?> clave,
+        Func<T, decimal> valor)
+    {
+        return items
+            .GroupBy(item => clave(item) ?? string.Empty)
+            .Where(grupo => !string.IsNullOrWhiteSpace(grupo.Key))
+            .Select(grupo => new SerieAnalitica { Etiqueta = grupo.Key, Valor = grupo.Sum(valor) })
+            .OrderByDescending(item => item.Valor)
+            .ThenBy(item => item.Etiqueta)
+            .ToArray();
+    }
+
+    /// <summary>Etiqueta legible de un catálogo por identificador (o null si no está). </summary>
+    private static string? EtiquetaDe(IReadOnlyDictionary<long, string?> catalogo, long? id)
+    {
+        if (id is null || !catalogo.TryGetValue(id.Value, out var valor))
+        {
+            return null;
+        }
+
+        return valor;
+    }
+
+    private static string EtiquetaDeCamino(Camino camino) => camino.CamLabel ?? camino.CamCamino;
+
+    private static string EtiquetaDeCriticidad(Criticidad criticidad) => criticidad.CriLabel ?? criticidad.CriCriticidad;
+
+    private static string EtiquetaDeProceso(Proceso proceso) => proceso.ProLabel ?? proceso.ProProceso;
+
+    /// <summary>
+    /// Resuelve el área de cada documento contra la fuente organizacional externa.
+    /// Devuelve un diccionario documento -> área (vacío si no se puede resolver).
+    /// </summary>
+    private async Task<Dictionary<string, string>> ResolverAreasAsync(
+        IReadOnlyCollection<string> documentos,
+        CancellationToken cancellationToken)
+    {
+        var resultado = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        if (documentos.Count == 0)
+        {
+            return resultado;
+        }
+
+        var identidades = await _identityService.ObtenerPersonasAsync(documentos.ToList(), cancellationToken);
+
+        foreach (var identidad in identidades)
+        {
+            resultado[identidad.Documento] = identidad.Area ?? string.Empty;
+        }
+
+        return resultado;
     }
 
     // ---------------------------------------------------------------- Resumen

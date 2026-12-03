@@ -25,7 +25,6 @@ public static class TipoEventoPropuesta
 {
     public const string Creacion = "creacion";
     public const string Lectura = "lectura";
-    public const string AccionAsignada = "accion_asignada";
     public const string EdicionColaborador = "edicion_colaborador";
     public const string CambioEstado = "cambio_estado";
     public const string SolicitudAprobacion = "solicitud_aprobacion";
@@ -75,6 +74,19 @@ public static class TipoRegla
     public const string CaminoSugerido = "camino_sugerido";
     public const string Criticidad = "criticidad";
     public const string ClasificacionArea = "clasificacion_area";
+}
+
+/// <summary>
+/// Roles de negocio del catálogo <c>rol</c>. No son permisos: la autorización la maneja
+/// SuperIdentity; estas entradas alimentan las listas desplegables.
+/// </summary>
+public static class RolComite
+{
+    /// <summary>Código del rol de miembro del Comité de Poda.</summary>
+    public const string MiembroComite = "miembro_comite";
+
+    /// <summary>Etiqueta legible del rol.</summary>
+    public const string MiembroComiteLabel = "Miembro del Comité de Poda";
 }
 
 /// <summary>Alcances de consulta del listado de propuestas.</summary>

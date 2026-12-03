@@ -35,6 +35,8 @@ public class AppDbContext : DbContext
     public DbSet<OlaPoblacion> OlaPoblacion => Set<OlaPoblacion>();
     public DbSet<Parametro> Parametro => Set<Parametro>();
     public DbSet<Regla> Regla => Set<Regla>();
+    public DbSet<Rol> Rol => Set<Rol>();
+    public DbSet<PersonaRol> PersonaRol => Set<PersonaRol>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -2,12 +2,16 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BrigadaDePoda.Api.Dtos.Propuestas;
 
-/// <summary>Tipos de acción masiva soportados por el Comité.</summary>
+/// <summary>
+/// Tipos de acción masiva soportados por el Comité.
+/// La acción <c>asignar</c> asigna el responsable (miembro del Comité) y la acción
+/// <c>clasificar</c> aplica la misma clasificación a todas las propuestas seleccionadas.
+/// </summary>
 public static class AccionMasivaTipo
 {
     public const string Estado = "estado";
-    public const string Accion = "accion";
-    public const string Aprobacion = "aprobacion";
+    public const string Asignar = "asignar";
+    public const string Clasificar = "clasificar";
 }
 
 /// <summary>Acción aplicada en bloque a varias propuestas del backlog.</summary>
@@ -18,19 +22,24 @@ public class AccionMasivaRequest
     [MinLength(1, ErrorMessage = "Seleccione al menos una propuesta.")]
     public List<long> IdsPropuesta { get; set; } = new();
 
-    /// <summary>Tipo de acción: <c>estado</c>, <c>accion</c> o <c>aprobacion</c>.</summary>
+    /// <summary>Tipo de acción: <c>estado</c>, <c>asignar</c> o <c>clasificar</c>.</summary>
     [Required]
     public string Accion { get; set; } = string.Empty;
 
     /// <summary>Estado destino (obligatorio cuando la acción es <c>estado</c>).</summary>
     public string? Estado { get; set; }
 
-    /// <summary>Acción a tomar (obligatorio cuando la acción es <c>accion</c>).</summary>
-    [MaxLength(2000)]
-    public string? AccionATomar { get; set; }
+    /// <summary>
+    /// Miembro del Comité que se asigna como responsable (obligatorio cuando la acción es
+    /// <c>asignar</c>). Se recibe el identificador del catálogo <c>persona_rol</c>.
+    /// </summary>
+    public long? ResponsableId { get; set; }
 
-    [MaxLength(200)]
-    public string? Responsable { get; set; }
+    /// <summary>
+    /// Clasificación a aplicar a todas las propuestas (obligatorio cuando la acción es
+    /// <c>clasificar</c>). Solo se aplican los campos diligenciados.
+    /// </summary>
+    public ClasificarPropuestaRequest? Clasificacion { get; set; }
 
     [MaxLength(400)]
     public string? Motivo { get; set; }
@@ -44,7 +53,9 @@ public class ResultadoAccionMasiva
     public string? Mensaje { get; init; }
 }
 
-/// <summary>Asignación de una propuesta a un grupo de duplicados (US-CM-06).</summary>
+/// <summary>
+/// Asignación de una propuesta a un grupo de duplicados (US-CM-06).
+/// </summary>
 public class AsignarDuplicadoRequest
 {
     [Required]
@@ -57,7 +68,9 @@ public class AsignarDuplicadoRequest
     public bool ConfirmarAutoresDistintos { get; init; }
 }
 
-/// <summary>Resumen de un grupo de duplicados con sus horas reportadas vs. sin duplicar (R-DUP).</summary>
+/// <summary>
+/// Resumen de un grupo de duplicados con las horas reportadas vs. sin duplicar (R-DUP).
+/// </summary>
 public class GrupoDuplicadoResumen
 {
     public long IdGrupoDuplicado { get; init; }

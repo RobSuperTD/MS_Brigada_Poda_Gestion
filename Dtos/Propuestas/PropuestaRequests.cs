@@ -38,7 +38,6 @@ public class CrearPropuestaRequest
     public string? IdeaMejora { get; set; }
 
     public List<long> HerramientaIds { get; set; } = new();
-
     public List<long> AfectacionIds { get; set; } = new();
 
     public bool Borrador { get; set; }
@@ -72,24 +71,31 @@ public class EditarPropuestaRequest
     public long? ControlId { get; set; }
 
     public List<long>? HerramientaIds { get; set; }
-
     public List<long>? AfectacionIds { get; set; }
 
     public bool? Borrador { get; set; }
 }
 
+/// <summary>
+/// Clasificación del Comité. El puntaje de criticidad **no** se recibe: es un valor calculado
+/// (reglas R-CRIT) que pertenece al análisis de BI, no a la recolección de información (RF-04).
+/// </summary>
 public class ClasificarPropuestaRequest
 {
     public long? ProcesoId { get; set; }
     public string? TipoProceso { get; set; }
     public long? CaminoDecididoId { get; set; }
     public long? CriticidadId { get; set; }
-    public decimal? PuntajeCriticidad { get; set; }
     public long? GrupoDuplicadoId { get; set; }
     public long? MacroproyectoId { get; set; }
     public long? ProyectoOrganizacionalId { get; set; }
-    [MaxLength(200)]
-    public string? Responsable { get; set; }
+
+    /// <summary>
+    /// Miembro del Comité responsable de la propuesta (catálogo <c>persona_rol</c>).
+    /// Si se omite, se conserva el responsable actual.
+    /// </summary>
+    public long? ResponsableId { get; set; }
+
     public string? AnalisisInformacion { get; set; }
 }
 
@@ -102,20 +108,12 @@ public class CambiarEstadoPropuestaRequest
     public string? Motivo { get; set; }
 }
 
-public class AccionPropuestaRequest
+/// <summary>Asignación del responsable (miembro del Comité) de una propuesta.</summary>
+public class AsignarResponsableRequest
 {
+    /// <summary>Identificador del miembro del Comité en el catálogo <c>persona_rol</c>.</summary>
     [Required]
-    [MaxLength(2000)]
-    public string Accion { get; set; } = string.Empty;
-
-    [MaxLength(200)]
-    public string? Responsable { get; set; }
-}
-
-public class SolicitarAprobacionRequest
-{
-    [MaxLength(1000)]
-    public string? Comentario { get; set; }
+    public long ResponsableId { get; set; }
 }
 
 public class DecisionJefeRequest

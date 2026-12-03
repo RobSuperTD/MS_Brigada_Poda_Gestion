@@ -31,7 +31,6 @@ public class ExportadorXlsx
         "Macroproyecto / proyecto",
         "Estado",
         "Requiere aprobación",
-        "Acción a tomar",
         "Responsable",
         "Ola",
         "Fecha de radicado"

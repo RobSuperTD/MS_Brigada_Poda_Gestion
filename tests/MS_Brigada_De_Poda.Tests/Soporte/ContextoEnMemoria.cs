@@ -40,7 +40,6 @@ public class ContextoEnMemoria : IDisposable
             new TipoEvento { TieTipoEvento = TipoEventoPropuesta.Aprobacion, TieLabel = "Aprobada por el Jefe", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow },
             new TipoEvento { TieTipoEvento = TipoEventoPropuesta.Rechazo, TieLabel = "Rechazada por el Jefe", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow },
             new TipoEvento { TieTipoEvento = TipoEventoPropuesta.EdicionColaborador, TieLabel = "Propuesta Editada", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow },
-            new TipoEvento { TieTipoEvento = TipoEventoPropuesta.AccionAsignada, TieLabel = "Acción Asignada", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow },
             new TipoEvento { TieTipoEvento = TipoEventoPropuesta.CambioEstado, TieLabel = "Cambio de Estado", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow },
             new TipoEvento { TieTipoEvento = TipoEventoPropuesta.Ejecucion, TieLabel = "Ejecución", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow });
 

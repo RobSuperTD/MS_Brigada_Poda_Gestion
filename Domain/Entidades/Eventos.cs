@@ -28,10 +28,14 @@ public class EventoPropuesta
     [Column("evt_descripcion")]
     public string? EvtDescripcion { get; set; }
 
+    [MaxLength(30)]
+    /// <summary>
+    /// Texto histórico de la acción a tomar. La funcionalidad se retiró (RF-08): la columna se
+    /// conserva por trazabilidad, pero ya no se escribe ni se expone en la API.
+    /// </summary>
     [Column("evt_accion_a_tomar")]
     public string? EvtAccionATomar { get; set; }
 
-    [MaxLength(30)]
     [Column("evt_estado_resultante")]
     public string? EvtEstadoResultante { get; set; }
 

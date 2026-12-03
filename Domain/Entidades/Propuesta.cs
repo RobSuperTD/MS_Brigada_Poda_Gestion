@@ -128,12 +128,31 @@ public class Propuesta
     [Column("pre_analisis_informacion")]
     public string? PreAnalisisInformacion { get; set; }
 
+    /// <summary>
+    /// Responsable de la propuesta: un miembro del Comité de Poda (catálogo <c>persona_rol</c>).
+    /// Se asigna automáticamente al crear la propuesta con el método de balanceo.
+    /// </summary>
+    [Column("pre_per_id_persona_rol")]
+    public long? PrePerIdPersonaRol { get; set; }
+
+    [ForeignKey("PrePerIdPersonaRol")]
+    public PersonaRol? PrePerPersonaRol { get; set; }
+
+    /// <summary>
+    /// Texto histórico de la acción a tomar. La funcionalidad se retiró (RF-08): la columna se
+    /// conserva por trazabilidad (Gobierno de Datos: nunca se borra), pero ya no se escribe
+    /// ni se expone en la API.
+    /// </summary>
+    [Column("pre_accion_a_tomar")]
+    public string? PreAccionATomar { get; set; }
+
+    /// <summary>
+    /// Nombre legible del responsable (desnormalizado para reportes y búsquedas). La referencia
+    /// que manda es <see cref="PrePerIdPersonaRol"/>.
+    /// </summary>
     [MaxLength(200)]
     [Column("pre_responsable")]
     public string? PreResponsable { get; set; }
-
-    [Column("pre_accion_a_tomar")]
-    public string? PreAccionATomar { get; set; }
 
     // ---------- Flujo ----------
     [Required]

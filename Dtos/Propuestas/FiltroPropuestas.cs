@@ -4,20 +4,32 @@ namespace BrigadaDePoda.Api.Dtos.Propuestas;
 
 /// <summary>
 /// Parámetros de consulta del listado de propuestas.
-/// Los filtros son combinables entre sí (US-CM-01).
+/// Los filtros son combinables entre sí (US-CM-01). Los filtros de catálogo aceptan **varios**
+/// valores simultáneos (se envían como parámetros repetidos: <c>?estado=nueva&amp;estado=revisada</c>).
 /// </summary>
 public class FiltroPropuestas
 {
     public string Alcance { get; init; } = AlcancePropuesta.Mio;
-    public string? Estado { get; init; }
-    public string? CaminoDecidido { get; init; }
-    public string? CaminoSugerido { get; init; }
+
+    /// <summary>Estados de la propuesta (filtro de catálogo múltiple).</summary>
+    public IReadOnlyList<string>? Estados { get; init; }
+
+    /// <summary>Caminos sugeridos (filtro de catálogo múltiple).</summary>
+    public IReadOnlyList<string>? CaminosSugeridos { get; init; }
+
+    /// <summary>Caminos decididos (filtro de catálogo múltiple).</summary>
+    public IReadOnlyList<string>? CaminosDecididos { get; init; }
+
+    /// <summary>Procesos (filtro de catálogo múltiple).</summary>
+    public IReadOnlyList<string>? Procesos { get; init; }
+
+    /// <summary>Olas (filtro de catálogo múltiple).</summary>
+    public IReadOnlyList<long>? OlaIds { get; init; }
+
     public string? Criticidad { get; init; }
-    public string? Proceso { get; init; }
     public string? Area { get; init; }
     public string? Subarea { get; init; }
     public long? GrupoDuplicadoId { get; init; }
-    public long? OlaId { get; init; }
     public bool? RequiereAprobacion { get; init; }
     public decimal? HorasMesMin { get; init; }
     public decimal? HorasMesMax { get; init; }
@@ -26,7 +38,7 @@ public class FiltroPropuestas
 
     /// <summary>
     /// Búsqueda libre. Cubre varios campos de texto: actividad, descripción, autor,
-    /// documento, acción a tomar, responsable e idea de mejora.
+    /// documento, responsable e idea de mejora.
     /// </summary>
     public string? Busqueda { get; init; }
 
@@ -39,7 +51,7 @@ public class FiltroPropuestas
     public string? Direccion { get; init; }
 
     public int Page { get; init; } = 1;
-    public int PageSize { get; init; } = 25;
+    public int PageSize { get; init; } = 15;
 }
 
 /// <summary>Órdenes de listado soportados (columnas ordenables de la tabla).</summary>
@@ -51,14 +63,35 @@ public static class OrdenPropuesta
     public const string Actividad = "actividad";
     public const string Autor = "autor";
     public const string Estado = "estado";
-    public const string Camino = "camino";
+    public const string CaminoSugerido = "caminosugerido";
+    public const string CaminoDecidido = "caminodecidido";
     public const string Proceso = "proceso";
     public const string Ola = "ola";
 
     /// <summary>Columnas que se pueden ordenar desde el encabezado de la tabla.</summary>
     public static readonly IReadOnlyList<string> Columnas = new[]
     {
-        Fecha, Horas, Criticidad, Actividad, Autor, Estado, Camino, Proceso, Ola
+        Fecha, Horas, Criticidad, Actividad, Autor, Estado, CaminoSugerido, CaminoDecidido, Proceso, Ola
+    };
+}
+
+/// <summary>
+/// Campos por los que se puede agrupar el backlog. La agrupación se aplica sobre los
+/// registros de la página actual, en el cliente.
+/// </summary>
+public static class AgrupacionPropuesta
+{
+    public const string Autor = "autor";
+    public const string Estado = "estado";
+    public const string Ola = "ola";
+    public const string CaminoSugerido = "caminosugerido";
+    public const string CaminoDecidido = "caminodecidido";
+    public const string Criticidad = "criticidad";
+    public const string Proceso = "proceso";
+
+    public static readonly IReadOnlyList<string> Campos = new[]
+    {
+        Autor, Estado, Ola, CaminoSugerido, CaminoDecidido, Criticidad, Proceso
     };
 }
 
