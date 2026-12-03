@@ -2,6 +2,7 @@ using BrigadaDePoda.Api.Data;
 using BrigadaDePoda.Api.Domain.Entidades;
 using BrigadaDePoda.Api.Domain.Enumeraciones;
 using BrigadaDePoda.Api.Domain.Servicios;
+using BrigadaDePoda.Api.Dtos.Comunes;
 using BrigadaDePoda.Api.Dtos.Olas;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,6 +22,8 @@ public class OlaService
 
     public async Task<List<OlaResponse>> ListarAsync(CancellationToken cancellationToken = default)
     {
+        await CerrarOlasVencidasAsync(cancellationToken);
+
         var olas = await _db.Ola
             .Where(o => o.OlaEstado)
             .Include(o => o.OlaPoblaciones)
@@ -35,6 +38,39 @@ public class OlaService
             .ToDictionaryAsync(x => x.OlaId, x => x.Cantidad, cancellationToken);
 
         return olas.Select(o => Mapear(o, conteo.GetValueOrDefault(o.OlaIdOla))).ToList();
+    }
+
+    /// <summary>
+    /// Cierra automaticamente las olas cuya fecha de fin ya vencio (US-OL-03). Las propuestas
+    /// ya creadas conservan su asociacion.
+    /// </summary>
+    private async Task CerrarOlasVencidasAsync(CancellationToken cancellationToken = default)
+    {
+        var hoy = _resolutorOla.Hoy;
+
+        var vencidas = await _db.Ola
+            .Where(o => o.OlaEstado
+                        && o.OlaEstadoOla != EstadoOla.Cerrada
+                        && o.OlaFechaFin < hoy)
+            .ToListAsync(cancellationToken);
+
+        if (vencidas.Count == 0)
+        {
+            return;
+        }
+
+        var ahora = DateTime.UtcNow;
+
+        foreach (var ola in vencidas)
+        {
+            ola.OlaEstadoOla = EstadoOla.Cerrada;
+            ola.OlaFechaCierre = ahora;
+            ola.OlaCerradaPor = "sistema";
+            ola.OlaUsuarioModificacion = "sistema";
+            ola.OlaFechaModificacion = ahora;
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<List<OlaResponse>> ListarActivasAsync(CancellationToken cancellationToken = default)
@@ -85,10 +121,28 @@ public class OlaService
 
         if (evaluacion.RequiereConfirmacionCierre && !request.ConfirmarCierre)
         {
+            // Se informa que ola se cerraria para que la UI lo muestre antes de confirmar (US-OL-01).
+            var detalles = evaluacion.OlaACerrar is null
+                ? Array.Empty<ErrorCampo>()
+                : new[]
+                {
+                    new ErrorCampo
+                    {
+                        Field = "olaId",
+                        Message = evaluacion.OlaACerrar.OlaIdOla.ToString()
+                    },
+                    new ErrorCampo
+                    {
+                        Field = "olaNombre",
+                        Message = evaluacion.OlaACerrar.OlaOla
+                    }
+                };
+
             throw new ErrorNegocioException(
                 "OLA_EN_CURSO",
                 evaluacion.MotivoBloqueo ?? "Ya existe una ola en curso.",
-                409);
+                409,
+                detalles);
         }
 
         var ahora = DateTime.UtcNow;

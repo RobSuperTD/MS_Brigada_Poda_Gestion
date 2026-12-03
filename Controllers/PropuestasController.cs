@@ -37,29 +37,42 @@ public class PropuestasController : ControllerBase
         [FromQuery] string alcance = AlcancePropuesta.Mio,
         [FromQuery] string? estado = null,
         [FromQuery] string? busqueda = null,
+        [FromQuery] string? caminoDecidido = null,
+        [FromQuery] string? caminoSugerido = null,
+        [FromQuery] string? criticidad = null,
+        [FromQuery] string? proceso = null,
+        [FromQuery] string? area = null,
+        [FromQuery] string? subarea = null,
+        [FromQuery] long? grupoDuplicadoId = null,
         [FromQuery] bool? requiereAprobacion = null,
+        [FromQuery] decimal? horasMesMin = null,
+        [FromQuery] decimal? horasMesMax = null,
         [FromQuery] DateTime? desde = null,
         [FromQuery] DateTime? hasta = null,
+        [FromQuery] string? orden = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25,
         CancellationToken cancellationToken = default)
     {
-        var filtro = new FiltroPropuestas
-        {
-            Alcance = alcance?.Trim().ToLowerInvariant() ?? AlcancePropuesta.Mio,
-            Estado = estado,
-            Busqueda = busqueda,
-            RequiereAprobacion = requiereAprobacion,
-            Desde = desde,
-            Hasta = hasta,
-            Page = page,
-            PageSize = pageSize
-        };
-
-        if (filtro.Alcance is not (AlcancePropuesta.Mio or AlcancePropuesta.Equipo or AlcancePropuesta.Backlog))
-        {
-            throw new ErrorNegocioException("ALCANCE_INVALIDO", "El alcance debe ser 'mio', 'equipo' o 'backlog'.");
-        }
+        var filtro = ConstruirFiltro(
+            alcance,
+            estado,
+            busqueda,
+            caminoDecidido,
+            caminoSugerido,
+            criticidad,
+            proceso,
+            area,
+            subarea,
+            grupoDuplicadoId,
+            requiereAprobacion,
+            horasMesMin,
+            horasMesMax,
+            desde,
+            hasta,
+            orden,
+            page,
+            pageSize);
 
         var (items, total) = await _propuestaService.ListarAsync(filtro, cancellationToken);
 
@@ -77,6 +90,138 @@ public class PropuestasController : ControllerBase
         };
 
         return Ok(respuesta);
+    }
+
+    /// <summary>
+    /// Resumen estadístico del alcance: alimenta las tarjetas de los backlogs y la analítica.
+    /// Respeta los mismos filtros combinables del listado.
+    /// </summary>
+    [HttpGet("resumen")]
+    [Authorize]
+    public async Task<ActionResult<ResumenPropuestas>> Resumen(
+        [FromQuery] string alcance = AlcancePropuesta.Mio,
+        [FromQuery] string? estado = null,
+        [FromQuery] string? busqueda = null,
+        [FromQuery] string? caminoDecidido = null,
+        [FromQuery] string? caminoSugerido = null,
+        [FromQuery] string? criticidad = null,
+        [FromQuery] string? proceso = null,
+        [FromQuery] string? area = null,
+        [FromQuery] string? subarea = null,
+        [FromQuery] long? grupoDuplicadoId = null,
+        [FromQuery] bool? requiereAprobacion = null,
+        [FromQuery] decimal? horasMesMin = null,
+        [FromQuery] decimal? horasMesMax = null,
+        [FromQuery] DateTime? desde = null,
+        [FromQuery] DateTime? hasta = null,
+        CancellationToken cancellationToken = default)
+    {
+        var filtro = ConstruirFiltro(
+            alcance,
+            estado,
+            busqueda,
+            caminoDecidido,
+            caminoSugerido,
+            criticidad,
+            proceso,
+            area,
+            subarea,
+            grupoDuplicadoId,
+            requiereAprobacion,
+            horasMesMin,
+            horasMesMax,
+            desde,
+            hasta,
+            null,
+            1,
+            1);
+
+        return Ok(await _propuestaService.ObtenerResumenAsync(filtro, cancellationToken));
+    }
+
+    /// <summary>
+    /// Grupos de duplicados con su tamaño y las horas reportadas vs. sin duplicar (US-CM-06).
+    /// </summary>
+    [HttpGet("duplicados")]
+    [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
+    public async Task<ActionResult<IEnumerable<GrupoDuplicadoResumen>>> Duplicados(
+        CancellationToken cancellationToken = default)
+        => Ok(await _propuestaService.ObtenerDuplicadosAsync(cancellationToken));
+
+    /// <summary>Asigna una propuesta a un grupo de duplicados.</summary>
+    [HttpPatch("{id}/duplicado")]
+    [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
+    public async Task<IActionResult> AsignarDuplicado(
+        long id,
+        [FromBody] AsignarDuplicadoRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _propuestaService.AsignarDuplicadoAsync(id, request, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Aplica una acción en bloque a varias propuestas del backlog.</summary>
+    [HttpPost("acciones-masivas")]
+    [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
+    public async Task<ActionResult<IEnumerable<ResultadoAccionMasiva>>> AccionesMasivas(
+        [FromBody] AccionMasivaRequest request,
+        CancellationToken cancellationToken = default)
+        => Ok(await _propuestaService.AccionMasivaAsync(request, cancellationToken));
+
+    private static FiltroPropuestas ConstruirFiltro(
+        string? alcance,
+        string? estado,
+        string? busqueda,
+        string? caminoDecidido,
+        string? caminoSugerido,
+        string? criticidad,
+        string? proceso,
+        string? area,
+        string? subarea,
+        long? grupoDuplicadoId,
+        bool? requiereAprobacion,
+        decimal? horasMesMin,
+        decimal? horasMesMax,
+        DateTime? desde,
+        DateTime? hasta,
+        string? orden,
+        int page,
+        int pageSize)
+    {
+        var alcanceNormalizado = alcance?.Trim().ToLowerInvariant() ?? AlcancePropuesta.Mio;
+
+        if (alcanceNormalizado is not (AlcancePropuesta.Mio or AlcancePropuesta.Equipo or AlcancePropuesta.Backlog))
+        {
+            throw new ErrorNegocioException("ALCANCE_INVALIDO", "El alcance debe ser 'mio', 'equipo' o 'backlog'.");
+        }
+
+        var ordenNormalizado = orden?.Trim().ToLowerInvariant() ?? OrdenPropuesta.Fecha;
+        if (ordenNormalizado is not (OrdenPropuesta.Fecha or OrdenPropuesta.Horas or OrdenPropuesta.Criticidad))
+        {
+            throw new ErrorNegocioException("ORDEN_INVALIDO", "El orden debe ser 'fecha', 'horas' o 'criticidad'.");
+        }
+
+        return new FiltroPropuestas
+        {
+            Alcance = alcanceNormalizado,
+            Estado = estado,
+            Busqueda = busqueda,
+            CaminoDecidido = caminoDecidido,
+            CaminoSugerido = caminoSugerido,
+            Criticidad = criticidad,
+            Proceso = proceso,
+            Area = area,
+            Subarea = subarea,
+            GrupoDuplicadoId = grupoDuplicadoId,
+            RequiereAprobacion = requiereAprobacion,
+            HorasMesMin = horasMesMin,
+            HorasMesMax = horasMesMax,
+            Desde = desde,
+            Hasta = hasta,
+            Orden = ordenNormalizado,
+            Page = page,
+            PageSize = pageSize
+        };
     }
 
     /// <summary>Detalle de una propuesta con su línea de tiempo y decisiones del jefe.</summary>
@@ -118,17 +263,29 @@ public class PropuestasController : ControllerBase
             });
         }
 
+        // El autor y el Comité ven el nombre del jefe que decidio (feedback US-JE-04).
+        var decisionesConJefe = new List<object>();
+        foreach (var decision in decisiones)
+        {
+            var nombreJefe = await _propuestaService.ResolverNombreJefeAsync(
+                decision.DecIdDocumentoJefe,
+                cancellationToken);
+
+            decisionesConJefe.Add(new
+            {
+                idDecision = decision.DecIdDecisionJefe,
+                decision = decision.DecDecision,
+                justificacion = decision.DecJustificacion,
+                fechaDecision = decision.DecFechaDecision,
+                nombreJefe
+            });
+        }
+
         return Ok(new
         {
             propuesta = Mapear(propuesta),
             lineaTiempo = eventos.Select(MapearEvento),
-            decisiones = decisiones.Select(d => new
-            {
-                idDecision = d.DecIdDecisionJefe,
-                decision = d.DecDecision,
-                justificacion = d.DecJustificacion,
-                fechaDecision = d.DecFechaDecision
-            })
+            decisiones = decisionesConJefe
         });
     }
 
@@ -226,6 +383,27 @@ public class PropuestasController : ControllerBase
     {
         await _propuestaService.DecidirAsync(id, request, cancellationToken);
         return NoContent();
+    }
+
+    /// <summary>
+    /// Solicitudes de aprobación pendientes dirigidas a este jefe, con la propuesta asociada
+    /// en su versión anónima (US-JE-01).
+    /// </summary>
+    [HttpGet("aprobaciones/pendientes")]
+    [Authorize(Policy = Seguridad.Permisos.PropuestaAprobar)]
+    public async Task<ActionResult<IEnumerable<object>>> AprobacionesPendientes(
+        CancellationToken cancellationToken = default)
+    {
+        var pendientes = await _propuestaService.ObtenerSolicitudesPendientesAsync(cancellationToken);
+
+        return Ok(pendientes.Select(s => new
+        {
+            idSolicitud = s.IdSolicitud,
+            idPropuesta = s.IdPropuesta,
+            comentario = s.Comentario,
+            fechaSolicitud = s.FechaSolicitud,
+            propuesta = MapearParaJefe(s.Propuesta)
+        }));
     }
 
     /// <summary>Borrado lógico de la propuesta (el Gobierno de Datos prohíbe el borrado físico).</summary>

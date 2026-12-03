@@ -219,6 +219,7 @@ builder.Services.AddScoped<CalculadoraHoras>(sp =>
 });
 
 builder.Services.AddScoped<ResolutorOla>();
+builder.Services.AddSingleton<CalculadoraCriticidad>();
 builder.Services.AddScoped<PropuestaService>();
 builder.Services.AddScoped<OlaService>();
 builder.Services.AddScoped<CatalogoService>();

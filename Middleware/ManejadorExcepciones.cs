@@ -33,7 +33,7 @@ public class ManejadorExcepciones
             var (statusCode, codigo, mensaje, detalles) = exception switch
             {
                 ErrorNegocioException error =>
-                    (error.StatusCode, error.Codigo, error.Message, (IReadOnlyList<ErrorCampo>)Array.Empty<ErrorCampo>()),
+                    (error.StatusCode, error.Codigo, error.Message, error.Detalles),
                 ArgumentException => (StatusCodes.Status400BadRequest, "VALIDATION_ERROR", exception.Message,
                     (IReadOnlyList<ErrorCampo>)Array.Empty<ErrorCampo>()),
                 _ => (StatusCodes.Status500InternalServerError, "INTERNAL_ERROR",

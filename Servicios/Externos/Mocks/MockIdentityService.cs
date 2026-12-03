@@ -68,6 +68,27 @@ public class MockIdentityService : IIdentityService
     public Task<bool> EsMiembroComiteAsync(string documento, CancellationToken cancellationToken = default)
         => Task.FromResult(EsMiembroComite(documento));
 
+    public Task<IReadOnlyList<string>> ObtenerDocumentosPorAreaAsync(
+        string? area,
+        string? subarea,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(area) && string.IsNullOrWhiteSpace(subarea))
+        {
+            return Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+        }
+
+        var documentos = _opciones.Personas
+            .Where(par => (string.IsNullOrWhiteSpace(area)
+                               || string.Equals(par.Value.Area, area.Trim(), StringComparison.OrdinalIgnoreCase))
+                           && (string.IsNullOrWhiteSpace(subarea)
+                               || string.Equals(par.Value.Subarea, subarea.Trim(), StringComparison.OrdinalIgnoreCase)))
+            .Select(par => par.Key)
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<string>>(documentos);
+    }
+
     private bool EsMiembroComite(string documento)
         => _opciones.DocumentosComite.Contains(documento, StringComparer.OrdinalIgnoreCase);
 }

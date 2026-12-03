@@ -123,8 +123,10 @@ public class DecisionJefeRequest
     [Required]
     public string Decision { get; set; } = string.Empty;
 
-    [Required]
-    [MinLength(10, ErrorMessage = "La justificacion es obligatoria (minimo 10 caracteres).")]
+    /// <summary>
+    /// Justificacion obligatoria (minimo 10 caracteres). La longitud se valida en el servicio
+    /// para responder 422 JUSTIFICACION_REQUERIDA (catalogo de errores §9.3).
+    /// </summary>
     public string Justificacion { get; set; } = string.Empty;
 }
 

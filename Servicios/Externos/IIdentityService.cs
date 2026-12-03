@@ -22,4 +22,36 @@ public interface IIdentityService
     Task<PersonaIdentidad?> ObtenerPersonaAsync(string documento, CancellationToken cancellationToken = default);
 
     Task<bool> EsMiembroComiteAsync(string documento, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Resuelve varias personas en una sola llamada. La implementación por defecto itera sobre
+    /// <see cref="ObtenerPersonaAsync"/>; la fuente real puede sobrescribirla con un endpoint
+    /// por lote para no disparar una consulta por documento.
+    /// </summary>
+    async Task<IReadOnlyList<PersonaIdentidad>> ObtenerPersonasAsync(
+        IReadOnlyList<string> documentos,
+        CancellationToken cancellationToken = default)
+    {
+        var resultado = new List<PersonaIdentidad>();
+
+        foreach (var documento in documentos)
+        {
+            var persona = await ObtenerPersonaAsync(documento, cancellationToken);
+            if (persona is not null)
+            {
+                resultado.Add(persona);
+            }
+        }
+
+        return resultado;
+    }
+
+    /// <summary>
+    /// Documentos de las personas que pertenecen a un área (y opcionalmente a una subárea).
+    /// Permite filtrar el backlog del Comité por la organización del autor sin persistirla.
+    /// </summary>
+    Task<IReadOnlyList<string>> ObtenerDocumentosPorAreaAsync(
+        string? area,
+        string? subarea,
+        CancellationToken cancellationToken = default);
 }
