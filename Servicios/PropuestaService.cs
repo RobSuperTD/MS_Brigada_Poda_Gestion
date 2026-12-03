@@ -1279,8 +1279,71 @@ public class PropuestaService
         return resumen;
     }
 
-    // ---------------------------------------------------------------- Resumen
+    // ---------------------------------------------------------------- Exportacion
 
+    /// <summary>
+    /// Exporta el backlog en CSV con el mismo corte de filtros del listado (US-CM-01).
+    /// Limita a 10 000 filas para no agotar la memoria del servidor.
+    /// </summary>
+    public async Task<string> ExportarCsvAsync(
+        FiltroPropuestas filtro,
+        CancellationToken cancellationToken = default)
+    {
+        const int maximoFilas = 10_000;
+
+        var query = await AplicarFiltrosAsync(
+            _db.Propuesta.Where(p => p.PreEstado).AsNoTracking(),
+            filtro,
+            cancellationToken);
+
+        var propuestas = await query
+            .Include(p => p.PreCamCaminoSugerido)
+            .Include(p => p.PreCamCaminoDecidido)
+            .Include(p => p.PreSitTipoSituacion)
+            .Include(p => p.PreFreFrecuencia)
+            .Include(p => p.PreCriCriticidad)
+            .Include(p => p.PreGruGrupoDuplicado)
+            .Include(p => p.PreProProceso)
+            .Include(p => p.PreOla)
+            .Include(p => p.PrePropuestaCategorias).ThenInclude(c => c.PreCatCategoria)
+            .OrderByDescending(p => p.PreFechaCreacion)
+            .Take(maximoFilas)
+            .ToListAsync(cancellationToken);
+
+        var filas = propuestas.Select(p => (IReadOnlyList<string?>)new[]
+        {
+            p.PreIdPropuesta.ToString(),
+            p.PreActividadProceso,
+            p.PreNombreCreador,
+            p.PreIdDocumentoCreador,
+            p.PreSitTipoSituacion?.SitTipoSituacion,
+            p.PreFreFrecuencia?.FreFrecuencia,
+            ExportadorCsv.Numero(p.PreCantidadVeces),
+            ExportadorCsv.Numero(p.PreValorMinutosPorVez),
+            ExportadorCsv.Numero(p.PreCantidadPersonas),
+            ExportadorCsv.Numero(p.PreValorHorasMesTotal),
+            ExportadorCsv.Numero(p.PreValorHorasAnoTotal),
+            p.PreCamCaminoSugerido?.CamCamino,
+            p.PreCamCaminoDecidido?.CamCamino,
+            p.PreProProceso?.ProProceso,
+            p.PreCriCriticidad?.CriCriticidad,
+            ExportadorCsv.Numero(p.PreValorPuntajeCriticidad),
+            p.PreGruGrupoDuplicado?.GruGrupoDuplicado,
+            string.Join(" / ", p.PrePropuestaCategorias
+                .Where(c => c.PreEstado && c.PreCatCategoria is not null)
+                .Select(c => c.PreCatCategoria!.CatCategoria)),
+            p.PreEstadoPropuesta,
+            p.PreRequiereAprobacion ? "Si" : "No",
+            p.PreAccionATomar,
+            p.PreResponsable,
+            p.PreOla?.OlaOla,
+            p.PreFechaCreacion.ToString("yyyy-MM-dd")
+        });
+
+        return ExportadorCsv.Construir(filas);
+    }
+
+    // ---------------------------------------------------------------- Resumen
     /// <summary>
     /// Resumen estadístico del alcance pedido (tarjetas del backlog y de la analítica).
     /// Aplica los mismos filtros combinables del listado.

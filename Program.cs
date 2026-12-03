@@ -297,7 +297,11 @@ if (app.Environment.IsDevelopment() && app.Configuration.GetValue("Seed:Ejecutar
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
 
-    await db.Database.MigrateAsync();
+    // Las pruebas de integracion usan el proveedor en memoria, que no admite migraciones.
+    if (db.Database.IsRelational())
+    {
+        await db.Database.MigrateAsync();
+    }
 
     var incluirDemo = app.Configuration.GetValue("Seed:EjecutarDemo", true);
     await SeedDatos.AplicarAsync(db, incluirDemo);
@@ -306,3 +310,11 @@ if (app.Environment.IsDevelopment() && app.Configuration.GetValue("Seed:Ejecutar
 }
 
 app.Run();
+
+/// <summary>
+/// Punto de entrada de la API. Se declara publico para que las pruebas de integracion
+/// (<c>WebApplicationFactory&lt;Program&gt;</c>) puedan levantar la aplicacion completa.
+/// </summary>
+public partial class Program
+{
+}

@@ -1,3 +1,4 @@
+using System.Text;
 using BrigadaDePoda.Api.Domain.Enumeraciones;
 using BrigadaDePoda.Api.Dtos.Comunes;
 using BrigadaDePoda.Api.Dtos.Propuestas;
@@ -137,6 +138,57 @@ public class PropuestasController : ControllerBase
             1);
 
         return Ok(await _propuestaService.ObtenerResumenAsync(filtro, cancellationToken));
+    }
+
+    /// <summary>
+    /// Exporta el backlog en CSV con el mismo corte de filtros del listado (US-CM-01).
+    /// </summary>
+    [HttpGet("exportar")]
+    [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
+    public async Task<IActionResult> Exportar(
+        [FromQuery] string alcance = AlcancePropuesta.Backlog,
+        [FromQuery] string? estado = null,
+        [FromQuery] string? busqueda = null,
+        [FromQuery] string? caminoDecidido = null,
+        [FromQuery] string? caminoSugerido = null,
+        [FromQuery] string? criticidad = null,
+        [FromQuery] string? proceso = null,
+        [FromQuery] string? area = null,
+        [FromQuery] string? subarea = null,
+        [FromQuery] long? grupoDuplicadoId = null,
+        [FromQuery] bool? requiereAprobacion = null,
+        [FromQuery] decimal? horasMesMin = null,
+        [FromQuery] decimal? horasMesMax = null,
+        [FromQuery] DateTime? desde = null,
+        [FromQuery] DateTime? hasta = null,
+        CancellationToken cancellationToken = default)
+    {
+        var filtro = ConstruirFiltro(
+            alcance,
+            estado,
+            busqueda,
+            caminoDecidido,
+            caminoSugerido,
+            criticidad,
+            proceso,
+            area,
+            subarea,
+            grupoDuplicadoId,
+            requiereAprobacion,
+            horasMesMin,
+            horasMesMax,
+            desde,
+            hasta,
+            null,
+            1,
+            1);
+
+        var csv = await _propuestaService.ExportarCsvAsync(filtro, cancellationToken);
+
+        // BOM UTF-8: Excel abre el archivo con los acentos correctos.
+        var contenido = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes(csv)).ToArray();
+
+        return File(contenido, "text/csv; charset=utf-8", $"backlog-propodas-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
     /// <summary>
