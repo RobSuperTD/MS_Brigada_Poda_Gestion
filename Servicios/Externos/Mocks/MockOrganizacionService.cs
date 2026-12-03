@@ -82,4 +82,24 @@ public class MockOrganizacionService : IOrganizacionService
 
         return Task.FromResult<IReadOnlyList<VinculoOrganizacional>>(vinculos);
     }
+
+    public Task<IReadOnlyList<AreaOrganizacional>> ObtenerAreasAsync(CancellationToken cancellationToken = default)
+    {
+        var areas = EstructuraOrganizacionalMock.Areas
+            .Select(area => new AreaOrganizacional
+            {
+                Area = area.Area,
+                Label = area.Label,
+                Subareas = area.Subareas
+                    .Select(subarea => new SubareaOrganizacional
+                    {
+                        Subarea = subarea.Item1,
+                        Label = subarea.Item2
+                    })
+                    .ToList()
+            })
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<AreaOrganizacional>>(areas);
+    }
 }

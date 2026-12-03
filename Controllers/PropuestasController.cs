@@ -1,5 +1,6 @@
 using System.Text;
 using BrigadaDePoda.Api.Domain.Enumeraciones;
+using BrigadaDePoda.Api.Domain.Servicios;
 using BrigadaDePoda.Api.Dtos.Comunes;
 using BrigadaDePoda.Api.Dtos.Propuestas;
 using BrigadaDePoda.Api.Seguridad;
@@ -212,6 +213,44 @@ public class PropuestasController : ControllerBase
         return NoContent();
     }
 
+    // ---------------------------------------------------------------- Grupos de duplicados (CRUD)
+
+    /// <summary>Lista los grupos de duplicados con la cantidad de propuestas agrupadas.</summary>
+    [HttpGet("grupos-duplicados")]
+    [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
+    public async Task<ActionResult<IEnumerable<GrupoDuplicadoResponse>>> GruposDuplicados(
+        CancellationToken cancellationToken = default)
+        => Ok(await _propuestaService.ObtenerGruposDuplicadoAsync(cancellationToken));
+
+    /// <summary>Crea un grupo de duplicados.</summary>
+    [HttpPost("grupos-duplicados")]
+    [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
+    public async Task<ActionResult<GrupoDuplicadoResponse>> CrearGrupoDuplicado(
+        [FromBody] GrupoDuplicadoRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var grupo = await _propuestaService.CrearGrupoDuplicadoAsync(request, cancellationToken);
+        return CreatedAtAction(nameof(GruposDuplicados), new { id = grupo.IdGrupoDuplicado }, grupo);
+    }
+
+    /// <summary>Edita un grupo de duplicados.</summary>
+    [HttpPatch("grupos-duplicados/{id}")]
+    [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
+    public async Task<ActionResult<GrupoDuplicadoResponse>> ActualizarGrupoDuplicado(
+        long id,
+        [FromBody] GrupoDuplicadoRequest request,
+        CancellationToken cancellationToken = default)
+        => Ok(await _propuestaService.ActualizarGrupoDuplicadoAsync(id, request, cancellationToken));
+
+    /// <summary>Da de baja un grupo de duplicados (borrado lógico).</summary>
+    [HttpDelete("grupos-duplicados/{id}")]
+    [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
+    public async Task<IActionResult> EliminarGrupoDuplicado(long id, CancellationToken cancellationToken = default)
+    {
+        await _propuestaService.EliminarGrupoDuplicadoAsync(id, cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>Aplica una acción en bloque a varias propuestas del backlog.</summary>
     [HttpPost("acciones-masivas")]
     [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
@@ -309,6 +348,7 @@ public class PropuestasController : ControllerBase
                 {
                     idDecision = d.DecIdDecisionJefe,
                     decision = d.DecDecision,
+                    decisionLabel = Etiquetas.De(Etiquetas.DecisionJefe, d.DecDecision),
                     justificacion = d.DecJustificacion,
                     fechaDecision = d.DecFechaDecision
                 })
@@ -327,6 +367,7 @@ public class PropuestasController : ControllerBase
             {
                 idDecision = decision.DecIdDecisionJefe,
                 decision = decision.DecDecision,
+                decisionLabel = Etiquetas.De(Etiquetas.DecisionJefe, decision.DecDecision),
                 justificacion = decision.DecJustificacion,
                 fechaDecision = decision.DecFechaDecision,
                 nombreJefe
@@ -497,8 +538,10 @@ public class PropuestasController : ControllerBase
         NombreCreador = p.PreNombreCreador,
         ActividadProceso = p.PreActividadProceso,
         TipoSituacion = p.PreSitTipoSituacion?.SitTipoSituacion,
+        TipoSituacionLabel = p.PreSitTipoSituacion?.SitLabel,
         QuePasa = p.PreQuePasa,
         Frecuencia = p.PreFreFrecuencia?.FreFrecuencia,
+        FrecuenciaLabel = p.PreFreFrecuencia?.FreLabel,
         Veces = p.PreCantidadVeces,
         MinutosPorVez = p.PreValorMinutosPorVez,
         EventosAlMes = p.PreCantidadEventosAlMes,
@@ -507,31 +550,48 @@ public class PropuestasController : ControllerBase
         HorasMesTotal = p.PreValorHorasMesTotal,
         HorasAnoTotal = p.PreValorHorasAnoTotal,
         Control = p.PreConControl?.ConControl,
+        ControlLabel = p.PreConControl?.ConLabel,
         OtrasAreasInvolucradas = p.PreOtrasAreasInvolucradas,
         CaminoSugerido = p.PreCamCaminoSugerido?.CamCamino,
+        CaminoSugeridoLabel = p.PreCamCaminoSugerido?.CamLabel,
         CaminoDecidido = p.PreCamCaminoDecidido?.CamCamino,
+        CaminoDecididoLabel = p.PreCamCaminoDecidido?.CamLabel,
         Proceso = p.PreProProceso?.ProProceso,
+        ProcesoLabel = p.PreProProceso?.ProLabel,
         TipoProceso = p.PreTipoProceso,
         Criticidad = p.PreCriCriticidad?.CriCriticidad,
+        CriticidadLabel = p.PreCriCriticidad?.CriLabel,
         PuntajeCriticidad = p.PreValorPuntajeCriticidad,
         GrupoDuplicado = p.PreGruGrupoDuplicado?.GruGrupoDuplicado,
+        GrupoDuplicadoLabel = p.PreGruGrupoDuplicado?.GruLabel,
         IdeaMejora = p.PreIdeaMejora,
         AnalisisInformacion = p.PreAnalisisInformacion,
         Responsable = p.PreResponsable,
         AccionATomar = p.PreAccionATomar,
         EstadoPropuesta = p.PreEstadoPropuesta,
+        EstadoPropuestaLabel = Etiquetas.De(Etiquetas.EstadoPropuesta, p.PreEstadoPropuesta),
         OlaId = p.PreOlaIdOla,
         OlaNombre = p.PreOla?.OlaOla,
+        OlaEstado = p.PreOla?.OlaEstadoOla,
+        OlaEstadoLabel = Etiquetas.De(Etiquetas.EstadoOla, p.PreOla?.OlaEstadoOla),
+        OlaFechaInicio = p.PreOla?.OlaFechaInicio.ToDateTime(TimeOnly.MinValue),
+        OlaFechaFin = p.PreOla?.OlaFechaFin.ToDateTime(TimeOnly.MinValue),
         RequiereAprobacion = p.PreRequiereAprobacion,
         DatosIncompletos = p.PreDatosIncompletos,
         FechaCreacion = p.PreFechaCreacion,
         FechaModificacion = p.PreFechaModificacion,
         Herramientas = p.PrePropuestaHerramientas.Where(h => h.PreEstado && h.PreHerHerramienta is not null)
             .Select(h => h.PreHerHerramienta!.HerHerramienta).ToList(),
+        HerramientasLabel = p.PrePropuestaHerramientas.Where(h => h.PreEstado && h.PreHerHerramienta is not null)
+            .Select(h => h.PreHerHerramienta!.HerLabel).ToList(),
         Afectaciones = p.PrePropuestaAfectaciones.Where(a => a.PreEstado && a.PreAfeAfectacion is not null)
             .Select(a => a.PreAfeAfectacion!.AfeAfectacion).ToList(),
+        AfectacionesLabel = p.PrePropuestaAfectaciones.Where(a => a.PreEstado && a.PreAfeAfectacion is not null)
+            .Select(a => a.PreAfeAfectacion!.AfeLabel).ToList(),
         Categorias = p.PrePropuestaCategorias.Where(c => c.PreEstado && c.PreCatCategoria is not null)
-            .Select(c => c.PreCatCategoria!.CatCategoria).ToList()
+            .Select(c => c.PreCatCategoria!.CatCategoria).ToList(),
+        CategoriasLabel = p.PrePropuestaCategorias.Where(c => c.PreEstado && c.PreCatCategoria is not null)
+            .Select(c => c.PreCatCategoria!.CatLabel).ToList()
     };
 
     public static PropuestaJefeResponse MapearParaJefe(Domain.Entidades.Propuesta p) => new()
@@ -539,36 +599,54 @@ public class PropuestasController : ControllerBase
         IdPropuesta = p.PreIdPropuesta,
         ActividadProceso = p.PreActividadProceso,
         TipoSituacion = p.PreSitTipoSituacion?.SitTipoSituacion,
+        TipoSituacionLabel = p.PreSitTipoSituacion?.SitLabel,
         QuePasa = p.PreQuePasa,
         Frecuencia = p.PreFreFrecuencia?.FreFrecuencia,
+        FrecuenciaLabel = p.PreFreFrecuencia?.FreLabel,
         Veces = p.PreCantidadVeces,
         MinutosPorVez = p.PreValorMinutosPorVez,
         Personas = p.PreCantidadPersonas,
         HorasMesTotal = p.PreValorHorasMesTotal,
         HorasAnoTotal = p.PreValorHorasAnoTotal,
         Control = p.PreConControl?.ConControl,
+        ControlLabel = p.PreConControl?.ConLabel,
         CaminoSugerido = p.PreCamCaminoSugerido?.CamCamino,
+        CaminoSugeridoLabel = p.PreCamCaminoSugerido?.CamLabel,
         CaminoDecidido = p.PreCamCaminoDecidido?.CamCamino,
+        CaminoDecididoLabel = p.PreCamCaminoDecidido?.CamLabel,
         Proceso = p.PreProProceso?.ProProceso,
+        ProcesoLabel = p.PreProProceso?.ProLabel,
         Criticidad = p.PreCriCriticidad?.CriCriticidad,
+        CriticidadLabel = p.PreCriCriticidad?.CriLabel,
         IdeaMejora = p.PreIdeaMejora,
         AccionATomar = p.PreAccionATomar,
         EstadoPropuesta = p.PreEstadoPropuesta,
+        EstadoPropuestaLabel = Etiquetas.De(Etiquetas.EstadoPropuesta, p.PreEstadoPropuesta),
+        OlaId = p.PreOlaIdOla,
+        OlaNombre = p.PreOla?.OlaOla,
+        OlaEstado = p.PreOla?.OlaEstadoOla,
+        OlaEstadoLabel = Etiquetas.De(Etiquetas.EstadoOla, p.PreOla?.OlaEstadoOla),
         RequiereAprobacion = p.PreRequiereAprobacion,
         FechaCreacion = p.PreFechaCreacion,
         Herramientas = p.PrePropuestaHerramientas.Where(h => h.PreEstado && h.PreHerHerramienta is not null)
             .Select(h => h.PreHerHerramienta!.HerHerramienta).ToList(),
+        HerramientasLabel = p.PrePropuestaHerramientas.Where(h => h.PreEstado && h.PreHerHerramienta is not null)
+            .Select(h => h.PreHerHerramienta!.HerLabel).ToList(),
         Afectaciones = p.PrePropuestaAfectaciones.Where(a => a.PreEstado && a.PreAfeAfectacion is not null)
-            .Select(a => a.PreAfeAfectacion!.AfeAfectacion).ToList()
+            .Select(a => a.PreAfeAfectacion!.AfeAfectacion).ToList(),
+        AfectacionesLabel = p.PrePropuestaAfectaciones.Where(a => a.PreEstado && a.PreAfeAfectacion is not null)
+            .Select(a => a.PreAfeAfectacion!.AfeLabel).ToList()
     };
 
     private static EventoPropuestaResponse MapearEvento(Domain.Entidades.EventoPropuesta e) => new()
     {
         IdEvento = e.EvtIdEvento,
-        TipoEvento = e.EvtTipoEvento,
+        TipoEvento = e.EvtTieTipoEvento?.TieTipoEvento ?? string.Empty,
+        TipoEventoLabel = e.EvtTieTipoEvento?.TieLabel ?? string.Empty,
         Descripcion = e.EvtDescripcion,
         AccionATomar = e.EvtAccionATomar,
         EstadoResultante = e.EvtEstadoResultante,
+        EstadoResultanteLabel = Etiquetas.De(Etiquetas.EstadoPropuesta, e.EvtEstadoResultante),
         Actor = e.EvtIdDocumentoActor,
         Fecha = e.EvtFechaCreacion
     };

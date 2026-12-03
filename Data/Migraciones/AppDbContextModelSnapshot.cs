@@ -58,6 +58,12 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("afe_fecha_modificacion");
 
+                    b.Property<string>("AfeLabel")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("afe_label");
+
                     b.Property<string>("AfeUsuarioCreacion")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -75,61 +81,6 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .IsUnique();
 
                     b.ToTable("afectacion");
-                });
-
-            modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Area", b =>
-                {
-                    b.Property<long>("AreIdArea")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("are_id_area");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("AreIdArea"));
-
-                    b.Property<string>("AreArea")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
-                        .HasColumnName("are_area");
-
-                    b.Property<string>("AreDescripcionArea")
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)")
-                        .HasColumnName("are_descripcion_area");
-
-                    b.Property<bool>("AreEstado")
-                        .HasColumnType("boolean")
-                        .HasColumnName("are_estado");
-
-                    b.Property<DateTime>("AreFechaCreacion")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("are_fecha_creacion");
-
-                    b.Property<DateTime>("AreFechaInsercion")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("are_fecha_insercion");
-
-                    b.Property<DateTime?>("AreFechaModificacion")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("are_fecha_modificacion");
-
-                    b.Property<string>("AreUsuarioCreacion")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("are_usuario_creacion");
-
-                    b.Property<string>("AreUsuarioModificacion")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("are_usuario_modificacion");
-
-                    b.HasKey("AreIdArea");
-
-                    b.HasIndex(new[] { "AreArea" }, "ix_area_nombre")
-                        .IsUnique();
-
-                    b.ToTable("area");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Camino", b =>
@@ -167,6 +118,12 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.Property<DateTime?>("CamFechaModificacion")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cam_fecha_modificacion");
+
+                    b.Property<string>("CamLabel")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("cam_label");
 
                     b.Property<string>("CamTipoCamino")
                         .IsRequired()
@@ -229,11 +186,15 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cat_fecha_modificacion");
 
-                    b.Property<string>("CatTipoCategoria")
+                    b.Property<string>("CatLabel")
                         .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)")
-                        .HasColumnName("cat_tipo_categoria");
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("cat_label");
+
+                    b.Property<long?>("CatTicIdTipoCategoria")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cat_tic_id_tipo_categoria");
 
                     b.Property<string>("CatUsuarioCreacion")
                         .IsRequired()
@@ -247,6 +208,8 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnName("cat_usuario_modificacion");
 
                     b.HasKey("CatIdCategoria");
+
+                    b.HasIndex("CatTicIdTipoCategoria");
 
                     b.HasIndex(new[] { "CatCategoria" }, "ix_categoria_nombre")
                         .IsUnique();
@@ -289,6 +252,12 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.Property<DateTime?>("ConFechaModificacion")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("con_fecha_modificacion");
+
+                    b.Property<string>("ConLabel")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("con_label");
 
                     b.Property<string>("ConUsuarioCreacion")
                         .IsRequired()
@@ -344,6 +313,12 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.Property<DateTime?>("CriFechaModificacion")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cri_fecha_modificacion");
+
+                    b.Property<string>("CriLabel")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("cri_label");
 
                     b.Property<string>("CriUsuarioCreacion")
                         .IsRequired()
@@ -442,6 +417,67 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.ToTable("decision_jefe");
                 });
 
+            modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.EstadoSolicitudAprobacion", b =>
+                {
+                    b.Property<long>("EstIdEstadoSolicitudAprobacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("est_id_estado_solicitud_aprobacion");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("EstIdEstadoSolicitudAprobacion"));
+
+                    b.Property<string>("EstDescripcionEstadoSolicitudAprobacion")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("est_descripcion_estado_solicitud_aprobacion");
+
+                    b.Property<bool>("EstEstado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("est_estado");
+
+                    b.Property<string>("EstEstadoSolicitudAprobacion")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("est_estado_solicitud_aprobacion");
+
+                    b.Property<DateTime>("EstFechaCreacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("est_fecha_creacion");
+
+                    b.Property<DateTime>("EstFechaInsercion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("est_fecha_insercion");
+
+                    b.Property<DateTime?>("EstFechaModificacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("est_fecha_modificacion");
+
+                    b.Property<string>("EstLabel")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("est_label");
+
+                    b.Property<string>("EstUsuarioCreacion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("est_usuario_creacion");
+
+                    b.Property<string>("EstUsuarioModificacion")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("est_usuario_modificacion");
+
+                    b.HasKey("EstIdEstadoSolicitudAprobacion");
+
+                    b.HasIndex(new[] { "EstEstadoSolicitudAprobacion" }, "ix_estado_solicitud_aprobacion_codigo")
+                        .IsUnique();
+
+                    b.ToTable("estado_solicitud_aprobacion");
+                });
+
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.EventoPropuesta", b =>
                 {
                     b.Property<long>("EvtIdEvento")
@@ -489,11 +525,9 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnType("bigint")
                         .HasColumnName("evt_pre_id_propuesta");
 
-                    b.Property<string>("EvtTipoEvento")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)")
-                        .HasColumnName("evt_tipo_evento");
+                    b.Property<long?>("EvtTieIdTipoEvento")
+                        .HasColumnType("bigint")
+                        .HasColumnName("evt_tie_id_tipo_evento");
 
                     b.Property<string>("EvtUsuarioCreacion")
                         .IsRequired()
@@ -511,6 +545,8 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnName("evt_visible_para_jefe");
 
                     b.HasKey("EvtIdEvento");
+
+                    b.HasIndex("EvtTieIdTipoEvento");
 
                     b.HasIndex(new[] { "EvtPreIdPropuesta" }, "ix_evento_propuesta_propuesta");
 
@@ -552,6 +588,12 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("fre_frecuencia");
+
+                    b.Property<string>("FreLabel")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("fre_label");
 
                     b.Property<string>("FreUsuarioCreacion")
                         .IsRequired()
@@ -608,6 +650,12 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnType("character varying(150)")
                         .HasColumnName("gru_grupo_duplicado");
 
+                    b.Property<string>("GruLabel")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("gru_label");
+
                     b.Property<string>("GruUsuarioCreacion")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -663,6 +711,12 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnType("character varying(150)")
                         .HasColumnName("her_herramienta");
 
+                    b.Property<string>("HerLabel")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("her_label");
+
                     b.Property<string>("HerUsuarioCreacion")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -711,6 +765,12 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.Property<DateTime?>("NivFechaModificacion")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("niv_fecha_modificacion");
+
+                    b.Property<string>("NivLabel")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("niv_label");
 
                     b.Property<string>("NivNivel")
                         .IsRequired()
@@ -960,6 +1020,12 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.Property<DateTime?>("ProFechaModificacion")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pro_fecha_modificacion");
+
+                    b.Property<string>("ProLabel")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("pro_label");
 
                     b.Property<string>("ProProceso")
                         .IsRequired()
@@ -1447,15 +1513,13 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnType("text")
                         .HasColumnName("sol_comentario");
 
+                    b.Property<long?>("SolEstIdEstadoSolicitudAprobacion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sol_est_id_estado_solicitud_aprobacion");
+
                     b.Property<bool>("SolEstado")
                         .HasColumnType("boolean")
                         .HasColumnName("sol_estado");
-
-                    b.Property<string>("SolEstadoSolicitud")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("sol_estado_solicitud");
 
                     b.Property<DateTime>("SolFechaCreacion")
                         .HasColumnType("timestamp with time zone")
@@ -1501,68 +1565,133 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasKey("SolIdSolicitudAprobacion");
 
+                    b.HasIndex("SolEstIdEstadoSolicitudAprobacion");
+
                     b.HasIndex(new[] { "SolPreIdPropuesta" }, "ix_solicitud_aprobacion_propuesta");
 
                     b.ToTable("solicitud_aprobacion");
                 });
 
-            modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Subarea", b =>
+            modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.TipoCategoria", b =>
                 {
-                    b.Property<long>("SubIdSubarea")
+                    b.Property<long>("TicIdTipoCategoria")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
-                        .HasColumnName("sub_id_subarea");
+                        .HasColumnName("tic_id_tipo_categoria");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("SubIdSubarea"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("TicIdTipoCategoria"));
 
-                    b.Property<long?>("SubAreIdArea")
-                        .HasColumnType("bigint")
-                        .HasColumnName("sub_are_id_area");
-
-                    b.Property<string>("SubDescripcionSubarea")
+                    b.Property<string>("TicDescripcionTipoCategoria")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
-                        .HasColumnName("sub_descripcion_subarea");
+                        .HasColumnName("tic_descripcion_tipo_categoria");
 
-                    b.Property<bool>("SubEstado")
+                    b.Property<bool>("TicEstado")
                         .HasColumnType("boolean")
-                        .HasColumnName("sub_estado");
+                        .HasColumnName("tic_estado");
 
-                    b.Property<DateTime>("SubFechaCreacion")
+                    b.Property<DateTime>("TicFechaCreacion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("sub_fecha_creacion");
+                        .HasColumnName("tic_fecha_creacion");
 
-                    b.Property<DateTime>("SubFechaInsercion")
+                    b.Property<DateTime>("TicFechaInsercion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("sub_fecha_insercion");
+                        .HasColumnName("tic_fecha_insercion");
 
-                    b.Property<DateTime?>("SubFechaModificacion")
+                    b.Property<DateTime?>("TicFechaModificacion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("sub_fecha_modificacion");
+                        .HasColumnName("tic_fecha_modificacion");
 
-                    b.Property<string>("SubSubarea")
+                    b.Property<string>("TicLabel")
                         .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
-                        .HasColumnName("sub_subarea");
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("tic_label");
 
-                    b.Property<string>("SubUsuarioCreacion")
+                    b.Property<string>("TicTipoCategoria")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("tic_tipo_categoria");
+
+                    b.Property<string>("TicUsuarioCreacion")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
-                        .HasColumnName("sub_usuario_creacion");
+                        .HasColumnName("tic_usuario_creacion");
 
-                    b.Property<string>("SubUsuarioModificacion")
+                    b.Property<string>("TicUsuarioModificacion")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
-                        .HasColumnName("sub_usuario_modificacion");
+                        .HasColumnName("tic_usuario_modificacion");
 
-                    b.HasKey("SubIdSubarea");
+                    b.HasKey("TicIdTipoCategoria");
 
-                    b.HasIndex(new[] { "SubSubarea" }, "ix_subarea_nombre")
+                    b.HasIndex(new[] { "TicTipoCategoria" }, "ix_tipo_categoria_codigo")
                         .IsUnique();
 
-                    b.ToTable("subarea");
+                    b.ToTable("tipo_categoria");
+                });
+
+            modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.TipoEvento", b =>
+                {
+                    b.Property<long>("TieIdTipoEvento")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("tie_id_tipo_evento");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("TieIdTipoEvento"));
+
+                    b.Property<string>("TieDescripcionTipoEvento")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("tie_descripcion_tipo_evento");
+
+                    b.Property<bool>("TieEstado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("tie_estado");
+
+                    b.Property<DateTime>("TieFechaCreacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("tie_fecha_creacion");
+
+                    b.Property<DateTime>("TieFechaInsercion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("tie_fecha_insercion");
+
+                    b.Property<DateTime?>("TieFechaModificacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("tie_fecha_modificacion");
+
+                    b.Property<string>("TieLabel")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("tie_label");
+
+                    b.Property<string>("TieTipoEvento")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("tie_tipo_evento");
+
+                    b.Property<string>("TieUsuarioCreacion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("tie_usuario_creacion");
+
+                    b.Property<string>("TieUsuarioModificacion")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("tie_usuario_modificacion");
+
+                    b.HasKey("TieIdTipoEvento");
+
+                    b.HasIndex(new[] { "TieTipoEvento" }, "ix_tipo_evento_codigo")
+                        .IsUnique();
+
+                    b.ToTable("tipo_evento");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.TipoSituacion", b =>
@@ -1595,6 +1724,12 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("sit_fecha_modificacion");
 
+                    b.Property<string>("SitLabel")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("sit_label");
+
                     b.Property<string>("SitTipoSituacion")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -1618,6 +1753,15 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .IsUnique();
 
                     b.ToTable("tipo_situacion");
+                });
+
+            modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Categoria", b =>
+                {
+                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.TipoCategoria", "CatTicTipoCategoria")
+                        .WithMany()
+                        .HasForeignKey("CatTicIdTipoCategoria");
+
+                    b.Navigation("CatTicTipoCategoria");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.DecisionJefe", b =>
@@ -1645,7 +1789,13 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.TipoEvento", "EvtTieTipoEvento")
+                        .WithMany()
+                        .HasForeignKey("EvtTieIdTipoEvento");
+
                     b.Navigation("EvtPrePropuesta");
+
+                    b.Navigation("EvtTieTipoEvento");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.OlaPoblacion", b =>
@@ -1775,11 +1925,17 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.SolicitudAprobacion", b =>
                 {
+                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.EstadoSolicitudAprobacion", "SolEstEstadoSolicitudAprobacion")
+                        .WithMany()
+                        .HasForeignKey("SolEstIdEstadoSolicitudAprobacion");
+
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Propuesta", "SolPrePropuesta")
                         .WithMany()
                         .HasForeignKey("SolPreIdPropuesta")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("SolEstEstadoSolicitudAprobacion");
 
                     b.Navigation("SolPrePropuesta");
                 });

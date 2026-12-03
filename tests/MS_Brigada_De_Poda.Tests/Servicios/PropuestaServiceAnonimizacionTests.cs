@@ -164,7 +164,7 @@ public class PropuestaServiceAnonimizacionTests
             new EventoPropuesta
             {
                 EvtPreIdPropuesta = propuesta.PreIdPropuesta,
-                EvtTipoEvento = TipoEventoPropuesta.Clasificacion,
+                EvtTieIdTipoEvento = contexto.IdTipoEvento(TipoEventoPropuesta.Clasificacion),
                 EvtDescripcion = "Evento visible",
                 EvtVisibleParaJefe = true,
                 EvtUsuarioCreacion = "test",
@@ -173,7 +173,7 @@ public class PropuestaServiceAnonimizacionTests
             new EventoPropuesta
             {
                 EvtPreIdPropuesta = propuesta.PreIdPropuesta,
-                EvtTipoEvento = TipoEventoPropuesta.Comentario,
+                EvtTieIdTipoEvento = contexto.IdTipoEvento(TipoEventoPropuesta.Comentario),
                 EvtDescripcion = "Evento privado",
                 EvtVisibleParaJefe = false,
                 EvtUsuarioCreacion = "test",
@@ -217,7 +217,7 @@ public class PropuestaServiceAnonimizacionTests
             SolPreIdPropuesta = propuesta.PreIdPropuesta,
             SolIdDocumentoSolicitante = "1000000304",
             SolIdDocumentoDestinatario = "99999999",
-            SolEstadoSolicitud = EstadoSolicitudAprobacion.Pendiente,
+            SolEstIdEstadoSolicitudAprobacion = contexto.IdEstadoSolicitud(EstadoSolicitudAprobacionTipo.Pendiente),
             SolFechaSolicitud = DateTime.UtcNow,
             SolUsuarioCreacion = "test",
             SolFechaCreacion = DateTime.UtcNow
@@ -247,7 +247,7 @@ public class PropuestaServiceAnonimizacionTests
             SolPreIdPropuesta = propuesta.PreIdPropuesta,
             SolIdDocumentoSolicitante = "1000000304",
             SolIdDocumentoDestinatario = DocumentoJefe,
-            SolEstadoSolicitud = EstadoSolicitudAprobacion.Pendiente,
+            SolEstIdEstadoSolicitudAprobacion = contexto.IdEstadoSolicitud(EstadoSolicitudAprobacionTipo.Pendiente),
             SolFechaSolicitud = DateTime.UtcNow,
             SolUsuarioCreacion = "test",
             SolFechaCreacion = DateTime.UtcNow
@@ -267,7 +267,8 @@ public class PropuestaServiceAnonimizacionTests
 
         var solicitudActualizada = await contexto.Db.SolicitudAprobacion
             .FirstAsync(s => s.SolIdSolicitudAprobacion == solicitud.SolIdSolicitudAprobacion);
-        solicitudActualizada.SolEstadoSolicitud.Should().Be(EstadoSolicitudAprobacion.Aprobada);
+        solicitudActualizada.SolEstIdEstadoSolicitudAprobacion
+            .Should().Be(contexto.IdEstadoSolicitud(EstadoSolicitudAprobacionTipo.Aprobada));
 
         var propuestaActualizada = await contexto.Db.Propuesta
             .FirstAsync(p => p.PreIdPropuesta == propuesta.PreIdPropuesta);

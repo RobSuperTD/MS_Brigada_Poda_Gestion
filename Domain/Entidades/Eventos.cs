@@ -19,10 +19,11 @@ public class EventoPropuesta
     [ForeignKey("EvtPreIdPropuesta")]
     public Propuesta? EvtPrePropuesta { get; set; }
 
-    [Required]
-    [MaxLength(40)]
-    [Column("evt_tipo_evento")]
-    public string EvtTipoEvento { get; set; } = string.Empty;
+    [Column("evt_tie_id_tipo_evento")]
+    public long? EvtTieIdTipoEvento { get; set; }
+
+    [ForeignKey("EvtTieIdTipoEvento")]
+    public TipoEvento? EvtTieTipoEvento { get; set; }
 
     [Column("evt_descripcion")]
     public string? EvtDescripcion { get; set; }
@@ -93,10 +94,11 @@ public class SolicitudAprobacion
     [Column("sol_fecha_solicitud")]
     public DateTime SolFechaSolicitud { get; set; }
 
-    [Required]
-    [MaxLength(20)]
-    [Column("sol_estado_solicitud")]
-    public string SolEstadoSolicitud { get; set; } = "pendiente";
+    [Column("sol_est_id_estado_solicitud_aprobacion")]
+    public long? SolEstIdEstadoSolicitudAprobacion { get; set; }
+
+    [ForeignKey("SolEstIdEstadoSolicitudAprobacion")]
+    public EstadoSolicitudAprobacion? SolEstEstadoSolicitudAprobacion { get; set; }
 
     [Required]
     [MaxLength(200)]

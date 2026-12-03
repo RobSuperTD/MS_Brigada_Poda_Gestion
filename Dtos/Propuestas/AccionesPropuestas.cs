@@ -70,6 +70,39 @@ public class GrupoDuplicadoResumen
     public IReadOnlyList<long> IdsPropuesta { get; init; } = Array.Empty<long>();
 }
 
+/// <summary>
+/// Alta o edición de un grupo de duplicados. Los grupos **no** se siembran: el Comité los crea
+/// a medida que agrupa las propuestas que considera duplicadas.
+/// </summary>
+public class GrupoDuplicadoRequest
+{
+    /// <summary>
+    /// Código técnico del grupo. Si se omite, la API genera el siguiente correlativo (D01, D02...).
+    /// </summary>
+    [MaxLength(150)]
+    public string? Codigo { get; init; }
+
+    /// <summary>Nombre legible del grupo (lo que ve el usuario).</summary>
+    [Required]
+    [MaxLength(150)]
+    [MinLength(3, ErrorMessage = "El nombre del grupo debe tener al menos 3 caracteres.")]
+    public string Nombre { get; init; } = string.Empty;
+
+    [MaxLength(300)]
+    public string? Descripcion { get; init; }
+}
+
+/// <summary>Grupo de duplicados devuelto por el CRUD.</summary>
+public class GrupoDuplicadoResponse
+{
+    public long IdGrupoDuplicado { get; init; }
+    public string Codigo { get; init; } = string.Empty;
+    public string Nombre { get; init; } = string.Empty;
+    public string? Descripcion { get; init; }
+    public int CantidadPropuestas { get; init; }
+    public DateTime FechaCreacion { get; init; }
+}
+
 /// <summary>Resumen estadístico del alcance consultado (tarjetas del backlog y la analítica).</summary>
 public class ResumenPropuestas
 {

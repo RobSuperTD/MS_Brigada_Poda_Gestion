@@ -1,5 +1,24 @@
 namespace BrigadaDePoda.Api.Servicios.Externos;
 
+/// <summary>Subárea de la estructura organizacional externa.</summary>
+public class SubareaOrganizacional
+{
+    public string Subarea { get; init; } = string.Empty;
+    public string Label { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Área de la estructura organizacional externa con sus subáreas.
+/// Las áreas y subáreas no se persisten en la base de datos de la aplicación: son un dato
+/// maestro de la organización (ver D-02 en la especificación).
+/// </summary>
+public class AreaOrganizacional
+{
+    public string Area { get; init; } = string.Empty;
+    public string Label { get; init; } = string.Empty;
+    public IReadOnlyList<SubareaOrganizacional> Subareas { get; init; } = Array.Empty<SubareaOrganizacional>();
+}
+
 /// <summary>Vinculo de dependencia laboral (colaborador - jefe inmediato) de una fuente externa.</summary>
 public class VinculoOrganizacional
 {
@@ -23,4 +42,10 @@ public interface IOrganizacionService
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<VinculoOrganizacional>> ObtenerEstructuraAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Áreas de la organización con sus subáreas. La relación es jerárquica: cada área trae
+    /// la lista de sus subáreas.
+    /// </summary>
+    Task<IReadOnlyList<AreaOrganizacional>> ObtenerAreasAsync(CancellationToken cancellationToken = default);
 }

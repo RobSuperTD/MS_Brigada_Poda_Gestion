@@ -46,6 +46,12 @@ public class PropuestaService
     private readonly IOrganizacionService _organizacionService;
     private readonly ICurrentUser _currentUser;
 
+    // Catálogos de referencia (tipo de evento, tipo de categoría, estado de la solicitud).
+    // Se cachean porque se consultan en cada escritura de la línea de tiempo.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> _cacheTipoEvento = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> _cacheTipoCategoria = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> _cacheEstadoSolicitud = new();
+
     public PropuestaService(
         AppDbContext db,
         CalculadoraHoras calculadoraHoras,
@@ -65,6 +71,57 @@ public class PropuestaService
     }
 
     // ---------------------------------------------------------------- Crear
+
+    /// <summary>Resuelve el id del catálogo de tipo de evento a partir de su código.</summary>
+    private async Task<long?> ResolverTipoEventoIdAsync(string codigo, CancellationToken cancellationToken)
+    {
+        if (_cacheTipoEvento.TryGetValue(codigo, out var id))
+        {
+            return id == 0 ? null : id;
+        }
+
+        id = await _db.TipoEvento
+            .Where(t => t.TieTipoEvento == codigo)
+            .Select(t => (long?)t.TieIdTipoEvento)
+            .FirstOrDefaultAsync(cancellationToken) ?? 0;
+
+        _cacheTipoEvento[codigo] = id;
+        return id == 0 ? null : id;
+    }
+
+    /// <summary>Resuelve el id del catálogo de tipo de categoría a partir de su código.</summary>
+    private async Task<long?> ResolverTipoCategoriaIdAsync(string codigo, CancellationToken cancellationToken)
+    {
+        if (_cacheTipoCategoria.TryGetValue(codigo, out var id))
+        {
+            return id == 0 ? null : id;
+        }
+
+        id = await _db.TipoCategoria
+            .Where(t => t.TicTipoCategoria == codigo)
+            .Select(t => (long?)t.TicIdTipoCategoria)
+            .FirstOrDefaultAsync(cancellationToken) ?? 0;
+
+        _cacheTipoCategoria[codigo] = id;
+        return id == 0 ? null : id;
+    }
+
+    /// <summary>Resuelve el id del catálogo de estado de la solicitud de aprobación.</summary>
+    private async Task<long?> ResolverEstadoSolicitudIdAsync(string codigo, CancellationToken cancellationToken)
+    {
+        if (_cacheEstadoSolicitud.TryGetValue(codigo, out var id))
+        {
+            return id == 0 ? null : id;
+        }
+
+        id = await _db.EstadoSolicitudAprobacion
+            .Where(e => e.EstEstadoSolicitudAprobacion == codigo)
+            .Select(e => (long?)e.EstIdEstadoSolicitudAprobacion)
+            .FirstOrDefaultAsync(cancellationToken) ?? 0;
+
+        _cacheEstadoSolicitud[codigo] = id;
+        return id == 0 ? null : id;
+    }
 
     public async Task<(long IdPropuesta, long? OlaId)> CrearAsync(
         CrearPropuestaRequest request,
@@ -151,7 +208,7 @@ public class PropuestaService
         _db.EventoPropuesta.Add(new EventoPropuesta
         {
             EvtPreIdPropuesta = propuesta.PreIdPropuesta,
-            EvtTipoEvento = TipoEventoPropuesta.Creacion,
+            EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.Creacion, cancellationToken),
             EvtDescripcion = request.Borrador
                 ? "Borrador creado desde el formulario de poda."
                 : "Propuesta creada desde el formulario de poda.",
@@ -434,9 +491,11 @@ public class PropuestaService
     {
         var documento = _currentUser.Documento;
 
+        var idPendiente = await ResolverEstadoSolicitudIdAsync(EstadoSolicitudAprobacionTipo.Pendiente, cancellationToken);
+
         var solicitudes = await _db.SolicitudAprobacion
             .Where(s => s.SolEstado
-                        && s.SolEstadoSolicitud == EstadoSolicitudAprobacion.Pendiente
+                        && s.SolEstIdEstadoSolicitudAprobacion == idPendiente
                         && s.SolIdDocumentoDestinatario == documento)
             .OrderByDescending(s => s.SolFechaSolicitud)
             .ToListAsync(cancellationToken);
@@ -568,7 +627,7 @@ public class PropuestaService
         _db.EventoPropuesta.Add(new EventoPropuesta
         {
             EvtPreIdPropuesta = propuesta.PreIdPropuesta,
-            EvtTipoEvento = TipoEventoPropuesta.EdicionColaborador,
+            EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.EdicionColaborador, cancellationToken),
             EvtDescripcion = "El autor complementó la propuesta a solicitud del Comité.",
             EvtIdDocumentoActor = documento,
             EvtUsuarioCreacion = documento,
@@ -736,7 +795,7 @@ public class PropuestaService
         _db.EventoPropuesta.Add(new EventoPropuesta
         {
             EvtPreIdPropuesta = propuesta.PreIdPropuesta,
-            EvtTipoEvento = TipoEventoPropuesta.Clasificacion,
+            EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.Clasificacion, cancellationToken),
             EvtDescripcion = "El Comité clasificó la propuesta.",
             EvtIdDocumentoActor = documento,
             EvtUsuarioCreacion = documento,
@@ -769,7 +828,7 @@ public class PropuestaService
             .Where(c => c.PrePreIdPropuesta == propuesta.PreIdPropuesta
                         && c.PreEstado
                         && c.PreCatCategoria != null
-                        && c.PreCatCategoria.CatTipoCategoria == tipoCategoria)
+                        && c.PreCatCategoria.CatTicTipoCategoria!.TicTipoCategoria == tipoCategoria)
             .ToListAsync(cancellationToken);
 
         foreach (var actual in actuales)
@@ -828,7 +887,7 @@ public class PropuestaService
         _db.EventoPropuesta.Add(new EventoPropuesta
         {
             EvtPreIdPropuesta = propuesta.PreIdPropuesta,
-            EvtTipoEvento = TipoEventoPropuesta.AccionAsignada,
+            EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.AccionAsignada, cancellationToken),
             EvtDescripcion = "El Comité asignó una acción a tomar.",
             EvtAccionATomar = propuesta.PreAccionATomar,
             EvtEstadoResultante = propuesta.PreEstadoPropuesta,
@@ -874,9 +933,9 @@ public class PropuestaService
         _db.EventoPropuesta.Add(new EventoPropuesta
         {
             EvtPreIdPropuesta = propuesta.PreIdPropuesta,
-            EvtTipoEvento = estado == EstadoPropuesta.Ejecutada
+            EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(estado == EstadoPropuesta.Ejecutada
                 ? TipoEventoPropuesta.Ejecucion
-                : TipoEventoPropuesta.CambioEstado,
+                : TipoEventoPropuesta.CambioEstado, cancellationToken),
             EvtDescripcion = request.Motivo ?? $"Estado actualizado de '{estadoAnterior}' a '{estado}'.",
             EvtEstadoResultante = estado,
             EvtIdDocumentoActor = documento,
@@ -902,7 +961,7 @@ public class PropuestaService
         _db.EventoPropuesta.Add(new EventoPropuesta
         {
             EvtPreIdPropuesta = propuesta.PreIdPropuesta,
-            EvtTipoEvento = TipoEventoPropuesta.Comentario,
+            EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.Comentario, cancellationToken),
             EvtDescripcion = request.Comentario.Trim(),
             EvtIdDocumentoActor = documento,
             EvtUsuarioCreacion = documento,
@@ -935,7 +994,7 @@ public class PropuestaService
             _db.EventoPropuesta.Add(new EventoPropuesta
             {
                 EvtPreIdPropuesta = propuesta.PreIdPropuesta,
-                EvtTipoEvento = TipoEventoPropuesta.SolicitudAprobacion,
+                EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.SolicitudAprobacion, cancellationToken),
                 EvtDescripcion = "El Comité solicitó la aprobación del jefe inmediato, pero el autor no tiene jefe registrado.",
                 EvtIdDocumentoActor = documento,
                 EvtUsuarioCreacion = documento,
@@ -958,7 +1017,7 @@ public class PropuestaService
             SolIdDocumentoDestinatario = jefe,
             SolComentario = request.Comentario,
             SolFechaSolicitud = ahora,
-            SolEstadoSolicitud = EstadoSolicitudAprobacion.Pendiente,
+            SolEstIdEstadoSolicitudAprobacion = await ResolverEstadoSolicitudIdAsync(EstadoSolicitudAprobacionTipo.Pendiente, cancellationToken),
             SolUsuarioCreacion = documento,
             SolFechaCreacion = ahora,
             SolFechaInsercion = ahora
@@ -973,7 +1032,7 @@ public class PropuestaService
         _db.EventoPropuesta.Add(new EventoPropuesta
         {
             EvtPreIdPropuesta = propuesta.PreIdPropuesta,
-            EvtTipoEvento = TipoEventoPropuesta.SolicitudAprobacion,
+            EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.SolicitudAprobacion, cancellationToken),
             EvtDescripcion = "El Comité solicitó la aprobación del jefe inmediato.",
             EvtIdDocumentoActor = documento,
             EvtUsuarioCreacion = documento,
@@ -1017,9 +1076,11 @@ public class PropuestaService
         }
 
         // La solicitud debe estar dirigida a este jefe (solo el destinatario puede decidir).
+        var idPendiente = await ResolverEstadoSolicitudIdAsync(EstadoSolicitudAprobacionTipo.Pendiente, cancellationToken);
+
         var solicitud = await _db.SolicitudAprobacion
             .Where(s => s.SolPreIdPropuesta == id
-                        && s.SolEstadoSolicitud == EstadoSolicitudAprobacion.Pendiente
+                        && s.SolEstIdEstadoSolicitudAprobacion == idPendiente
                         && s.SolEstado
                         && s.SolIdDocumentoDestinatario == documento)
             .OrderByDescending(s => s.SolFechaSolicitud)
@@ -1048,9 +1109,11 @@ public class PropuestaService
             DecFechaInsercion = ahora
         });
 
-        solicitud.SolEstadoSolicitud = decision == DecisionJefeTipo.Aprobada
-            ? EstadoSolicitudAprobacion.Aprobada
-            : EstadoSolicitudAprobacion.Rechazada;
+        solicitud.SolEstIdEstadoSolicitudAprobacion = await ResolverEstadoSolicitudIdAsync(
+            decision == DecisionJefeTipo.Aprobada
+                ? EstadoSolicitudAprobacionTipo.Aprobada
+                : EstadoSolicitudAprobacionTipo.Rechazada,
+            cancellationToken);
         solicitud.SolUsuarioModificacion = documento;
         solicitud.SolFechaModificacion = ahora;
 
@@ -1061,9 +1124,9 @@ public class PropuestaService
         _db.EventoPropuesta.Add(new EventoPropuesta
         {
             EvtPreIdPropuesta = propuesta.PreIdPropuesta,
-            EvtTipoEvento = decision == DecisionJefeTipo.Aprobada
+            EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(decision == DecisionJefeTipo.Aprobada
                 ? TipoEventoPropuesta.Aprobacion
-                : TipoEventoPropuesta.Rechazo,
+                : TipoEventoPropuesta.Rechazo, cancellationToken),
             EvtDescripcion = decision == DecisionJefeTipo.Aprobada
                 ? "El jefe inmediato aprobó la propuesta."
                 : "El jefe inmediato rechazó la propuesta.",
@@ -1216,7 +1279,7 @@ public class PropuestaService
         _db.EventoPropuesta.Add(new EventoPropuesta
         {
             EvtPreIdPropuesta = propuesta.PreIdPropuesta,
-            EvtTipoEvento = TipoEventoPropuesta.Clasificacion,
+            EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.Clasificacion, cancellationToken),
             EvtDescripcion = $"El Comité asignó la propuesta al grupo de duplicados \"{grupo.GruGrupoDuplicado}\".",
             EvtIdDocumentoActor = documento,
             EvtUsuarioCreacion = documento,
@@ -1249,7 +1312,7 @@ public class PropuestaService
         var grupos = await _db.GrupoDuplicado
             .Where(g => g.GruEstado)
             .OrderBy(g => g.GruGrupoDuplicado)
-            .Select(g => new { g.GruIdGrupoDuplicado, g.GruGrupoDuplicado, g.GruDescripcionGrupoDuplicado })
+            .Select(g => new { g.GruIdGrupoDuplicado, g.GruGrupoDuplicado, g.GruLabel, g.GruDescripcionGrupoDuplicado })
             .ToListAsync(cancellationToken);
 
         var resumen = grupos
@@ -1264,7 +1327,7 @@ public class PropuestaService
                 return new GrupoDuplicadoResumen
                 {
                     IdGrupoDuplicado = grupo.GruIdGrupoDuplicado,
-                    Nombre = grupo.GruGrupoDuplicado,
+                    Nombre = string.IsNullOrWhiteSpace(grupo.GruLabel) ? grupo.GruGrupoDuplicado : grupo.GruLabel,
                     Descripcion = grupo.GruDescripcionGrupoDuplicado,
                     CantidadPropuestas = delGrupo.Count,
                     HorasMesReportadas = delGrupo.Sum(p => p.PreValorHorasMesTotal),
@@ -1277,6 +1340,182 @@ public class PropuestaService
             .ToList();
 
         return resumen;
+    }
+
+    // ---------------------------------------------------------------- CRUD de grupos de duplicados
+
+    /// <summary>
+    /// Lista los grupos de duplicados con la cantidad de propuestas agrupadas.
+    /// Los grupos se crean desde la aplicación: no hay siembra previa.
+    /// </summary>
+    public async Task<List<GrupoDuplicadoResponse>> ObtenerGruposDuplicadoAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var grupos = await _db.GrupoDuplicado
+            .Where(g => g.GruEstado)
+            .OrderBy(g => g.GruGrupoDuplicado)
+            .ToListAsync(cancellationToken);
+
+        var conteo = await _db.Propuesta
+            .Where(p => p.PreEstado && p.PreGruIdGrupoDuplicado.HasValue)
+            .GroupBy(p => p.PreGruIdGrupoDuplicado!.Value)
+            .Select(g => new { Id = g.Key, Cantidad = g.Count() })
+            .ToDictionaryAsync(g => g.Id, g => g.Cantidad, cancellationToken);
+
+        return grupos.Select(grupo => new GrupoDuplicadoResponse
+        {
+            IdGrupoDuplicado = grupo.GruIdGrupoDuplicado,
+            Codigo = grupo.GruGrupoDuplicado,
+            Nombre = string.IsNullOrWhiteSpace(grupo.GruLabel) ? grupo.GruGrupoDuplicado : grupo.GruLabel,
+            Descripcion = grupo.GruDescripcionGrupoDuplicado,
+            CantidadPropuestas = conteo.TryGetValue(grupo.GruIdGrupoDuplicado, out var cantidad) ? cantidad : 0,
+            FechaCreacion = grupo.GruFechaCreacion
+        }).ToList();
+    }
+
+    /// <summary>Crea un grupo de duplicados (US-CM-06).</summary>
+    public async Task<GrupoDuplicadoResponse> CrearGrupoDuplicadoAsync(
+        GrupoDuplicadoRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var documento = _currentUser.Documento;
+        var ahora = DateTime.UtcNow;
+
+        var codigo = await GenerarCodigoGrupoDuplicadoAsync(request.Codigo, cancellationToken);
+
+        var grupo = new GrupoDuplicado
+        {
+            GruGrupoDuplicado = codigo,
+            GruLabel = request.Nombre.Trim(),
+            GruDescripcionGrupoDuplicado = request.Descripcion?.Trim(),
+            GruUsuarioCreacion = documento,
+            GruFechaCreacion = ahora,
+            GruFechaInsercion = ahora
+        };
+
+        _db.GrupoDuplicado.Add(grupo);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return new GrupoDuplicadoResponse
+        {
+            IdGrupoDuplicado = grupo.GruIdGrupoDuplicado,
+            Codigo = grupo.GruGrupoDuplicado,
+            Nombre = grupo.GruLabel,
+            Descripcion = grupo.GruDescripcionGrupoDuplicado,
+            CantidadPropuestas = 0,
+            FechaCreacion = grupo.GruFechaCreacion
+        };
+    }
+
+    /// <summary>Edita el nombre o la descripción de un grupo de duplicados.</summary>
+    public async Task<GrupoDuplicadoResponse> ActualizarGrupoDuplicadoAsync(
+        long id,
+        GrupoDuplicadoRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var grupo = await _db.GrupoDuplicado.FirstOrDefaultAsync(g => g.GruIdGrupoDuplicado == id, cancellationToken);
+
+        if (grupo is null || !grupo.GruEstado)
+        {
+            throw new ErrorNegocioException("NOT_FOUND", "El grupo de duplicados no existe.", 404);
+        }
+
+        var documento = _currentUser.Documento;
+        var ahora = DateTime.UtcNow;
+
+        grupo.GruLabel = request.Nombre.Trim();
+        grupo.GruDescripcionGrupoDuplicado = request.Descripcion?.Trim();
+        grupo.GruUsuarioModificacion = documento;
+        grupo.GruFechaModificacion = ahora;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var cantidad = await _db.Propuesta.CountAsync(
+            p => p.PreEstado && p.PreGruIdGrupoDuplicado == id,
+            cancellationToken);
+
+        return new GrupoDuplicadoResponse
+        {
+            IdGrupoDuplicado = grupo.GruIdGrupoDuplicado,
+            Codigo = grupo.GruGrupoDuplicado,
+            Nombre = grupo.GruLabel,
+            Descripcion = grupo.GruDescripcionGrupoDuplicado,
+            CantidadPropuestas = cantidad,
+            FechaCreacion = grupo.GruFechaCreacion
+        };
+    }
+
+    /// <summary>
+    /// Da de baja un grupo de duplicados (borrado lógico: nunca se borra físicamente) y
+    /// desasocia las propuestas que tenía agrupadas.
+    /// </summary>
+    public async Task EliminarGrupoDuplicadoAsync(long id, CancellationToken cancellationToken = default)
+    {
+        var grupo = await _db.GrupoDuplicado.FirstOrDefaultAsync(g => g.GruIdGrupoDuplicado == id, cancellationToken);
+
+        if (grupo is null || !grupo.GruEstado)
+        {
+            throw new ErrorNegocioException("NOT_FOUND", "El grupo de duplicados no existe.", 404);
+        }
+
+        var documento = _currentUser.Documento;
+        var ahora = DateTime.UtcNow;
+
+        var propuestas = await _db.Propuesta
+            .Where(p => p.PreEstado && p.PreGruIdGrupoDuplicado == id)
+            .ToListAsync(cancellationToken);
+
+        foreach (var propuesta in propuestas)
+        {
+            propuesta.PreGruIdGrupoDuplicado = null;
+            propuesta.PreUsuarioModificacion = documento;
+            propuesta.PreFechaModificacion = ahora;
+        }
+
+        grupo.GruEstado = false;
+        grupo.GruUsuarioModificacion = documento;
+        grupo.GruFechaModificacion = ahora;
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Devuelve el código del grupo: el indicado por el usuario o el siguiente correlativo
+    /// (D01, D02, ...). Valida que el código no esté repetido.
+    /// </summary>
+    private async Task<string> GenerarCodigoGrupoDuplicadoAsync(string? codigo, CancellationToken cancellationToken)
+    {
+        var existente = await _db.GrupoDuplicado
+            .Where(g => g.GruGrupoDuplicado == codigo)
+            .Select(g => g.GruIdGrupoDuplicado)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(codigo))
+        {
+            if (existente != 0)
+            {
+                throw new ErrorNegocioException("GRUPO_DUPLICADO_EXISTE", "Ya existe un grupo con ese código.", 409);
+            }
+
+            return codigo.Trim().ToUpperInvariant();
+        }
+
+        var ultimo = await _db.GrupoDuplicado
+            .OrderByDescending(g => g.GruGrupoDuplicado)
+            .Select(g => g.GruGrupoDuplicado)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var correlativo = 1;
+        if (!string.IsNullOrWhiteSpace(ultimo))
+        {
+            var partes = ultimo.Split('D', StringSplitOptions.RemoveEmptyEntries);
+            if (partes.Length > 0 && int.TryParse(partes[^1], out var numero))
+            {
+                correlativo = numero + 1;
+            }
+        }
+
+        return $"D{correlativo:00}";
     }
 
     // ---------------------------------------------------------------- Exportacion
@@ -1378,7 +1617,7 @@ public class PropuestaService
 
         var conMacroproyecto = proyectos.Count(p => p.PrePropuestaCategorias.Any(c => c.PreEstado
             && c.PreCatCategoria != null
-            && c.PreCatCategoria.CatTipoCategoria == "macroproyecto"));
+            && c.PreCatCategoria.CatTicTipoCategoria!.TicTipoCategoria == "macroproyecto"));
 
         var gruposDuplicado = await _db.GrupoDuplicado
             .Where(g => g.GruEstado && g.GruGrupoDuplicado != "Sin duplicado")

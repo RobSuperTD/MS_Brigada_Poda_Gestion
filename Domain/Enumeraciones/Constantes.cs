@@ -44,7 +44,7 @@ public static class DecisionJefeTipo
 }
 
 /// <summary>Estados de una solicitud de aprobación al jefe inmediato.</summary>
-public static class EstadoSolicitudAprobacion
+public static class EstadoSolicitudAprobacionTipo
 {
     public const string Pendiente = "pendiente";
     public const string Aprobada = "aprobada";

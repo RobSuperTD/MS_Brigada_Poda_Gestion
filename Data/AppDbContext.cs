@@ -10,13 +10,14 @@ public class AppDbContext : DbContext
     {
     }
 
-    public DbSet<Area> Area => Set<Area>();
-    public DbSet<Subarea> Subarea => Set<Subarea>();
     public DbSet<Nivel> Nivel => Set<Nivel>();
     public DbSet<Proceso> Proceso => Set<Proceso>();
     public DbSet<Herramienta> Herramienta => Set<Herramienta>();
     public DbSet<Camino> Camino => Set<Camino>();
     public DbSet<Categoria> Categoria => Set<Categoria>();
+    public DbSet<TipoCategoria> TipoCategoria => Set<TipoCategoria>();
+    public DbSet<TipoEvento> TipoEvento => Set<TipoEvento>();
+    public DbSet<EstadoSolicitudAprobacion> EstadoSolicitudAprobacion => Set<EstadoSolicitudAprobacion>();
     public DbSet<TipoSituacion> TipoSituacion => Set<TipoSituacion>();
     public DbSet<Frecuencia> Frecuencia => Set<Frecuencia>();
     public DbSet<Control> Control => Set<Control>();

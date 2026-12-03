@@ -21,9 +21,48 @@ public class ContextoEnMemoria : IDisposable
 
         Db = new AppDbContext(opciones);
         Db.Database.EnsureCreated();
+        SembrarCatalogos();
     }
 
     public AppDbContext Db { get; }
+
+    /// <summary>
+    /// Siembra los catálogos de referencia que usa el dominio (tipos de evento, tipos de
+    /// categoría y estados de la solicitud de aprobación).
+    /// </summary>
+    private void SembrarCatalogos()
+    {
+        Db.TipoEvento.AddRange(
+            new TipoEvento { TieTipoEvento = TipoEventoPropuesta.Creacion, TieLabel = "Propuesta Creada", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow },
+            new TipoEvento { TieTipoEvento = TipoEventoPropuesta.Clasificacion, TieLabel = "Clasificación", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow },
+            new TipoEvento { TieTipoEvento = TipoEventoPropuesta.Comentario, TieLabel = "Comentario", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow },
+            new TipoEvento { TieTipoEvento = TipoEventoPropuesta.SolicitudAprobacion, TieLabel = "Solicitud de Aprobación", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow },
+            new TipoEvento { TieTipoEvento = TipoEventoPropuesta.Aprobacion, TieLabel = "Aprobada por el Jefe", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow },
+            new TipoEvento { TieTipoEvento = TipoEventoPropuesta.Rechazo, TieLabel = "Rechazada por el Jefe", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow },
+            new TipoEvento { TieTipoEvento = TipoEventoPropuesta.EdicionColaborador, TieLabel = "Propuesta Editada", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow },
+            new TipoEvento { TieTipoEvento = TipoEventoPropuesta.AccionAsignada, TieLabel = "Acción Asignada", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow },
+            new TipoEvento { TieTipoEvento = TipoEventoPropuesta.CambioEstado, TieLabel = "Cambio de Estado", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow },
+            new TipoEvento { TieTipoEvento = TipoEventoPropuesta.Ejecucion, TieLabel = "Ejecución", TieUsuarioCreacion = "test", TieFechaCreacion = DateTime.UtcNow });
+
+        Db.TipoCategoria.AddRange(
+            new TipoCategoria { TicTipoCategoria = "macroproyecto", TicLabel = "Macroproyecto", TicUsuarioCreacion = "test", TicFechaCreacion = DateTime.UtcNow },
+            new TipoCategoria { TicTipoCategoria = "proyecto_organizacional", TicLabel = "Proyecto Organizacional", TicUsuarioCreacion = "test", TicFechaCreacion = DateTime.UtcNow });
+
+        Db.EstadoSolicitudAprobacion.AddRange(
+            new EstadoSolicitudAprobacion { EstEstadoSolicitudAprobacion = EstadoSolicitudAprobacionTipo.Pendiente, EstLabel = "Pendiente", EstUsuarioCreacion = "test", EstFechaCreacion = DateTime.UtcNow },
+            new EstadoSolicitudAprobacion { EstEstadoSolicitudAprobacion = EstadoSolicitudAprobacionTipo.Aprobada, EstLabel = "Aprobada", EstUsuarioCreacion = "test", EstFechaCreacion = DateTime.UtcNow },
+            new EstadoSolicitudAprobacion { EstEstadoSolicitudAprobacion = EstadoSolicitudAprobacionTipo.Rechazada, EstLabel = "Rechazada", EstUsuarioCreacion = "test", EstFechaCreacion = DateTime.UtcNow });
+
+        Db.SaveChanges();
+    }
+
+    /// <summary>Id del catálogo de tipo de evento a partir de su código.</summary>
+    public long IdTipoEvento(string codigo)
+        => Db.TipoEvento.First(t => t.TieTipoEvento == codigo).TieIdTipoEvento;
+
+    /// <summary>Id del catálogo de estado de la solicitud a partir de su código.</summary>
+    public long IdEstadoSolicitud(string codigo)
+        => Db.EstadoSolicitudAprobacion.First(e => e.EstEstadoSolicitudAprobacion == codigo).EstIdEstadoSolicitudAprobacion;
 
     /// <summary>Reloj fijo: las pruebas de olas dependen de la fecha actual.</summary>
     public TimeProvider Reloj { get; } = RelojFijo.Crear();

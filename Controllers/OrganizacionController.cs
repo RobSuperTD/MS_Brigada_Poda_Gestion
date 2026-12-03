@@ -43,6 +43,29 @@ public class OrganizacionController : ControllerBase
         return Ok(new { documento, documentoJefeInmediato = jefe });
     }
 
+    /// <summary>
+    /// Áreas y subáreas de la organización (mock en v1; la fuente real es Talento Humano, D-02).
+    /// Las áreas **no** se persisten en la base de datos de la aplicación: son un dato maestro
+    /// externo. La relación es jerárquica: cada área trae la lista de sus subáreas.
+    /// </summary>
+    [HttpGet("areas")]
+    [Authorize]
+    public async Task<ActionResult<IEnumerable<object>>> Areas(CancellationToken cancellationToken = default)
+    {
+        var areas = await _organizacionService.ObtenerAreasAsync(cancellationToken);
+
+        return Ok(areas.Select(area => new
+        {
+            area = area.Area,
+            label = area.Label,
+            subareas = area.Subareas.Select(subarea => new
+            {
+                subarea = subarea.Subarea,
+                label = subarea.Label
+            })
+        }));
+    }
+
     /// <summary>Identidad de un documento (mock en v1).</summary>
     [HttpGet("persona/{documento}")]
     [Authorize]

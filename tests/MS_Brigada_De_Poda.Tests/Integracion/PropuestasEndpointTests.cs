@@ -90,20 +90,29 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
 
         db.Camino.AddRange(
-            new Camino { CamCamino = "automatizar", CamTipoCamino = "sugerido" },
-            new Camino { CamCamino = "automatizar", CamTipoCamino = "decidido" },
-            new Camino { CamCamino = "pendiente", CamTipoCamino = "decidido" });
+            new Camino { CamCamino = "automatizar", CamLabel = "Automatizar", CamTipoCamino = "sugerido" },
+            new Camino { CamCamino = "automatizar", CamLabel = "Automatizar", CamTipoCamino = "decidido" },
+            new Camino { CamCamino = "pendiente", CamLabel = "Pendiente", CamTipoCamino = "decidido" });
 
         db.Criticidad.AddRange(
-            new Criticidad { CriCriticidad = "baja", CriValorPuntajeMinimo = 0 },
-            new Criticidad { CriCriticidad = "media", CriValorPuntajeMinimo = 6 },
-            new Criticidad { CriCriticidad = "alta", CriValorPuntajeMinimo = 8 });
+            new Criticidad { CriCriticidad = "baja", CriLabel = "Baja", CriValorPuntajeMinimo = 0 },
+            new Criticidad { CriCriticidad = "media", CriLabel = "Media", CriValorPuntajeMinimo = 6 },
+            new Criticidad { CriCriticidad = "alta", CriLabel = "Alta", CriValorPuntajeMinimo = 8 });
 
-        db.Proceso.Add(new Proceso { ProProceso = "Producir", ProTipoProceso = "critico" });
-        db.Frecuencia.Add(new Frecuencia { FreFrecuencia = "semanal" });
-        db.TipoSituacion.Add(new TipoSituacion { SitTipoSituacion = "una dificultad" });
-        db.Control.Add(new Control { ConControl = "no" });
-        db.GrupoDuplicado.Add(new GrupoDuplicado { GruGrupoDuplicado = "D01" });
+        db.Proceso.Add(new Proceso { ProProceso = "Producir", ProLabel = "Producir", ProTipoProceso = "critico" });
+        db.Frecuencia.Add(new Frecuencia { FreFrecuencia = "semanal", FreLabel = "Semanal" });
+        db.TipoSituacion.Add(new TipoSituacion { SitTipoSituacion = "una dificultad", SitLabel = "Una Dificultad" });
+        db.Control.Add(new Control { ConControl = "no", ConLabel = "No" });
+
+        db.TipoEvento.AddRange(
+            new TipoEvento { TieTipoEvento = "creacion", TieLabel = "Propuesta Creada" },
+            new TipoEvento { TieTipoEvento = "clasificacion", TieLabel = "Clasificación" });
+
+        db.TipoCategoria.Add(new TipoCategoria { TicTipoCategoria = "macroproyecto", TicLabel = "Macroproyecto" });
+
+        db.EstadoSolicitudAprobacion.AddRange(
+            new EstadoSolicitudAprobacion { EstEstadoSolicitudAprobacion = "pendiente", EstLabel = "Pendiente" },
+            new EstadoSolicitudAprobacion { EstEstadoSolicitudAprobacion = "aprobada", EstLabel = "Aprobada" });
 
         await db.SaveChangesAsync();
 
@@ -345,6 +354,105 @@ public class PropuestasEndpointTests : IAsyncLifetime
 
         var cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
         cuerpo.GetProperty("error").GetProperty("code").GetString().Should().Be("CATALOGO_INVALIDO");
+    }
+
+    [Fact]
+    public async Task GetAreas_DevuelveLaJerarquiaAreaSubarea()
+    {
+        var cliente = CrearCliente("1000000304");
+
+        var respuesta = await cliente.GetAsync("/api/organizacion/areas");
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        var areas = cuerpo.EnumerateArray().ToList();
+
+        areas.Should().NotBeEmpty();
+
+        // Cada área trae la lista de sus subáreas (relación jerárquica).
+        var primera = areas[0];
+        primera.GetProperty("area").GetString().Should().NotBeNullOrEmpty();
+        primera.GetProperty("label").GetString().Should().NotBeNullOrEmpty();
+        primera.GetProperty("subareas").EnumerateArray().Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public async Task GetCatalogos_ExponeElLabelDeCadaItem()
+    {
+        var cliente = CrearCliente("1000000304");
+
+        var respuesta = await cliente.GetAsync("/api/catalogos/criticidad");
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        var items = cuerpo.EnumerateArray().ToList();
+
+        items.Should().NotBeEmpty();
+        items.Should().OnlyContain(item => (item.GetProperty("label").GetString() ?? string.Empty).Length > 0);
+    }
+
+    [Fact]
+    public async Task GetCatalogos_AreaVieneDeLaFuenteExternaConSusSubareas()
+    {
+        var cliente = CrearCliente("1000000304");
+
+        var respuesta = await cliente.GetAsync("/api/catalogos/area");
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        var areas = cuerpo.EnumerateArray().ToList();
+
+        areas.Should().NotBeEmpty();
+        areas.Should().OnlyContain(area => area.GetProperty("subareas").GetArrayLength() > 0);
+    }
+
+    [Fact]
+    public async Task CrudGruposDuplicados_CreaEditaYDaDeBaja()
+    {
+        var cliente = CrearCliente("1000000304");
+
+        // Crear
+        var creado = await cliente.PostAsync(
+            "/api/propuestas/grupos-duplicados",
+            new StringContent("{\"nombre\":\"Consolidado de ventas\"}", Encoding.UTF8, "application/json"));
+        creado.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var grupo = await creado.Content.ReadFromJsonAsync<JsonElement>();
+        var id = grupo.GetProperty("idGrupoDuplicado").GetInt64();
+        grupo.GetProperty("codigo").GetString().Should().Be("D01");
+        grupo.GetProperty("nombre").GetString().Should().Be("Consolidado de ventas");
+
+        // Listar
+        var listado = await cliente.GetFromJsonAsync<JsonElement>("/api/propuestas/grupos-duplicados");
+        listado.GetArrayLength().Should().Be(1);
+
+        // Editar
+        var editado = await cliente.PatchAsync(
+            $"/api/propuestas/grupos-duplicados/{id}",
+            new StringContent("{\"nombre\":\"Consolidado regional\",\"descripcion\":\"Ajustado\"}", Encoding.UTF8, "application/json"));
+        editado.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var grupoEditado = await editado.Content.ReadFromJsonAsync<JsonElement>();
+        grupoEditado.GetProperty("nombre").GetString().Should().Be("Consolidado regional");
+
+        // Dar de baja (borrado lógico)
+        var borrado = await cliente.DeleteAsync($"/api/propuestas/grupos-duplicados/{id}");
+        borrado.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var listadoFinal = await cliente.GetFromJsonAsync<JsonElement>("/api/propuestas/grupos-duplicados");
+        listadoFinal.GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task PostGrupoDuplicado_SinNombre_Responde400()
+    {
+        var cliente = CrearCliente("1000000304");
+
+        var respuesta = await cliente.PostAsync(
+            "/api/propuestas/grupos-duplicados",
+            new StringContent("{}", Encoding.UTF8, "application/json"));
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]

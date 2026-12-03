@@ -8,93 +8,6 @@ namespace BrigadaDePoda.Api.Domain.Entidades;
 // Nomenclatura conforme al Gobierno de Datos: prefijo de 3 letras derivado del nombre de la tabla,
 // PK <PREFIJO>_id_<TABLA>, descriptor sin NOMBRE_ y bloque de auditoría de 6 campos.
 
-/// <summary>Catálogo de áreas de la organización.</summary>
-[Table("area")]
-[Index(nameof(AreArea), Name = "ix_area_nombre", IsUnique = true)]
-public class Area
-{
-    [Key]
-    [Column("are_id_area")]
-    public long AreIdArea { get; set; }
-
-    [Required]
-    [MaxLength(150)]
-    [Column("are_area")]
-    public string AreArea { get; set; } = string.Empty;
-
-    [MaxLength(300)]
-    [Column("are_descripcion_area")]
-    public string? AreDescripcionArea { get; set; }
-
-    [Required]
-    [MaxLength(200)]
-    [Column("are_usuario_creacion")]
-    public string AreUsuarioCreacion { get; set; } = string.Empty;
-
-    [Column("are_fecha_creacion")]
-    public DateTime AreFechaCreacion { get; set; }
-
-    [MaxLength(200)]
-    [Column("are_usuario_modificacion")]
-    public string? AreUsuarioModificacion { get; set; }
-
-    [Column("are_fecha_modificacion")]
-    public DateTime? AreFechaModificacion { get; set; }
-
-    [Column("are_estado")]
-    public bool AreEstado { get; set; } = true;
-
-    [Column("are_fecha_insercion")]
-    public DateTime AreFechaInsercion { get; set; } = DateTime.UtcNow;
-}
-
-/// <summary>Catálogo de subáreas; depende del área.</summary>
-[Table("subarea")]
-[Index(nameof(SubSubarea), Name = "ix_subarea_nombre", IsUnique = true)]
-public class Subarea
-{
-    [Key]
-    [Column("sub_id_subarea")]
-    public long SubIdSubarea { get; set; }
-
-    [Required]
-    [MaxLength(150)]
-    [Column("sub_subarea")]
-    public string SubSubarea { get; set; } = string.Empty;
-
-    [MaxLength(300)]
-    [Column("sub_descripcion_subarea")]
-    public string? SubDescripcionSubarea { get; set; }
-
-    [ForeignKey("SubAreIdArea")]
-    [Column("sub_are_id_area")]
-    public long? SubAreIdArea { get; set; }
-
-    [NotMapped]
-    public Area? SubAre { get; set; }
-
-    [Required]
-    [MaxLength(200)]
-    [Column("sub_usuario_creacion")]
-    public string SubUsuarioCreacion { get; set; } = string.Empty;
-
-    [Column("sub_fecha_creacion")]
-    public DateTime SubFechaCreacion { get; set; }
-
-    [MaxLength(200)]
-    [Column("sub_usuario_modificacion")]
-    public string? SubUsuarioModificacion { get; set; }
-
-    [Column("sub_fecha_modificacion")]
-    public DateTime? SubFechaModificacion { get; set; }
-
-    [Column("sub_estado")]
-    public bool SubEstado { get; set; } = true;
-
-    [Column("sub_fecha_insercion")]
-    public DateTime SubFechaInsercion { get; set; } = DateTime.UtcNow;
-}
-
 /// <summary>Nivel jerárquico del colaborador en el formulario.</summary>
 [Table("nivel")]
 [Index(nameof(NivNivel), Name = "ix_nivel_nombre", IsUnique = true)]
@@ -112,6 +25,12 @@ public class Nivel
     [MaxLength(300)]
     [Column("niv_descripcion_nivel")]
     public string? NivDescripcionNivel { get; set; }
+
+    /// <summary>Texto legible que se muestra al usuario final.</summary>
+    [Required]
+    [MaxLength(150)]
+    [Column("niv_label")]
+    public string NivLabel { get; set; } = string.Empty;
 
     [Required]
     [MaxLength(200)]
@@ -157,6 +76,12 @@ public class Proceso
     [Column("pro_tipo_proceso")]
     public string? ProTipoProceso { get; set; }
 
+    /// <summary>Texto legible que se muestra al usuario final.</summary>
+    [Required]
+    [MaxLength(150)]
+    [Column("pro_label")]
+    public string ProLabel { get; set; } = string.Empty;
+
     [Required]
     [MaxLength(200)]
     [Column("pro_usuario_creacion")]
@@ -196,6 +121,12 @@ public class Herramienta
     [MaxLength(300)]
     [Column("her_descripcion_herramienta")]
     public string? HerDescripcionHerramienta { get; set; }
+
+    /// <summary>Texto legible que se muestra al usuario final.</summary>
+    [Required]
+    [MaxLength(150)]
+    [Column("her_label")]
+    public string HerLabel { get; set; } = string.Empty;
 
     [Required]
     [MaxLength(200)]
@@ -242,6 +173,12 @@ public class Camino
     [Column("cam_tipo_camino")]
     public string CamTipoCamino { get; set; } = string.Empty;
 
+    /// <summary>Texto legible que se muestra al usuario final.</summary>
+    [Required]
+    [MaxLength(150)]
+    [Column("cam_label")]
+    public string CamLabel { get; set; } = string.Empty;
+
     [Required]
     [MaxLength(200)]
     [Column("cam_usuario_creacion")]
@@ -282,10 +219,17 @@ public class Categoria
     [Column("cat_descripcion_categoria")]
     public string? CatDescripcionCategoria { get; set; }
 
+    [Column("cat_tic_id_tipo_categoria")]
+    public long? CatTicIdTipoCategoria { get; set; }
+
+    [ForeignKey("CatTicIdTipoCategoria")]
+    public TipoCategoria? CatTicTipoCategoria { get; set; }
+
+    /// <summary>Texto legible que se muestra al usuario final.</summary>
     [Required]
-    [MaxLength(40)]
-    [Column("cat_tipo_categoria")]
-    public string CatTipoCategoria { get; set; } = string.Empty;
+    [MaxLength(150)]
+    [Column("cat_label")]
+    public string CatLabel { get; set; } = string.Empty;
 
     [Required]
     [MaxLength(200)]
@@ -327,6 +271,12 @@ public class TipoSituacion
     [Column("sit_descripcion_tipo_situacion")]
     public string? SitDescripcionTipoSituacion { get; set; }
 
+    /// <summary>Texto legible que se muestra al usuario final.</summary>
+    [Required]
+    [MaxLength(150)]
+    [Column("sit_label")]
+    public string SitLabel { get; set; } = string.Empty;
+
     [Required]
     [MaxLength(200)]
     [Column("sit_usuario_creacion")]
@@ -366,6 +316,12 @@ public class Frecuencia
     [MaxLength(300)]
     [Column("fre_descripcion_frecuencia")]
     public string? FreDescripcionFrecuencia { get; set; }
+
+    /// <summary>Texto legible que se muestra al usuario final.</summary>
+    [Required]
+    [MaxLength(150)]
+    [Column("fre_label")]
+    public string FreLabel { get; set; } = string.Empty;
 
     [Required]
     [MaxLength(200)]
@@ -407,6 +363,12 @@ public class Control
     [Column("con_descripcion_control")]
     public string? ConDescripcionControl { get; set; }
 
+    /// <summary>Texto legible que se muestra al usuario final.</summary>
+    [Required]
+    [MaxLength(150)]
+    [Column("con_label")]
+    public string ConLabel { get; set; } = string.Empty;
+
     [Required]
     [MaxLength(200)]
     [Column("con_usuario_creacion")]
@@ -446,6 +408,12 @@ public class Afectacion
     [MaxLength(300)]
     [Column("afe_descripcion_afectacion")]
     public string? AfeDescripcionAfectacion { get; set; }
+
+    /// <summary>Texto legible que se muestra al usuario final.</summary>
+    [Required]
+    [MaxLength(150)]
+    [Column("afe_label")]
+    public string AfeLabel { get; set; } = string.Empty;
 
     [Required]
     [MaxLength(200)]
@@ -490,6 +458,12 @@ public class Criticidad
     [Column("cri_valor_puntaje_minimo", TypeName = "numeric(6,2)")]
     public decimal CriValorPuntajeMinimo { get; set; }
 
+    /// <summary>Texto legible que se muestra al usuario final.</summary>
+    [Required]
+    [MaxLength(150)]
+    [Column("cri_label")]
+    public string CriLabel { get; set; } = string.Empty;
+
     [Required]
     [MaxLength(200)]
     [Column("cri_usuario_creacion")]
@@ -529,6 +503,12 @@ public class GrupoDuplicado
     [MaxLength(300)]
     [Column("gru_descripcion_grupo_duplicado")]
     public string? GruDescripcionGrupoDuplicado { get; set; }
+
+    /// <summary>Texto legible que se muestra al usuario final.</summary>
+    [Required]
+    [MaxLength(150)]
+    [Column("gru_label")]
+    public string GruLabel { get; set; } = string.Empty;
 
     [Required]
     [MaxLength(200)]
