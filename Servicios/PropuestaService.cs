@@ -297,16 +297,7 @@ public class PropuestaService
         var page = filtro.Page <= 0 ? 1 : filtro.Page;
         var pageSize = filtro.PageSize is <= 0 or > 200 ? 25 : filtro.PageSize;
 
-        var orden = filtro.Orden?.Trim().ToLowerInvariant() ?? OrdenPropuesta.Fecha;
-
-        query = orden switch
-        {
-            OrdenPropuesta.Horas => query.OrderByDescending(p => p.PreValorHorasMesTotal)
-                .ThenByDescending(p => p.PreFechaCreacion),
-            OrdenPropuesta.Criticidad => query.OrderByDescending(p => p.PreValorPuntajeCriticidad ?? -1)
-                .ThenByDescending(p => p.PreFechaCreacion),
-            _ => query.OrderByDescending(p => p.PreFechaCreacion)
-        };
+        query = AplicarOrden(query, filtro);
 
         var items = await query
             .Skip((page - 1) * pageSize)
@@ -314,6 +305,59 @@ public class PropuestaService
             .ToListAsync(cancellationToken);
 
         return (items, total);
+    }
+
+    /// <summary>
+    /// Aplica el orden de la tabla. La columna y la dirección llegan del clic en el encabezado
+    /// (`orden` y `direccion`); sin dirección explícita se usa el orden natural (fecha desc).
+    /// </summary>
+    private static IQueryable<Propuesta> AplicarOrden(IQueryable<Propuesta> query, FiltroPropuestas filtro)
+    {
+        var orden = filtro.Orden?.Trim().ToLowerInvariant() ?? OrdenPropuesta.Fecha;
+        var direccion = filtro.Direccion?.Trim().ToLowerInvariant();
+
+        if (string.IsNullOrEmpty(direccion))
+        {
+            // Sin dirección: el orden natural (más recientes primero).
+            return query.OrderByDescending(p => p.PreFechaCreacion);
+        }
+
+        var ascendente = direccion == DireccionOrden.Asc;
+
+        return orden switch
+        {
+            OrdenPropuesta.Horas => ascendente
+                ? query.OrderBy(p => p.PreValorHorasMesTotal).ThenByDescending(p => p.PreFechaCreacion)
+                : query.OrderByDescending(p => p.PreValorHorasMesTotal).ThenByDescending(p => p.PreFechaCreacion),
+            OrdenPropuesta.Criticidad => ascendente
+                ? query.OrderBy(p => p.PreValorPuntajeCriticidad ?? -1).ThenByDescending(p => p.PreFechaCreacion)
+                : query.OrderByDescending(p => p.PreValorPuntajeCriticidad ?? -1).ThenByDescending(p => p.PreFechaCreacion),
+            OrdenPropuesta.Actividad => ascendente
+                ? query.OrderBy(p => p.PreActividadProceso).ThenByDescending(p => p.PreFechaCreacion)
+                : query.OrderByDescending(p => p.PreActividadProceso).ThenByDescending(p => p.PreFechaCreacion),
+            OrdenPropuesta.Autor => ascendente
+                ? query.OrderBy(p => p.PreNombreCreador).ThenByDescending(p => p.PreFechaCreacion)
+                : query.OrderByDescending(p => p.PreNombreCreador).ThenByDescending(p => p.PreFechaCreacion),
+            OrdenPropuesta.Estado => ascendente
+                ? query.OrderBy(p => p.PreEstadoPropuesta).ThenByDescending(p => p.PreFechaCreacion)
+                : query.OrderByDescending(p => p.PreEstadoPropuesta).ThenByDescending(p => p.PreFechaCreacion),
+            OrdenPropuesta.Camino => ascendente
+                ? query.OrderBy(p => p.PreCamCaminoDecidido == null ? 1 : 0)
+                    .ThenBy(p => p.PreCamCaminoDecidido!.CamCamino)
+                    .ThenByDescending(p => p.PreFechaCreacion)
+                : query.OrderBy(p => p.PreCamCaminoDecidido == null ? 1 : 0)
+                    .ThenByDescending(p => p.PreCamCaminoDecidido!.CamCamino)
+                    .ThenByDescending(p => p.PreFechaCreacion),
+            OrdenPropuesta.Proceso => ascendente
+                ? query.OrderBy(p => p.PreProProceso!.ProProceso).ThenByDescending(p => p.PreFechaCreacion)
+                : query.OrderByDescending(p => p.PreProProceso!.ProProceso).ThenByDescending(p => p.PreFechaCreacion),
+            OrdenPropuesta.Ola => ascendente
+                ? query.OrderBy(p => p.PreOla!.OlaOla).ThenByDescending(p => p.PreFechaCreacion)
+                : query.OrderByDescending(p => p.PreOla!.OlaOla).ThenByDescending(p => p.PreFechaCreacion),
+            _ => ascendente
+                ? query.OrderBy(p => p.PreFechaCreacion)
+                : query.OrderByDescending(p => p.PreFechaCreacion)
+        };
     }
 
     /// <summary>
@@ -404,9 +448,17 @@ public class PropuestaService
 
         if (!string.IsNullOrWhiteSpace(filtro.Busqueda))
         {
+            // La busqueda libre cubre los campos de texto que el usuario puede escribir:
+            // actividad, descripcion, autor, documento, accion a tomar, responsable e idea.
             var busqueda = filtro.Busqueda.Trim();
+
             query = query.Where(p => p.PreActividadProceso.Contains(busqueda)
-                                     || p.PreQuePasa.Contains(busqueda));
+                                     || p.PreQuePasa.Contains(busqueda)
+                                     || (p.PreNombreCreador != null && p.PreNombreCreador.Contains(busqueda))
+                                     || p.PreIdDocumentoCreador.Contains(busqueda)
+                                     || (p.PreAccionATomar != null && p.PreAccionATomar.Contains(busqueda))
+                                     || (p.PreResponsable != null && p.PreResponsable.Contains(busqueda))
+                                     || (p.PreIdeaMejora != null && p.PreIdeaMejora.Contains(busqueda)));
         }
 
         if (filtro.RequiereAprobacion.HasValue)
@@ -1530,7 +1582,7 @@ public class PropuestaService
     /// Exporta el backlog en CSV con el mismo corte de filtros del listado (US-CM-01).
     /// Limita a 10 000 filas para no agotar la memoria del servidor.
     /// </summary>
-    public async Task<string> ExportarCsvAsync(
+    public async Task<byte[]> ExportarXlsxAsync(
         FiltroPropuestas filtro,
         CancellationToken cancellationToken = default)
     {
@@ -1555,37 +1607,37 @@ public class PropuestaService
             .Take(maximoFilas)
             .ToListAsync(cancellationToken);
 
-        var filas = propuestas.Select(p => (IReadOnlyList<string?>)new[]
+        var filas = propuestas.Select(p => (IReadOnlyList<object?>)new object?[]
         {
-            p.PreIdPropuesta.ToString(),
+            p.PreIdPropuesta,
             p.PreActividadProceso,
             p.PreNombreCreador,
             p.PreIdDocumentoCreador,
-            p.PreSitTipoSituacion?.SitTipoSituacion,
-            p.PreFreFrecuencia?.FreFrecuencia,
-            ExportadorCsv.Numero(p.PreCantidadVeces),
-            ExportadorCsv.Numero(p.PreValorMinutosPorVez),
-            ExportadorCsv.Numero(p.PreCantidadPersonas),
-            ExportadorCsv.Numero(p.PreValorHorasMesTotal),
-            ExportadorCsv.Numero(p.PreValorHorasAnoTotal),
-            p.PreCamCaminoSugerido?.CamCamino,
-            p.PreCamCaminoDecidido?.CamCamino,
-            p.PreProProceso?.ProProceso,
-            p.PreCriCriticidad?.CriCriticidad,
-            ExportadorCsv.Numero(p.PreValorPuntajeCriticidad),
-            p.PreGruGrupoDuplicado?.GruGrupoDuplicado,
+            p.PreSitTipoSituacion?.SitLabel,
+            p.PreFreFrecuencia?.FreLabel,
+            p.PreCantidadVeces,
+            p.PreValorMinutosPorVez,
+            p.PreCantidadPersonas,
+            p.PreValorHorasMesTotal,
+            p.PreValorHorasAnoTotal,
+            p.PreCamCaminoSugerido?.CamLabel,
+            p.PreCamCaminoDecidido?.CamLabel,
+            p.PreProProceso?.ProLabel,
+            p.PreCriCriticidad?.CriLabel,
+            p.PreValorPuntajeCriticidad,
+            p.PreGruGrupoDuplicado?.GruLabel,
             string.Join(" / ", p.PrePropuestaCategorias
                 .Where(c => c.PreEstado && c.PreCatCategoria is not null)
-                .Select(c => c.PreCatCategoria!.CatCategoria)),
-            p.PreEstadoPropuesta,
-            p.PreRequiereAprobacion ? "Si" : "No",
+                .Select(c => c.PreCatCategoria!.CatLabel)),
+            Etiquetas.De(Etiquetas.EstadoPropuesta, p.PreEstadoPropuesta),
+            p.PreRequiereAprobacion ? "Sí" : "No",
             p.PreAccionATomar,
             p.PreResponsable,
             p.PreOla?.OlaOla,
-            p.PreFechaCreacion.ToString("yyyy-MM-dd")
+            p.PreFechaCreacion
         });
 
-        return ExportadorCsv.Construir(filas);
+        return ExportadorXlsx.Construir("Backlog", filas);
     }
 
     // ---------------------------------------------------------------- Resumen
@@ -1637,6 +1689,9 @@ public class PropuestaService
         {
             Total = proyectos.Count,
             PorEstado = porEstado,
+            EtiquetasEstado = porEstado.Keys.ToDictionary(
+                estado => estado,
+                estado => Etiquetas.De(Etiquetas.EstadoPropuesta, estado)),
             HorasMesTotal = proyectos.Sum(p => p.PreValorHorasMesTotal),
             HorasAnoTotal = proyectos.Sum(p => p.PreValorHorasAnoTotal),
             RequierenAprobacion = proyectos.Count(p => p.PreRequiereAprobacion),

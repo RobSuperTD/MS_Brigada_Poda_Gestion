@@ -1,4 +1,3 @@
-using System.Text;
 using BrigadaDePoda.Api.Domain.Enumeraciones;
 using BrigadaDePoda.Api.Domain.Servicios;
 using BrigadaDePoda.Api.Dtos.Comunes;
@@ -53,6 +52,7 @@ public class PropuestasController : ControllerBase
         [FromQuery] DateTime? desde = null,
         [FromQuery] DateTime? hasta = null,
         [FromQuery] string? orden = null,
+        [FromQuery] string? direccion = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25,
         CancellationToken cancellationToken = default)
@@ -75,6 +75,7 @@ public class PropuestasController : ControllerBase
             desde,
             hasta,
             orden,
+            direccion,
             page,
             pageSize);
 
@@ -139,6 +140,7 @@ public class PropuestasController : ControllerBase
             desde,
             hasta,
             null,
+            null,
             1,
             1);
 
@@ -146,7 +148,8 @@ public class PropuestasController : ControllerBase
     }
 
     /// <summary>
-    /// Exporta el backlog en CSV con el mismo corte de filtros del listado (US-CM-01).
+    /// Exporta el backlog en un libro de Excel (.xlsx) con el mismo corte de filtros del
+    /// listado (US-CM-01).
     /// </summary>
     [HttpGet("exportar")]
     [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
@@ -187,15 +190,14 @@ public class PropuestasController : ControllerBase
             desde,
             hasta,
             null,
+            null,
             1,
             1);
 
-        var csv = await _propuestaService.ExportarCsvAsync(filtro, cancellationToken);
+        var libro = await _propuestaService.ExportarXlsxAsync(filtro, cancellationToken);
 
-        // BOM UTF-8: Excel abre el archivo con los acentos correctos.
-        var contenido = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes(csv)).ToArray();
-
-        return File(contenido, "text/csv; charset=utf-8", $"backlog-propodas-{DateTime.UtcNow:yyyyMMdd}.csv");
+        return File(libro, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"backlog-propuestas-{DateTime.UtcNow:yyyyMMdd}.xlsx");
     }
 
     /// <summary>
@@ -283,6 +285,7 @@ public class PropuestasController : ControllerBase
         DateTime? desde,
         DateTime? hasta,
         string? orden,
+        string? direccion,
         int page,
         int pageSize)
     {
@@ -294,9 +297,18 @@ public class PropuestasController : ControllerBase
         }
 
         var ordenNormalizado = orden?.Trim().ToLowerInvariant() ?? OrdenPropuesta.Fecha;
-        if (ordenNormalizado is not (OrdenPropuesta.Fecha or OrdenPropuesta.Horas or OrdenPropuesta.Criticidad))
+        if (!OrdenPropuesta.Columnas.Contains(ordenNormalizado))
         {
-            throw new ErrorNegocioException("ORDEN_INVALIDO", "El orden debe ser 'fecha', 'horas' o 'criticidad'.");
+            throw new ErrorNegocioException(
+                "ORDEN_INVALIDO",
+                $"El orden debe ser uno de: {string.Join(", ", OrdenPropuesta.Columnas)}.");
+        }
+
+        var direccionNormalizada = direccion?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(direccionNormalizada)
+            && direccionNormalizada is not (DireccionOrden.Asc or DireccionOrden.Desc))
+        {
+            throw new ErrorNegocioException("ORDEN_INVALIDO", "La dirección debe ser 'asc' o 'desc'.");
         }
 
         return new FiltroPropuestas
@@ -318,6 +330,7 @@ public class PropuestasController : ControllerBase
             Desde = desde,
             Hasta = hasta,
             Orden = ordenNormalizado,
+            Direccion = direccionNormalizada,
             Page = page,
             PageSize = pageSize
         };
@@ -567,6 +580,7 @@ public class PropuestasController : ControllerBase
         Proceso = p.PreProProceso?.ProProceso,
         ProcesoLabel = p.PreProProceso?.ProLabel,
         TipoProceso = p.PreTipoProceso,
+        TipoProcesoLabel = Etiquetas.De(Etiquetas.TipoProceso, p.PreTipoProceso),
         Criticidad = p.PreCriCriticidad?.CriCriticidad,
         CriticidadLabel = p.PreCriCriticidad?.CriLabel,
         PuntajeCriticidad = p.PreValorPuntajeCriticidad,

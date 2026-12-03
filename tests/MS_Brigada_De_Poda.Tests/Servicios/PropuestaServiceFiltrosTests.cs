@@ -76,12 +76,13 @@ public class PropuestaServiceFiltrosTests
         string? proceso = null,
         decimal horas = 10m,
         bool requiereAprobacion = false,
-        long? grupoDuplicado = null)
+        long? grupoDuplicado = null,
+        string? autor = null)
     {
         var propuesta = new Propuesta
         {
             PreIdDocumentoCreador = documentoCreador,
-            PreNombreCreador = "Autor",
+            PreNombreCreador = autor ?? "Autor",
             PreActividadProceso = actividad,
             PreQuePasa = "Descripcion",
             PreEstadoPropuesta = estado,
@@ -280,10 +281,86 @@ public class PropuestaServiceFiltrosTests
         var (items, _) = await servicio.ListarAsync(new FiltroPropuestas
         {
             Alcance = AlcancePropuesta.Backlog,
-            Orden = OrdenPropuesta.Horas
+            Orden = OrdenPropuesta.Horas,
+            Direccion = DireccionOrden.Desc
         });
 
         items.Select(i => i.PreActividadProceso).Should().ContainInOrder("Mucha", "Media", "Poca");
+    }
+
+    [Fact]
+    public async Task Listar_OrdenaPorActividadAscendente()
+    {
+        var (servicio, contexto) = CrearServicio();
+        CrearPropuesta(contexto, "1", "Zeta");
+        CrearPropuesta(contexto, "2", "Alfa");
+        CrearPropuesta(contexto, "3", "Media");
+
+        var (items, _) = await servicio.ListarAsync(new FiltroPropuestas
+        {
+            Alcance = AlcancePropuesta.Backlog,
+            Orden = OrdenPropuesta.Actividad,
+            Direccion = DireccionOrden.Asc
+        });
+
+        items.Select(i => i.PreActividadProceso).Should().ContainInOrder("Alfa", "Media", "Zeta");
+    }
+
+    [Fact]
+    public async Task Listar_SinDireccion_MantieneElOrdenNaturalPorFecha()
+    {
+        var (servicio, contexto) = CrearServicio();
+        CrearPropuesta(contexto, "1", "Antigua");
+        CrearPropuesta(contexto, "2", "Reciente");
+
+        var (items, _) = await servicio.ListarAsync(new FiltroPropuestas
+        {
+            Alcance = AlcancePropuesta.Backlog,
+            Orden = OrdenPropuesta.Actividad
+        });
+
+        // Sin direccion explicita se ordena por fecha descendente (la mas reciente primero).
+        items.First().PreActividadProceso.Should().Be("Reciente");
+    }
+
+    [Fact]
+    public async Task Listar_OrdenaPorCriticidadAscendente()
+    {
+        var (servicio, contexto) = CrearServicio();
+        await SembrarCatalogos(contexto);
+        CrearPropuesta(contexto, "1", "Alta", criticidad: "alta");
+        CrearPropuesta(contexto, "2", "Baja", criticidad: "baja");
+
+        var (items, _) = await servicio.ListarAsync(new FiltroPropuestas
+        {
+            Alcance = AlcancePropuesta.Backlog,
+            Orden = OrdenPropuesta.Criticidad,
+            Direccion = DireccionOrden.Asc
+        });
+
+        items.First().PreCriCriticidad!.CriCriticidad.Should().Be("baja");
+    }
+
+    [Fact]
+    public async Task Listar_LaBusquedaCubreActividadAutorYDescripcion()
+    {
+        var (servicio, contexto) = CrearServicio();
+        CrearPropuesta(contexto, "1", "Consolidar ventas");
+        CrearPropuesta(contexto, "2", "Otra actividad", autor: "Zapata");
+
+        var porActividad = await servicio.ListarAsync(new FiltroPropuestas
+        {
+            Alcance = AlcancePropuesta.Backlog,
+            Busqueda = "Consolidar"
+        });
+        porActividad.Items.Should().HaveCount(1);
+
+        var porAutor = await servicio.ListarAsync(new FiltroPropuestas
+        {
+            Alcance = AlcancePropuesta.Backlog,
+            Busqueda = "Zapata"
+        });
+        porAutor.Items.Should().HaveCount(1);
     }
 
     [Fact]
@@ -382,22 +459,26 @@ public class PropuestaServiceFiltrosTests
     }
 
     [Fact]
-    public async Task ExportarCsv_RespetaElCorteDeFiltros()
+    public async Task ExportarXlsx_RespetaElCorteDeFiltros()
     {
         var (servicio, contexto) = CrearServicio();
         await SembrarCatalogos(contexto);
         CrearPropuesta(contexto, "1", "Se incluye", criticidad: "alta");
         CrearPropuesta(contexto, "2", "Se excluye", criticidad: "baja");
 
-        var csv = await servicio.ExportarCsvAsync(new FiltroPropuestas
+        var libro = await servicio.ExportarXlsxAsync(new FiltroPropuestas
         {
             Alcance = AlcancePropuesta.Backlog,
             Criticidad = "alta"
         });
 
-        csv.Should().Contain("Se incluye");
-        csv.Should().NotContain("Se excluye");
-        csv.Should().Contain(string.Join(';', ExportadorCsv.Columnas));
+        using var xlsx = new ClosedXML.Excel.XLWorkbook(new MemoryStream(libro));
+        var hoja = xlsx.Worksheet("Backlog");
+
+        var actividades = hoja.Column(2).CellsUsed().Skip(1).Select(c => c.GetString()).ToList();
+
+        actividades.Should().Contain("Se incluye");
+        actividades.Should().NotContain("Se excluye");
     }
 
     [Fact]

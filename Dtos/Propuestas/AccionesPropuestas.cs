@@ -108,6 +108,9 @@ public class ResumenPropuestas
 {
     public int Total { get; init; }
     public IReadOnlyDictionary<string, int> PorEstado { get; init; } = new Dictionary<string, int>();
+
+    /// <summary>Etiqueta legible de cada estado (clave: código, valor: etiqueta).</summary>
+    public IReadOnlyDictionary<string, string> EtiquetasEstado { get; init; } = new Dictionary<string, string>();
     public decimal HorasMesTotal { get; init; }
     public decimal HorasAnoTotal { get; init; }
     public int RequierenAprobacion { get; init; }

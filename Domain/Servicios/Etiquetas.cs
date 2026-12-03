@@ -32,6 +32,23 @@ public static class Etiquetas
         ["rechazada"] = "Rechazada"
     };
 
+    /// <summary>Etiqueta legible de cada tipo de proceso.</summary>
+    public static readonly IReadOnlyDictionary<string, string> TipoProceso = new Dictionary<string, string>
+    {
+        ["critico"] = "Crítico",
+        ["estrategico"] = "Estratégico",
+        ["soporte"] = "Soporte"
+    };
+
+    /// <summary>Etiqueta legible de cada tipo de filtro de la población foco de una ola.</summary>
+    public static readonly IReadOnlyDictionary<string, string> TipoPoblacion = new Dictionary<string, string>
+    {
+        ["area"] = "Área",
+        ["subarea"] = "Subárea",
+        ["nivel"] = "Nivel",
+        ["miembro_comite"] = "Miembros del Comité"
+    };
+
     /// <summary>Etiqueta legible de cada estado de la solicitud de aprobación.</summary>
     public static readonly IReadOnlyDictionary<string, string> EstadoSolicitud = new Dictionary<string, string>
     {

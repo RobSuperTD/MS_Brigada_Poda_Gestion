@@ -4,6 +4,7 @@ using BrigadaDePoda.Api.Domain.Enumeraciones;
 using BrigadaDePoda.Api.Domain.Servicios;
 using BrigadaDePoda.Api.Dtos.Comunes;
 using BrigadaDePoda.Api.Dtos.Olas;
+using BrigadaDePoda.Api.Servicios.Externos;
 using Microsoft.EntityFrameworkCore;
 
 namespace BrigadaDePoda.Api.Servicios;
@@ -13,11 +14,13 @@ public class OlaService
 {
     private readonly AppDbContext _db;
     private readonly ResolutorOla _resolutorOla;
+    private readonly IOrganizacionService _organizacionService;
 
-    public OlaService(AppDbContext db, ResolutorOla resolutorOla)
+    public OlaService(AppDbContext db, ResolutorOla resolutorOla, IOrganizacionService organizacionService)
     {
         _db = db;
         _resolutorOla = resolutorOla;
+        _organizacionService = organizacionService;
     }
 
     public async Task<List<OlaResponse>> ListarAsync(CancellationToken cancellationToken = default)
@@ -37,7 +40,13 @@ public class OlaService
             .Select(g => new { OlaId = g.Key, Cantidad = g.Count() })
             .ToDictionaryAsync(x => x.OlaId, x => x.Cantidad, cancellationToken);
 
-        return olas.Select(o => Mapear(o, conteo.GetValueOrDefault(o.OlaIdOla))).ToList();
+        var resultado = new List<OlaResponse>();
+        foreach (var ola in olas)
+        {
+            resultado.Add(await MapearAsync(ola, conteo.GetValueOrDefault(ola.OlaIdOla), cancellationToken));
+        }
+
+        return resultado;
     }
 
     /// <summary>
@@ -91,7 +100,13 @@ public class OlaService
             .Select(g => new { OlaId = g.Key, Cantidad = g.Count() })
             .ToDictionaryAsync(x => x.OlaId, x => x.Cantidad, cancellationToken);
 
-        return olas.Select(o => Mapear(o, conteo.GetValueOrDefault(o.OlaIdOla))).ToList();
+        var resultado = new List<OlaResponse>();
+        foreach (var ola in olas)
+        {
+            resultado.Add(await MapearAsync(ola, conteo.GetValueOrDefault(ola.OlaIdOla), cancellationToken));
+        }
+
+        return resultado;
     }
 
     public async Task<OlaResponse?> ObtenerAsync(long id, CancellationToken cancellationToken = default)
@@ -107,7 +122,7 @@ public class OlaService
         }
 
         var cantidad = await _db.Propuesta.CountAsync(p => p.PreOlaIdOla == id && p.PreEstado, cancellationToken);
-        return Mapear(ola, cantidad);
+        return await MapearAsync(ola, cantidad, cancellationToken);
     }
 
     public async Task<OlaResponse> CrearAsync(CrearOlaRequest request, string documento, CancellationToken cancellationToken = default)
@@ -195,7 +210,7 @@ public class OlaService
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return Mapear(ola, 0);
+        return await MapearAsync(ola, 0, cancellationToken);
     }
 
     public async Task<OlaResponse> EditarAsync(long id, EditarOlaRequest request, string documento, CancellationToken cancellationToken = default)
@@ -268,7 +283,7 @@ public class OlaService
         await _db.SaveChangesAsync(cancellationToken);
 
         var cantidad = await _db.Propuesta.CountAsync(p => p.PreOlaIdOla == id && p.PreEstado, cancellationToken);
-        return Mapear(ola, cantidad);
+        return await MapearAsync(ola, cantidad, cancellationToken);
     }
 
     public async Task<OlaResponse> CerrarAsync(long id, string documento, CancellationToken cancellationToken = default)
@@ -292,7 +307,7 @@ public class OlaService
         await _db.SaveChangesAsync(cancellationToken);
 
         var cantidad = await _db.Propuesta.CountAsync(p => p.PreOlaIdOla == id && p.PreEstado, cancellationToken);
-        return Mapear(ola, cantidad);
+        return await MapearAsync(ola, cantidad, cancellationToken);
     }
 
     private static bool TipoFiltroPoblacionValido(string tipo) => tipo.Trim().ToLowerInvariant() switch
@@ -304,7 +319,50 @@ public class OlaService
         _ => false
     };
 
-    private static OlaResponse Mapear(Ola ola, int cantidadPropuestas) => new()
+    /// <summary>
+    /// Resuelve la etiqueta legible del valor de la población foco (área, subárea o nivel).
+    /// Las áreas y subáreas vienen de la fuente organizacional externa.
+    /// </summary>
+    private async Task<string> resolverValorPoblacionAsync(
+        string tipo,
+        string valor,
+        CancellationToken cancellationToken)
+    {
+        if (tipo == TipoFiltroPoblacion.MiembroComite)
+        {
+            return string.IsNullOrWhiteSpace(valor) || valor.Equals("todos", StringComparison.OrdinalIgnoreCase)
+                ? "Todos los miembros del Comité"
+                : "Solo los miembros del Comité";
+        }
+
+        if (tipo == TipoFiltroPoblacion.Nivel)
+        {
+            var nivel = await _db.Nivel
+                .Where(n => n.NivNivel == valor)
+                .Select(n => n.NivLabel)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return nivel ?? valor;
+        }
+
+        var areas = await _organizacionService.ObtenerAreasAsync(cancellationToken);
+
+        if (tipo == TipoFiltroPoblacion.Area)
+        {
+            return areas.FirstOrDefault(a => a.Area == valor)?.Label ?? valor;
+        }
+
+        if (tipo == TipoFiltroPoblacion.Subarea)
+        {
+            return areas
+                .SelectMany(a => a.Subareas)
+                .FirstOrDefault(s => s.Subarea == valor)?.Label ?? valor;
+        }
+
+        return valor;
+    }
+
+    private async Task<OlaResponse> MapearAsync(Ola ola, int cantidadPropuestas, CancellationToken cancellationToken) => new()
     {
         IdOla = ola.OlaIdOla,
         Nombre = ola.OlaOla,
@@ -312,11 +370,28 @@ public class OlaService
         FechaInicio = ola.OlaFechaInicio,
         FechaFin = ola.OlaFechaFin,
         Estado = ola.OlaEstadoOla,
+        EstadoLabel = Etiquetas.De(Etiquetas.EstadoOla, ola.OlaEstadoOla),
         FechaCierre = ola.OlaFechaCierre,
         CantidadPropuestas = cantidadPropuestas,
-        PoblacionFoco = ola.OlaPoblaciones
-            .Where(p => p.OlaEstado)
-            .Select(p => new PoblacionFocoResponse { Tipo = p.OlaTipoFiltro, Valor = p.OlaValorFiltro })
-            .ToList()
+        PoblacionFoco = await MapearPoblacionAsync(ola, cancellationToken)
     };
+
+    /// <summary>Traduce la población foco de la ola a respuestas con etiqueta legible.</summary>
+    private async Task<List<PoblacionFocoResponse>> MapearPoblacionAsync(Ola ola, CancellationToken cancellationToken)
+    {
+        var resultado = new List<PoblacionFocoResponse>();
+
+        foreach (var poblacion in ola.OlaPoblaciones.Where(p => p.OlaEstado))
+        {
+            resultado.Add(new PoblacionFocoResponse
+            {
+                Tipo = poblacion.OlaTipoFiltro,
+                TipoLabel = Etiquetas.De(Etiquetas.TipoPoblacion, poblacion.OlaTipoFiltro),
+                Valor = poblacion.OlaValorFiltro,
+                ValorLabel = await resolverValorPoblacionAsync(poblacion.OlaTipoFiltro, poblacion.OlaValorFiltro, cancellationToken)
+            });
+        }
+
+        return resultado;
+    }
 }

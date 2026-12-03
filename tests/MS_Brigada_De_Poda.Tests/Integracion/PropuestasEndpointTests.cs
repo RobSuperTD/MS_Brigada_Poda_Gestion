@@ -316,17 +316,51 @@ public class PropuestasEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetExportar_DevuelveElCsvConLaCabecera()
+    public async Task GetExportar_DevuelveElXlsxConLaCabecera()
     {
         var cliente = CrearCliente("1000000304");
 
         var respuesta = await cliente.GetAsync("/api/propuestas/exportar?alcance=backlog");
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
-        respuesta.Content.Headers.ContentType!.MediaType.Should().Be("text/csv");
+        respuesta.Content.Headers.ContentType!.MediaType
+            .Should().Be("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
-        var csv = await respuesta.Content.ReadAsStringAsync();
-        csv.Should().Contain("Actividad o proceso");
-        csv.Should().Contain("Consolidar ventas de las regionales");
+        var archivo = await respuesta.Content.ReadAsByteArrayAsync();
+
+        using var libro = new ClosedXML.Excel.XLWorkbook(new MemoryStream(archivo));
+        var hoja = libro.Worksheet("Backlog");
+
+        hoja.Cell(1, 2).GetString().Should().Be("Actividad o proceso");
+        hoja.Cell(2, 2).GetString().Should().Be("Consolidar ventas de las regionales");
+    }
+
+    [Fact]
+    public async Task GetPropuestas_ConOrdenYDireccion_RespetaElOrden()
+    {
+        var cliente = CrearCliente("1000000304");
+
+        var respuesta = await cliente.GetAsync("/api/propuestas?alcance=backlog&orden=actividad&direccion=asc");
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        var actividades = cuerpo.GetProperty("items").EnumerateArray()
+            .Select(i => i.GetProperty("actividadProceso").GetString())
+            .ToList();
+
+        actividades.Should().BeInAscendingOrder();
+    }
+
+    [Fact]
+    public async Task GetPropuestas_ConDireccionInvalida_Responde400()
+    {
+        var cliente = CrearCliente("1000000304");
+
+        var respuesta = await cliente.GetAsync("/api/propuestas?alcance=backlog&orden=actividad&direccion=lado");
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        cuerpo.GetProperty("error").GetProperty("code").GetString().Should().Be("ORDEN_INVALIDO");
     }
 
     [Fact]
