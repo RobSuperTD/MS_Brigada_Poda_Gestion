@@ -1,0 +1,77 @@
+name: CI Backend
+
+on:
+  push:
+    branches: [ "main", "desarrollo" ]
+  pull_request:
+    branches: [ "main", "desarrollo" ]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: brigada_de_poda
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test --configuration Release --no-build --logger "trx;LogFileName=testes.trx" --collect "XPlat Code Coverage"
+
+      - name: Aplicar migraciones
+        env:
+          ConnectionStrings__Default: "Host=localhost;Port=5432;Database=brigada_de_poda;Username=postgres;Password=postgres"
+          Auth__Enabled: "false"
+          Seed__EjecutarAlIniciar: "true"
+          Seed__EjecutarDemo: "false"
+        run: |
+          dotnet tool install --global dotnet-ef --version 8.0.11
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          dotnet ef database update --project BrigadaDePoda.Api.csproj
+
+      - name: Subir cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-backend
+          path: tests/**/TestResults/**
+          if-no-files-found: ignore
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: build-test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t brigada-de-poda-api:ci .
+
+      - name: Verificar la imagen
+        run: |
+          docker images brigada-de-poda-api:ci
+          docker run --rm --entrypoint sh brigada-de-poda-api:ci -c "ls /app/*.dll"
