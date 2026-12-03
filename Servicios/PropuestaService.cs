@@ -397,6 +397,11 @@ public class PropuestaService
             query = query.Where(p => p.PreGruIdGrupoDuplicado == filtro.GrupoDuplicadoId);
         }
 
+        if (filtro.OlaId.HasValue)
+        {
+            query = query.Where(p => p.PreOlaIdOla == filtro.OlaId);
+        }
+
         if (!string.IsNullOrWhiteSpace(filtro.Busqueda))
         {
             var busqueda = filtro.Busqueda.Trim();
@@ -453,6 +458,7 @@ public class PropuestaService
     public async Task<List<EventoPropuesta>> ObtenerEventosAsync(long id, bool incluirPrivados, CancellationToken cancellationToken = default)
     {
         var query = _db.EventoPropuesta
+            .Include(e => e.EvtTieTipoEvento)
             .Where(e => e.EvtPreIdPropuesta == id && e.EvtEstado)
             .AsNoTracking();
 

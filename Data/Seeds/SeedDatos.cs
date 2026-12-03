@@ -294,6 +294,9 @@ public static class SeedDatos
         var herramienta = await db.Herramienta.FirstAsync(h => h.HerHerramienta == "Excel");
         var afectacion = await db.Afectacion.FirstAsync(a => a.AfeAfectacion == "a_mi_area");
         var tipoCreacion = await db.TipoEvento.FirstAsync(t => t.TieTipoEvento == TipoEventoPropuesta.Creacion);
+        var proceso = await db.Proceso.FirstAsync(p => p.ProProceso == "Producir");
+        var criticidadMedia = await db.Criticidad.FirstAsync(c => c.CriCriticidad == "media");
+        var criticidadAlta = await db.Criticidad.FirstAsync(c => c.CriCriticidad == "alta");
 
         var propuestas = new[]
         {
@@ -314,6 +317,10 @@ public static class SeedDatos
                 PreConIdControl = control.ConIdControl,
                 PreCamIdCaminoSugerido = caminoSugerido.CamIdCamino,
                 PreCamIdCaminoDecidido = caminoDecidido.CamIdCamino,
+                PreProIdProceso = proceso.ProIdProceso,
+                PreTipoProceso = proceso.ProTipoProceso,
+                PreCriIdCriticidad = criticidadMedia.CriIdCriticidad,
+                PreValorPuntajeCriticidad = criticidadMedia.CriValorPuntajeMinimo,
                 PreOlaIdOla = ola.OlaIdOla,
                 PreEstadoPropuesta = EstadoPropuesta.Nueva,
                 PreUsuarioCreacion = "1000000301",
@@ -336,6 +343,10 @@ public static class SeedDatos
                 PreConIdControl = control.ConIdControl,
                 PreCamIdCaminoSugerido = caminoSugerido.CamIdCamino,
                 PreCamIdCaminoDecidido = caminoDecidido.CamIdCamino,
+                PreProIdProceso = proceso.ProIdProceso,
+                PreTipoProceso = proceso.ProTipoProceso,
+                PreCriIdCriticidad = criticidadAlta.CriIdCriticidad,
+                PreValorPuntajeCriticidad = criticidadAlta.CriValorPuntajeMinimo,
                 PreOlaIdOla = ola.OlaIdOla,
                 PreEstadoPropuesta = EstadoPropuesta.EnProgreso,
                 PreAccionATomar = "Complementar la cuantificación de horas por el área.",

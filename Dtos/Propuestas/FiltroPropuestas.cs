@@ -17,6 +17,7 @@ public class FiltroPropuestas
     public string? Area { get; init; }
     public string? Subarea { get; init; }
     public long? GrupoDuplicadoId { get; init; }
+    public long? OlaId { get; init; }
     public bool? RequiereAprobacion { get; init; }
     public decimal? HorasMesMin { get; init; }
     public decimal? HorasMesMax { get; init; }
