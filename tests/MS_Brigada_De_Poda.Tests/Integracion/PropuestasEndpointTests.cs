@@ -29,22 +29,46 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Development");
 
         // El proyecto de pruebas no tiene el appsettings.Development.json de la API, asi que
-        // se replica aqui la configuracion minima: autenticacion simulada y mocks externos.
+        // se replica aqui la configuracion minima: el proveedor de autenticacion fake y sus
+        // usuarios simulados (comite y jefe).
         builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
                 ["Auth:Enabled"] = "true",
-                ["Auth:Simular"] = "true",
-                ["Auth:Simulado:Documento"] = "1000000301",
-                ["Auth:Simulado:Nombre"] = "Usuario Simulado",
-                ["Auth:Simulado:Rol"] = "COMITE",
-                ["Auth:Simulado:PermitirCambioPorCabecera"] = "true",
-                ["ExternalServices:Identity"] = "mock",
-                ["ExternalServices:Organizacion"] = "mock",
-                ["ExternalServices:Mocks:Identity:DocumentosComite:0"] = "1000000304",
-                ["ExternalServices:Mocks:Identity:DocumentosComite:1"] = "1000000301",
-                ["ExternalServices:Mocks:Organizacion:RelacionJefeColaborador:1000000304:0"] = "1000000301",
-                ["ExternalServices:Mocks:Organizacion:RelacionJefeColaborador:1000000304:1"] = "1000000303",
+                ["Auth:Proveedor"] = "fake",
+                ["Auth:Fake:UsuarioPorDefecto"] = "1000000301",
+                ["Auth:Fake:PermitirCambioPorCabecera"] = "true",
+                ["Auth:Fake:Usuarios:0:Documento"] = "1000000301",
+                ["Auth:Fake:Usuarios:0:Nombre"] = "Usuario Simulado",
+                ["Auth:Fake:Usuarios:0:Correo"] = "simulado@super.com.co",
+                ["Auth:Fake:Usuarios:0:Cargo"] = "Lider de procesos",
+                ["Auth:Fake:Usuarios:0:Nivel"] = "Lider de procesos",
+                ["Auth:Fake:Usuarios:0:Area"] = "PRODUCCION",
+                ["Auth:Fake:Usuarios:0:Subarea"] = "PRODUCCION SUPER",
+                ["Auth:Fake:Usuarios:0:Rol"] = "COMITE",
+                ["Auth:Fake:Usuarios:0:EsMiembroComite"] = "true",
+                ["Auth:Fake:Usuarios:0:Colaboradores:0"] = "1000000303",
+                ["Auth:Fake:Usuarios:1:Documento"] = "1000000304",
+                ["Auth:Fake:Usuarios:1:Nombre"] = "Jefe de Prueba",
+                ["Auth:Fake:Usuarios:1:Area"] = "PRODUCCION",
+                ["Auth:Fake:Usuarios:1:Subarea"] = "PRODUCCION SUPER",
+                ["Auth:Fake:Usuarios:1:Rol"] = "JEFE_COMITE",
+                ["Auth:Fake:Usuarios:1:EsMiembroComite"] = "true",
+                ["Auth:Fake:Usuarios:1:Colaboradores:0"] = "1000000302",
+                ["Auth:Fake:Usuarios:2:Documento"] = "1000000302",
+                ["Auth:Fake:Usuarios:2:Nombre"] = "Andres Henao Robledo",
+                ["Auth:Fake:Usuarios:2:Area"] = "PRODUCCION",
+                ["Auth:Fake:Usuarios:2:Subarea"] = "PRODUCCION BIANCHI",
+                ["Auth:Fake:Usuarios:2:Rol"] = "COLABORADOR",
+                ["Auth:Fake:Usuarios:2:EsMiembroComite"] = "false",
+                ["Auth:Fake:Usuarios:2:DocumentoJefe"] = "1000000304",
+                ["Auth:Fake:Usuarios:3:Documento"] = "1000000303",
+                ["Auth:Fake:Usuarios:3:Nombre"] = "Andres Jose Gallo Plazas",
+                ["Auth:Fake:Usuarios:3:Area"] = "PRODUCCION",
+                ["Auth:Fake:Usuarios:3:Subarea"] = "PRODUCCION SUPER",
+                ["Auth:Fake:Usuarios:3:Rol"] = "COLABORADOR",
+                ["Auth:Fake:Usuarios:3:EsMiembroComite"] = "false",
+                ["Auth:Fake:Usuarios:3:DocumentoJefe"] = "1000000304",
                 ["Seed:EjecutarAlIniciar"] = "false"
             }));
 
@@ -147,7 +171,7 @@ public class PropuestasEndpointTests : IAsyncLifetime
     private HttpClient CrearCliente(string documento)
     {
         var cliente = _factory.CreateClient();
-        cliente.DefaultRequestHeaders.Add("X-Usuario-Simulado", documento);
+        cliente.DefaultRequestHeaders.Add("X-Usuario-Fake", documento);
         return cliente;
     }
 
@@ -158,7 +182,7 @@ public class PropuestasEndpointTests : IAsyncLifetime
 
         var respuesta = await cliente.GetAsync("/api/propuestas?alcance=backlog");
 
-        // Con la autenticacion simulada siempre hay un actor: el configurado por defecto.
+        // Con el proveedor fake siempre hay un actor: el configurado por defecto.
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
 
         var perfil = await cliente.GetFromJsonAsync<JsonElement>("/api/me");

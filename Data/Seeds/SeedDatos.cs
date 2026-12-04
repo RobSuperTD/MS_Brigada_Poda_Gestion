@@ -13,7 +13,10 @@ namespace BrigadaDePoda.Api.Data.Seeds;
 // (ver Servicios/Externos/Mocks/EstructuraOrganizacionalMock.cs y D-02 de la especificación).
 public static class SeedDatos
 {
-    public static async Task AplicarAsync(AppDbContext db, bool incluirDemo)
+    public static async Task AplicarAsync(
+        AppDbContext db,
+        bool incluirDemo,
+        bool reiniciarPropuestas = false)
     {
         await TiposAsync(db);
         await CatalogoAsync(db);
@@ -23,6 +26,7 @@ public static class SeedDatos
         if (incluirDemo)
         {
             await DemoAsync(db);
+            await SeedPropuestasExcel.AplicarAsync(db, reiniciarPropuestas);
         }
     }
 
@@ -321,9 +325,9 @@ public static class SeedDatos
     }
 
     /// <summary>
-    /// Datos de demostración: una ola vigente, un colaborador, un miembro del Comité,
-    /// un jefe inmediato y tres propuestas con su línea de tiempo.
-    /// Sirve para el smoke test del flujo principal sin depender de fuentes externas.
+    /// Datos de demostración: una ola vigente para el smoke test del flujo principal.
+    /// Las propuestas las siembra <see cref="SeedPropuestasExcel"/> con los datos reales
+    /// del Excel de la iniciativa.
     /// </summary>
     private static async Task DemoAsync(AppDbContext db)
     {
@@ -346,104 +350,6 @@ public static class SeedDatos
         };
 
         db.Ola.Add(ola);
-        await db.SaveChangesAsync();
-
-        var frecuencia = await db.Frecuencia.FirstAsync(f => f.FreFrecuencia == "semanal");
-        var tipoSituacion = await db.TipoSituacion.FirstAsync(s => s.SitTipoSituacion == "una dificultad");
-        var control = await db.Control.FirstAsync();
-        var caminoSugerido = await db.Camino.FirstAsync(c => c.CamTipoCamino == "sugerido" && c.CamCamino == "automatizar");
-        var caminoDecidido = await db.Camino.FirstAsync(c => c.CamTipoCamino == "decidido" && c.CamCamino == "pendiente");
-        var herramienta = await db.Herramienta.FirstAsync(h => h.HerHerramienta == "Excel");
-        var afectacion = await db.Afectacion.FirstAsync(a => a.AfeAfectacion == "a_mi_area");
-        var tipoCreacion = await db.TipoEvento.FirstAsync(t => t.TieTipoEvento == TipoEventoPropuesta.Creacion);
-        var proceso = await db.Proceso.FirstAsync(p => p.ProProceso == "Producir");
-        var criticidadMedia = await db.Criticidad.FirstAsync(c => c.CriCriticidad == "media");
-        var criticidadAlta = await db.Criticidad.FirstAsync(c => c.CriCriticidad == "alta");
-
-        var propuestas = new[]
-        {
-            new Propuesta
-            {
-                PreIdDocumentoCreador = "1000000301",
-                PreNombreCreador = "Colaborador Demo",
-                PreActividadProceso = "Consolidar ventas de las regionales",
-                PreSitIdTipoSituacion = tipoSituacion.SitIdTipoSituacion,
-                PreQuePasa = "Copio datos de 5 archivos de Excel cada semana para armar el consolidado.",
-                PreFreIdFrecuencia = frecuencia.FreIdFrecuencia,
-                PreCantidadVeces = 2,
-                PreValorMinutosPorVez = 90,
-                PreCantidadPersonas = 3,
-                PreValorFactorMensual = 4.33m,
-                PreValorHorasMesTotal = 38.97m,
-                PreValorHorasAnoTotal = 467.64m,
-                PreConIdControl = control.ConIdControl,
-                PreCamIdCaminoSugerido = caminoSugerido.CamIdCamino,
-                PreCamIdCaminoDecidido = caminoDecidido.CamIdCamino,
-                PreProIdProceso = proceso.ProIdProceso,
-                PreTipoProceso = proceso.ProTipoProceso,
-                PreCriIdCriticidad = criticidadMedia.CriIdCriticidad,
-                PreValorPuntajeCriticidad = criticidadMedia.CriValorPuntajeMinimo,
-                PreOlaIdOla = ola.OlaIdOla,
-                PreEstadoPropuesta = EstadoPropuesta.Nueva,
-                PreUsuarioCreacion = "1000000301",
-                PreFechaCreacion = DateTime.UtcNow
-            },
-            new Propuesta
-            {
-                PreIdDocumentoCreador = "1000000301",
-                PreNombreCreador = "Colaborador Demo",
-                PreActividadProceso = "Actas de salida de capacho",
-                PreSitIdTipoSituacion = tipoSituacion.SitIdTipoSituacion,
-                PreQuePasa = "Se deben imprimir las actas y hacerlas firmar a varias personas.",
-                PreFreIdFrecuencia = frecuencia.FreIdFrecuencia,
-                PreCantidadVeces = 5,
-                PreValorMinutosPorVez = 10,
-                PreCantidadPersonas = 1,
-                PreValorFactorMensual = 4.33m,
-                PreValorHorasMesTotal = 3.61m,
-                PreValorHorasAnoTotal = 43.32m,
-                PreConIdControl = control.ConIdControl,
-                PreCamIdCaminoSugerido = caminoSugerido.CamIdCamino,
-                PreCamIdCaminoDecidido = caminoDecidido.CamIdCamino,
-                PreProIdProceso = proceso.ProIdProceso,
-                PreTipoProceso = proceso.ProTipoProceso,
-                PreCriIdCriticidad = criticidadAlta.CriIdCriticidad,
-                PreValorPuntajeCriticidad = criticidadAlta.CriValorPuntajeMinimo,
-                PreOlaIdOla = ola.OlaIdOla,
-                PreEstadoPropuesta = EstadoPropuesta.EnProgreso,
-                PreUsuarioCreacion = "1000000301",
-                PreFechaCreacion = DateTime.UtcNow.AddDays(-3)
-            }
-        };
-
-        foreach (var propuesta in propuestas)
-        {
-            propuesta.PrePropuestaHerramientas.Add(new PropuestaHerramienta
-            {
-                PreHerIdHerramienta = herramienta.HerIdHerramienta,
-                PreUsuarioCreacion = propuesta.PreUsuarioCreacion,
-                PreFechaCreacion = DateTime.UtcNow
-            });
-
-            propuesta.PrePropuestaAfectaciones.Add(new PropuestaAfectacion
-            {
-                PreAfeIdAfectacion = afectacion.AfeIdAfectacion,
-                PreUsuarioCreacion = propuesta.PreUsuarioCreacion,
-                PreFechaCreacion = DateTime.UtcNow
-            });
-
-            propuesta.PreEventos.Add(new EventoPropuesta
-            {
-                EvtTieIdTipoEvento = tipoCreacion.TieIdTipoEvento,
-                EvtDescripcion = "Propuesta creada desde el formulario de poda.",
-                EvtIdDocumentoActor = propuesta.PreIdDocumentoCreador,
-                EvtUsuarioCreacion = propuesta.PreUsuarioCreacion,
-                EvtFechaCreacion = DateTime.UtcNow
-            });
-
-            db.Propuesta.Add(propuesta);
-        }
-
         await db.SaveChangesAsync();
     }
 }

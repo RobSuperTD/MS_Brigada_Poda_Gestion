@@ -6,15 +6,14 @@ using BrigadaDePoda.Api.Data.Seeds;
 using BrigadaDePoda.Api.Domain.Servicios;
 using BrigadaDePoda.Api.Middleware;
 using BrigadaDePoda.Api.Seguridad;
+using BrigadaDePoda.Api.Seguridad.Proveedores;
 using Microsoft.AspNetCore.Authentication;
-using BrigadaDePoda.Api.Servicios;
-using BrigadaDePoda.Api.Servicios.Externos;
-using BrigadaDePoda.Api.Servicios.Externos.Mocks;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
+
+using BrigadaDePoda.Api.Servicios;
+using BrigadaDePoda.Api.Servicios.Externos;
 
 var builder = WebApplication.CreateBuilder(args);
 var authEnabled = builder.Configuration.GetValue("Auth:Enabled", false);
@@ -57,68 +56,20 @@ builder.Services.AddSwaggerGen(c =>
 builder.Services.AddHttpClient<ISuperIdentityClient, SuperIdentityClient>()
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false });
 
-var simularAuth = builder.Configuration.GetValue("Auth:Simular", false)
-                  && builder.Environment.IsDevelopment();
+// ---------------------------------------------------------------------------
+// Autenticacion: patron de proveedor. `Auth:Proveedor` elige el mecanismo de
+// sesion (`fake` para desarrollo local o `superidentity` para produccion) sin
+// cambiar el resto de la aplicacion.
+// ---------------------------------------------------------------------------
+var proveedorAuth = SeleccionProveedorAutenticacion.Seleccionar(
+    builder.Configuration,
+    builder.Environment.IsDevelopment());
 
-if (simularAuth)
-{
-    // Autenticacion simulada para desarrollo local (ver US-AU-01 / §10.1 de la especificacion).
-    builder.Services.AddAuthentication(AutenticacionSimuladaHandler.Esquema)
-        .AddScheme<OpcionesAutenticacionSimulada, AutenticacionSimuladaHandler>(
-            AutenticacionSimuladaHandler.Esquema,
-            options =>
-            {
-                var configuracion = builder.Configuration.GetSection("Auth:Simulado")
-                    .Get<OpcionesAutenticacionSimulada>() ?? new OpcionesAutenticacionSimulada();
+builder.Services.AddAuthentication(proveedorAuth.Esquema);
+proveedorAuth.ConfigurarEsquema(builder.Services.AddAuthentication(proveedorAuth.Esquema), builder.Configuration);
+proveedorAuth.ConfigurarServicios(builder.Services, builder.Configuration);
 
-                options.Documento = configuracion.Documento;
-                options.Nombre = configuracion.Nombre;
-                options.Rol = configuracion.Rol;
-                options.Permisos = configuracion.Permisos;
-                options.PermitirCambioPorCabecera = configuracion.PermitirCambioPorCabecera;
-            });
-}
-else if (authEnabled)
-{
-    var issuer = builder.Configuration["Auth:Issuer"] ?? "superidentity";
-    var audience = builder.Configuration["Auth:Audience"];
-    var jwksUrl = builder.Configuration["SuperIdentity:JwksUrl"];
-    var superIdentityUrl = builder.Configuration["SuperIdentity:Url"];
-    var superIdentityAppToken = builder.Configuration["SuperIdentity:AppToken"];
-
-    if (string.IsNullOrWhiteSpace(audience) || string.IsNullOrWhiteSpace(jwksUrl))
-    {
-        throw new InvalidOperationException(
-            "Auth is enabled but Auth:Audience or SuperIdentity:JwksUrl is not configured.");
-    }
-
-    if (string.IsNullOrWhiteSpace(superIdentityUrl) || string.IsNullOrWhiteSpace(superIdentityAppToken))
-    {
-        throw new InvalidOperationException(
-            "Auth is enabled but SuperIdentity:Url or SuperIdentity:AppToken is not configured.");
-    }
-
-    JwksSigningKeyResolver signingKeyResolver = null!;
-    builder.Services.AddSingleton<JwksSigningKeyResolver>(sp =>
-        signingKeyResolver = new JwksSigningKeyResolver(
-            jwksUrl, sp.GetRequiredService<IHttpClientFactory>()));
-    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-        .AddJwtBearer(options =>
-        {
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidIssuer = issuer,
-                ValidateAudience = true,
-                ValidAudience = audience,
-                ValidateLifetime = true,
-                ClockSkew = TimeSpan.Zero,
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKeyResolver = (_, _, _, _) => signingKeyResolver.GetSigningKeys(),
-                RoleClaimType = "rol"
-            };
-        });
-}
+var autenticacionActiva = authEnabled || proveedorAuth.Nombre == SeleccionProveedorAutenticacion.ProveedorFake;
 
 builder.Services.AddAuthorization(options =>
 {
@@ -225,34 +176,9 @@ builder.Services.AddScoped<OlaService>();
 builder.Services.AddScoped<CatalogoService>();
 
 // ---------------------------------------------------------------------------
-// Servicios externos (mock-first). El contrato no cambia al conectar la fuente real.
+// Servicios externos: los registra el proveedor de autenticacion elegido
+// (identidad y estructura organizacional coherentes con el modo de sesion).
 // ---------------------------------------------------------------------------
-builder.Services.Configure<OpcionesServiciosExternos>(builder.Configuration.GetSection(OpcionesServiciosExternos.Seccion));
-builder.Services.Configure<OpcionesMockIdentity>(builder.Configuration.GetSection("ExternalServices:Mocks:Identity"));
-builder.Services.Configure<OpcionesMockOrganizacion>(builder.Configuration.GetSection("ExternalServices:Mocks:Organizacion"));
-
-var externalServices = builder.Configuration.GetSection(OpcionesServiciosExternos.Seccion).Get<OpcionesServiciosExternos>()
-                      ?? new OpcionesServiciosExternos();
-
-if (externalServices.Identity.Equals("mock", StringComparison.OrdinalIgnoreCase))
-{
-    builder.Services.AddScoped<IIdentityService, MockIdentityService>();
-}
-else
-{
-    // La implementacion real (SuperIdentityService) se habilita con D-01 (§13 de la especificacion).
-    builder.Services.AddScoped<IIdentityService, MockIdentityService>();
-}
-
-if (externalServices.Organizacion.Equals("mock", StringComparison.OrdinalIgnoreCase))
-{
-    builder.Services.AddScoped<IOrganizacionService, MockOrganizacionService>();
-}
-else
-{
-    // La implementacion real (TalentoHumanoService) se habilita con D-02 (§13 de la especificacion).
-    builder.Services.AddScoped<IOrganizacionService, MockOrganizacionService>();
-}
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, PoliticasAutorizacionHandler>();
@@ -260,7 +186,7 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 var app = builder.Build();
 
-if (authEnabled && !simularAuth)
+if (proveedorAuth.Nombre == SeleccionProveedorAutenticacion.ProveedorSuperIdentity && authEnabled)
 {
     app.Services.GetRequiredService<JwksSigningKeyResolver>();
 }
@@ -279,7 +205,7 @@ app.UseCors();
 
 app.UseRateLimiter();
 
-if (authEnabled || simularAuth)
+if (autenticacionActiva)
 {
     app.UseAuthentication();
     app.UseAuthorization();
@@ -304,7 +230,8 @@ if (app.Environment.IsDevelopment() && app.Configuration.GetValue("Seed:Ejecutar
     }
 
     var incluirDemo = app.Configuration.GetValue("Seed:EjecutarDemo", true);
-    await SeedDatos.AplicarAsync(db, incluirDemo);
+    var reiniciarPropuestas = app.Configuration.GetValue("Seed:ReiniciarPropuestas", false);
+    await SeedDatos.AplicarAsync(db, incluirDemo, reiniciarPropuestas);
 
     logger.LogInformation("Base de datos migrada y seeders aplicados. Demo: {Demo}", incluirDemo);
 }
