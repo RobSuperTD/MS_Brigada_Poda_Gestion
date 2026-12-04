@@ -30,9 +30,6 @@ public class ProveedorAutenticacionFake : IProveedorAutenticacion
 
     public void ConfigurarServicios(IServiceCollection services, IConfiguration configuracion)
     {
-        services.Configure<OpcionesAutenticacionFake>(
-            configuracion.GetSection(OpcionesAutenticacionFake.Seccion));
-
         // La identidad y la organización salen de los mismos usuarios simulados: una sola
         // fuente de verdad para el rol, el comité y la relación jefe-colaborador.
         services.AddScoped<IIdentityService, Servicios.Externos.Mocks.IdentidadFakeService>();
@@ -102,11 +99,6 @@ public class ProveedorAutenticacionSuperIdentity : IProveedorAutenticacion
             configuracion.GetSection("ExternalServices:Mocks:Identity"));
         services.Configure<OpcionesMockOrganizacion>(
             configuracion.GetSection("ExternalServices:Mocks:Organizacion"));
-
-        // Se registra tambien la seccion del proveedor fake (vacia): el endpoint de usuarios
-        // simulados responde que no esta habilitado en lugar de fallar.
-        services.Configure<OpcionesAutenticacionFake>(
-            configuracion.GetSection(OpcionesAutenticacionFake.Seccion));
 
         services.AddScoped<IIdentityService, Servicios.Externos.Mocks.MockIdentityService>();
         services.AddScoped<IOrganizacionService, Servicios.Externos.Mocks.MockOrganizacionService>();

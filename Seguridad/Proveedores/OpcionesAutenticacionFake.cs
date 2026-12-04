@@ -85,6 +85,15 @@ public class OpcionesAutenticacionFake : AuthenticationSchemeOptions
     /// <summary>Usuarios simulados disponibles.</summary>
     public List<UsuarioSimulado> Usuarios { get; set; } = new();
 
+    /// <summary>
+    /// Clave con la que se firma el token de sesion del proveedor fake (HMAC-SHA256).
+    /// Es solo de desarrollo: no se usa ni se valida contra SuperIdentity.
+    /// </summary>
+    public string ClaveFirma { get; set; } = string.Empty;
+
+    /// <summary>Horas de vigencia del token de sesion del proveedor fake.</summary>
+    public int HorasVigencia { get; set; } = 8;
+
     /// <summary>Busca un usuario por documento.</summary>
     public UsuarioSimulado? Buscar(string documento)
         => Usuarios.FirstOrDefault(u => string.Equals(u.Documento, documento?.Trim(), StringComparison.OrdinalIgnoreCase));

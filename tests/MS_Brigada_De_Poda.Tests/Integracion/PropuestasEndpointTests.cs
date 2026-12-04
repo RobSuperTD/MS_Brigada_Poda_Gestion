@@ -38,6 +38,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 ["Auth:Proveedor"] = "fake",
                 ["Auth:Fake:UsuarioPorDefecto"] = "1000000301",
                 ["Auth:Fake:PermitirCambioPorCabecera"] = "true",
+                ["Auth:Fake:ClaveFirma"] = "brigada-de-poda-tests-fake-4b7e1c9d2f6a48b3a5e0d7c18f29b6a4",
                 ["Auth:Fake:Usuarios:0:Documento"] = "1000000301",
                 ["Auth:Fake:Usuarios:0:Nombre"] = "Usuario Simulado",
                 ["Auth:Fake:Usuarios:0:Correo"] = "simulado@super.com.co",

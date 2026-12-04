@@ -6,29 +6,32 @@ using Microsoft.Extensions.Options;
 namespace BrigadaDePoda.Api.Seguridad.Proveedores;
 
 /// <summary>
-/// Esquema de autenticación del proveedor fake: resuelve el usuario simulado a partir de la
-/// cabecera <c>X-Usuario-Fake</c> (o del usuario por defecto) y construye sus claims.
+/// Esquema de autenticación del proveedor fake: resuelve el usuario simulado a partir del
+/// token de sesión (<c>Authorization: Bearer</c>), de la cabecera <c>X-Usuario-Fake</c>
+/// (para pruebas y curl) o del usuario por defecto configurado, y construye sus claims.
 /// </summary>
 public class AutenticacionFakeHandler : AuthenticationHandler<OpcionesAutenticacionFake>
 {
-    /// <summary>Cabecera que permite cambiar de usuario simulado.</summary>
+    /// <summary>Cabecera que permite cambiar de usuario simulado sin iniciar sesión.</summary>
     public const string CabeceraUsuario = "X-Usuario-Fake";
+
+    private const string PrefijoBearer = "Bearer ";
+
+    private readonly EmisorTokenFake _emisor;
 
     public AutenticacionFakeHandler(
         IOptionsMonitor<OpcionesAutenticacionFake> options,
         ILoggerFactory logger,
-        UrlEncoder encoder)
+        UrlEncoder encoder,
+        EmisorTokenFake emisor)
         : base(options, logger, encoder)
     {
+        _emisor = emisor;
     }
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        var documento = Options.PermitirCambioPorCabecera
-                       && Request.Headers.TryGetValue(CabeceraUsuario, out var cabecera)
-            ? cabecera.ToString()
-            : Options.UsuarioPorDefecto;
-
+        var documento = ResolverDocumento();
         if (string.IsNullOrWhiteSpace(documento))
         {
             return Task.FromResult(AuthenticateResult.NoResult());
@@ -83,5 +86,29 @@ public class AutenticacionFakeHandler : AuthenticationHandler<OpcionesAutenticac
         var principal = new ClaimsPrincipal(identidad);
 
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name)));
+    }
+
+    /// <summary>
+    /// Documento del usuario simulado de la petición. Primero se mira el token de sesión
+    /// (el camino del login); si no viene, la cabecera de desarrollo y, por último, el
+    /// usuario por defecto. Un token presente pero inválido no autentica.
+    /// </summary>
+    private string? ResolverDocumento()
+    {
+        var autorizacion = Request.Headers.Authorization.ToString();
+
+        if (autorizacion.StartsWith(PrefijoBearer, StringComparison.OrdinalIgnoreCase))
+        {
+            var token = autorizacion[PrefijoBearer.Length..].Trim();
+            return _emisor.IntentarObtenerDocumento(token, out var documento) ? documento : null;
+        }
+
+        if (Options.PermitirCambioPorCabecera
+            && Request.Headers.TryGetValue(CabeceraUsuario, out var cabecera))
+        {
+            return cabecera.ToString();
+        }
+
+        return Options.UsuarioPorDefecto;
     }
 }

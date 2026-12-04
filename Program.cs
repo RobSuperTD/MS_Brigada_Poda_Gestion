@@ -69,6 +69,16 @@ builder.Services.AddAuthentication(proveedorAuth.Esquema);
 proveedorAuth.ConfigurarEsquema(builder.Services.AddAuthentication(proveedorAuth.Esquema), builder.Configuration);
 proveedorAuth.ConfigurarServicios(builder.Services, builder.Configuration);
 
+// El proveedor activo queda disponible para los controladores (por ejemplo, `AuthController`
+// necesita saber si el login es el del proveedor fake o el de SuperIdentity).
+builder.Services.AddSingleton<IProveedorAutenticacion>(proveedorAuth);
+
+// Opciones y emisor del proveedor fake: `AuthController` los resuelve en cualquier modo; en
+// SuperIdentity la seccion esta vacia y no se usan.
+builder.Services.Configure<OpcionesAutenticacionFake>(
+    builder.Configuration.GetSection(OpcionesAutenticacionFake.Seccion));
+builder.Services.AddSingleton<EmisorTokenFake>();
+
 var autenticacionActiva = authEnabled || proveedorAuth.Nombre == SeleccionProveedorAutenticacion.ProveedorFake;
 
 builder.Services.AddAuthorization(options =>
