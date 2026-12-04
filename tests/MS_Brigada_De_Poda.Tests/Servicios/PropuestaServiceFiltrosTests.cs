@@ -127,6 +127,41 @@ public class PropuestaServiceFiltrosTests
         await contexto.Db.SaveChangesAsync();
     }
 
+    /// <summary>Sembra un miembro del Comité y devuelve su id en <c>persona_rol</c>.</summary>
+    private static async Task<long> SembrarMiembroComiteAsync(
+        ContextoEnMemoria contexto,
+        string documento,
+        string nombre)
+    {
+        var rol = await contexto.Db.Rol.FirstOrDefaultAsync(r => r.RolRol == RolComite.MiembroComite);
+        if (rol is null)
+        {
+            rol = new Rol
+            {
+                RolRol = RolComite.MiembroComite,
+                RolLabel = RolComite.MiembroComiteLabel,
+                RolUsuarioCreacion = "test",
+                RolFechaCreacion = DateTime.UtcNow
+            };
+            contexto.Db.Rol.Add(rol);
+            await contexto.Db.SaveChangesAsync();
+        }
+
+        var persona = new PersonaRol
+        {
+            PerRolIdRol = rol.RolIdRol,
+            PerIdDocumentoPersona = documento,
+            PerNombrePersona = nombre,
+            PerUsuarioCreacion = "test",
+            PerFechaCreacion = DateTime.UtcNow
+        };
+
+        contexto.Db.PersonaRol.Add(persona);
+        await contexto.Db.SaveChangesAsync();
+
+        return persona.PerIdPersonaRol;
+    }
+
     [Fact]
     public async Task Listar_FiltraPorEstado()
     {
@@ -246,11 +281,110 @@ public class PropuestaServiceFiltrosTests
         var (items, _) = await servicio.ListarAsync(new FiltroPropuestas
         {
             Alcance = AlcancePropuesta.Backlog,
-            GrupoDuplicadoId = grupo.GruIdGrupoDuplicado
+            GrupoDuplicadoIds = new[] { grupo.GruIdGrupoDuplicado }
         });
 
         items.Should().HaveCount(1);
         items.Single().PreActividadProceso.Should().Be("Agrupada");
+    }
+
+    [Fact]
+    public async Task Listar_FiltraPorVariosResponsables()
+    {
+        var (servicio, contexto) = CrearServicio();
+        await SembrarCatalogos(contexto);
+
+        var ana = await SembrarMiembroComiteAsync(contexto, "1000000313", "Brigada Sintética Ocho");
+        var luis = await SembrarMiembroComiteAsync(contexto, "1000000307", "Brigada Sintética Dos");
+
+        var primera = CrearPropuesta(contexto, "1", "De Ana");
+        primera.PrePerIdPersonaRol = ana;
+        var segunda = CrearPropuesta(contexto, "2", "De Luis");
+        segunda.PrePerIdPersonaRol = luis;
+        CrearPropuesta(contexto, "3", "Sin responsable");
+        await contexto.Db.SaveChangesAsync();
+
+        var (items, total) = await servicio.ListarAsync(new FiltroPropuestas
+        {
+            Alcance = AlcancePropuesta.Backlog,
+            ResponsableIds = new[] { ana, luis }
+        });
+
+        total.Should().Be(2);
+        items.Select(p => p.PreActividadProceso).Should().BeEquivalentTo(new[] { "De Ana", "De Luis" });
+    }
+
+    [Fact]
+    public async Task Listar_SoloMiResponsable_FiltraPorElUsuarioEnSesion()
+    {
+        var (servicio, contexto) = CrearServicio(DocumentoComite);
+        await SembrarCatalogos(contexto);
+
+        var mia = await SembrarMiembroComiteAsync(contexto, DocumentoComite, "Miembro en sesion");
+        var otra = await SembrarMiembroComiteAsync(contexto, "1000000313", "Brigada Sintética Ocho");
+
+        var primera = CrearPropuesta(contexto, "1", "Mia");
+        primera.PrePerIdPersonaRol = mia;
+        var segunda = CrearPropuesta(contexto, "2", "De otra");
+        segunda.PrePerIdPersonaRol = otra;
+        await contexto.Db.SaveChangesAsync();
+
+        var (items, total) = await servicio.ListarAsync(new FiltroPropuestas
+        {
+            Alcance = AlcancePropuesta.Backlog,
+            SoloMiResponsable = true
+        });
+
+        total.Should().Be(1);
+        items.Single().PreActividadProceso.Should().Be("Mia");
+    }
+
+    [Fact]
+    public async Task Listar_FiltraPorVariosGruposDuplicados()
+    {
+        var (servicio, contexto) = CrearServicio();
+        await SembrarCatalogos(contexto);
+
+        var primero = await contexto.Db.GrupoDuplicado.FirstAsync();
+        var segundo = new GrupoDuplicado { GruGrupoDuplicado = "D02" };
+        contexto.Db.GrupoDuplicado.Add(segundo);
+        await contexto.Db.SaveChangesAsync();
+
+        var agrupada = CrearPropuesta(contexto, "1", "Agrupada", grupoDuplicado: primero.GruIdGrupoDuplicado);
+        var otraAgrupada = CrearPropuesta(contexto, "2", "Otra agrupada", grupoDuplicado: segundo.GruIdGrupoDuplicado);
+        CrearPropuesta(contexto, "3", "Suelta");
+
+        var (items, total) = await servicio.ListarAsync(new FiltroPropuestas
+        {
+            Alcance = AlcancePropuesta.Backlog,
+            GrupoDuplicadoIds = new[] { primero.GruIdGrupoDuplicado, segundo.GruIdGrupoDuplicado }
+        });
+
+        total.Should().Be(2);
+        items.Should().Contain(p => p.PreIdPropuesta == agrupada.PreIdPropuesta);
+        items.Should().Contain(p => p.PreIdPropuesta == otraAgrupada.PreIdPropuesta);
+    }
+
+    [Fact]
+    public async Task Listar_FechaSinZonaHoraria_NoFalla()
+    {
+        var (servicio, contexto) = CrearServicio();
+        await SembrarCatalogos(contexto);
+        CrearPropuesta(contexto, "1", "Con fecha");
+
+        // El filtro de fecha llega del query string como DateTimeKind.Unspecified: comparar
+        // contra una columna `timestamp with time zone` lanzaba una excepcion en PostgreSQL.
+        var desde = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        var hasta = new DateTime(2026, 12, 31, 0, 0, 0, DateTimeKind.Unspecified);
+
+        var (_, total) = await servicio.ListarAsync(new FiltroPropuestas
+        {
+            Alcance = AlcancePropuesta.Backlog,
+            Desde = desde,
+            Hasta = hasta
+        });
+
+        total.Should().Be(1);
     }
 
     [Fact]

@@ -409,6 +409,18 @@ public class PropuestaService
     }
 
     /// <summary>
+    /// Convierte una fecha sin zona horaria a UTC. Las fechas del filtro llegan del query
+    /// string como <c>DateTimeKind.Unspecified</c> y PostgreSQL no admite esa clase en una
+    /// columna <c>timestamp with time zone</c>.
+    /// </summary>
+    private static DateTime AUtc(DateTime valor) => valor.Kind switch
+    {
+        DateTimeKind.Utc => valor,
+        DateTimeKind.Local => valor.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(valor, DateTimeKind.Utc)
+    };
+
+    /// <summary>
     /// Aplica el orden de la tabla. La columna y la dirección llegan del clic en el encabezado
     /// (`orden` y `direccion`); sin dirección explícita se usa el orden natural (fecha desc).
     /// </summary>
@@ -462,6 +474,12 @@ public class PropuestaService
             OrdenPropuesta.Ola => ascendente
                 ? query.OrderBy(p => p.PreOla!.OlaOla).ThenByDescending(p => p.PreFechaCreacion)
                 : query.OrderByDescending(p => p.PreOla!.OlaOla).ThenByDescending(p => p.PreFechaCreacion),
+            OrdenPropuesta.Responsable => ascendente
+                ? query.OrderBy(p => p.PreResponsable).ThenByDescending(p => p.PreFechaCreacion)
+                : query.OrderByDescending(p => p.PreResponsable).ThenByDescending(p => p.PreFechaCreacion),
+            OrdenPropuesta.GrupoDuplicado => ascendente
+                ? query.OrderBy(p => p.PreGruGrupoDuplicado!.GruGrupoDuplicado).ThenByDescending(p => p.PreFechaCreacion)
+                : query.OrderByDescending(p => p.PreGruGrupoDuplicado!.GruGrupoDuplicado).ThenByDescending(p => p.PreFechaCreacion),
             _ => ascendente
                 ? query.OrderBy(p => p.PreFechaCreacion)
                 : query.OrderByDescending(p => p.PreFechaCreacion)
@@ -546,9 +564,27 @@ public class PropuestaService
             query = query.Where(p => p.PreProProceso != null && procesos.Contains(p.PreProProceso.ProProceso));
         }
 
-        if (filtro.GrupoDuplicadoId.HasValue)
+        if (filtro.GrupoDuplicadoIds is { Count: > 0 })
         {
-            query = query.Where(p => p.PreGruIdGrupoDuplicado == filtro.GrupoDuplicadoId);
+            var grupos = filtro.GrupoDuplicadoIds.ToList();
+            query = query.Where(p => p.PreGruIdGrupoDuplicado.HasValue
+                                    && grupos.Contains(p.PreGruIdGrupoDuplicado.Value));
+        }
+
+        if (filtro.ResponsableIds is { Count: > 0 })
+        {
+            var responsables = filtro.ResponsableIds.ToList();
+            query = query.Where(p => p.PrePerIdPersonaRol.HasValue
+                                    && responsables.Contains(p.PrePerIdPersonaRol.Value));
+        }
+
+        // "Solo mis responsables": compara por documento, porque el usuario en sesion puede
+        // tener varias personas_rol asociadas.
+        if (filtro.SoloMiResponsable)
+        {
+            var documento = _currentUser.Documento;
+            query = query.Where(p => p.PrePerPersonaRol != null
+                                    && p.PrePerPersonaRol.PerIdDocumentoPersona == documento);
         }
 
         if (filtro.OlaIds is { Count: > 0 })
@@ -586,14 +622,16 @@ public class PropuestaService
             query = query.Where(p => p.PreValorHorasMesTotal <= filtro.HorasMesMax.Value);
         }
 
+        // Las fechas llegan desde el query string como DateTime sin Kind (Unspecified) y la
+        // columna es `timestamp with time zone`: hay que marcarlas como UTC antes de comparar.
         if (filtro.Desde.HasValue)
         {
-            query = query.Where(p => p.PreFechaCreacion >= filtro.Desde.Value);
+            query = query.Where(p => p.PreFechaCreacion >= AUtc(filtro.Desde.Value));
         }
 
         if (filtro.Hasta.HasValue)
         {
-            query = query.Where(p => p.PreFechaCreacion <= filtro.Hasta.Value);
+            query = query.Where(p => p.PreFechaCreacion <= AUtc(filtro.Hasta.Value));
         }
 
         return query;

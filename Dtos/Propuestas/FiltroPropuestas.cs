@@ -26,10 +26,21 @@ public class FiltroPropuestas
     /// <summary>Olas (filtro de catálogo múltiple).</summary>
     public IReadOnlyList<long>? OlaIds { get; init; }
 
+    /// <summary>Responsables de Comité (filtro de catálogo múltiple, ids de <c>persona_rol</c>).</summary>
+    public IReadOnlyList<long>? ResponsableIds { get; init; }
+
+    /// <summary>Grupos de duplicados (filtro de catálogo múltiple).</summary>
+    public IReadOnlyList<long>? GrupoDuplicadoIds { get; init; }
+
+    /// <summary>
+    /// Deja solo las propuestas cuyo responsable es el usuario en sesión
+    /// (comparado por documento contra <c>persona_rol</c>).
+    /// </summary>
+    public bool SoloMiResponsable { get; init; }
+
     public string? Criticidad { get; init; }
     public string? Area { get; init; }
     public string? Subarea { get; init; }
-    public long? GrupoDuplicadoId { get; init; }
     public bool? RequiereAprobacion { get; init; }
     public decimal? HorasMesMin { get; init; }
     public decimal? HorasMesMax { get; init; }
@@ -67,11 +78,14 @@ public static class OrdenPropuesta
     public const string CaminoDecidido = "caminodecidido";
     public const string Proceso = "proceso";
     public const string Ola = "ola";
+    public const string Responsable = "responsable";
+    public const string GrupoDuplicado = "grupoduplicado";
 
     /// <summary>Columnas que se pueden ordenar desde el encabezado de la tabla.</summary>
     public static readonly IReadOnlyList<string> Columnas = new[]
     {
-        Fecha, Horas, Criticidad, Actividad, Autor, Estado, CaminoSugerido, CaminoDecidido, Proceso, Ola
+        Fecha, Horas, Criticidad, Actividad, Autor, Estado, CaminoSugerido, CaminoDecidido, Proceso, Ola,
+        Responsable, GrupoDuplicado
     };
 }
 
@@ -88,10 +102,11 @@ public static class AgrupacionPropuesta
     public const string CaminoDecidido = "caminodecidido";
     public const string Criticidad = "criticidad";
     public const string Proceso = "proceso";
+    public const string Responsable = "responsable";
 
     public static readonly IReadOnlyList<string> Campos = new[]
     {
-        Autor, Estado, Ola, CaminoSugerido, CaminoDecidido, Criticidad, Proceso
+        Autor, Estado, Ola, CaminoSugerido, CaminoDecidido, Criticidad, Proceso, Responsable
     };
 }
 
