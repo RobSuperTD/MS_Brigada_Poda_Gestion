@@ -35,6 +35,20 @@ public class AsociacionProyectosService
         _usuario = usuario;
     }
 
+    /// <summary>
+    /// Agrega proyectos a los que la propuesta ya tiene (acción en bloque «asociar proyecto»): nunca desasocia
+    /// los existentes. Las reglas R-PRY-02 a R-PRY-04 son las mismas que al reemplazar.
+    /// </summary>
+    public async Task AgregarAsync(long id, IReadOnlyCollection<long> idsProyecto, CancellationToken ct = default)
+    {
+        var actuales = await _db.PropuestaProyecto.AsNoTracking()
+            .Where(x => x.PprEstado && x.PprPrePropuesta!.PreIdRespuestaFormulario == id)
+            .Select(x => x.PprPryIdProyecto)
+            .ToListAsync(ct);
+
+        await ReemplazarAsync(id, actuales.Concat(idsProyecto ?? Array.Empty<long>()).Distinct().ToList(), ct);
+    }
+
     public Task ReemplazarAsync(long id, IReadOnlyCollection<long> idsProyecto, CancellationToken ct = default)
         => _gestion.EjecutarAsync(async (op, avisos) =>
         {

@@ -331,6 +331,21 @@ public class ProyectosSeguimientosTests : IDisposable
         (await _h.Db.PropuestaProyecto.CountAsync()).Should().Be(2);
     }
 
+    [Fact]
+    public async Task Agregar_ConservaLosProyectosQueYaTiene()
+    {
+        var a = await Proyecto("Previo", "brigada");
+        var b = await Proyecto("Nuevo", "brigada");
+        _h.ComoUsuario("700001");
+        await _h.CrearAsociacion().ReemplazarAsync(1, new[] { a.Id });
+
+        await _h.CrearAsociacion().AgregarAsync(1, new[] { b.Id });
+        await _h.CrearAsociacion().AgregarAsync(1, new[] { a.Id, b.Id });
+
+        var vigentes = await _h.Db.PropuestaProyecto.AsNoTracking().Where(x => x.PprEstado).Select(x => x.PprPryIdProyecto).ToListAsync();
+        vigentes.Should().BeEquivalentTo(new[] { a.Id, b.Id });
+    }
+
     // ================================================================ seguimientos (R-SEG)
 
     private static SeguimientoRequest Seg(long? propuesta = 1, long? proyecto = null, string? responsable = null, DateTime? fecha = null) => new()

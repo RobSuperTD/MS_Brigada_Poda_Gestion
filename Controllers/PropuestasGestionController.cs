@@ -230,7 +230,7 @@ public class PropuestasGestionController : ControllerBase
 
     /// <summary>
     /// Acción en bloque: <c>responsable</c> (<c>documento</c>), <c>decision-brigada</c> (<c>camino</c>) o
-    /// <c>proyectos</c> (<c>idsProyecto</c>). Cada propuesta va en su propia transacción.
+    /// <c>proyectos</c> (<c>idsProyecto</c>, se <b>agregan</b> a los existentes). Cada propuesta va en su propia transacción.
     /// </summary>
     [HttpPost("bulk/{accion}")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
@@ -241,7 +241,8 @@ public class PropuestasGestionController : ControllerBase
         {
             "responsable" => id => _gestion.AsignarResponsableAsync(id, solicitud.Documento ?? string.Empty, ct),
             "decision-brigada" => id => _gestion.RegistrarDecisionBrigadaAsync(id, solicitud.Camino ?? string.Empty, ct),
-            "proyectos" => id => _asociacion.ReemplazarAsync(id, solicitud.IdsProyecto ?? new List<long>(), ct),
+            // En bloque se agrega: nunca se quitan los proyectos que cada propuesta ya tiene.
+            "proyectos" => id => _asociacion.AgregarAsync(id, solicitud.IdsProyecto ?? new List<long>(), ct),
             _ => throw new ErrorNegocioException("ACCION_INVALIDA", "La acción en bloque debe ser responsable, proyectos o decision-brigada.", 409)
         };
 
