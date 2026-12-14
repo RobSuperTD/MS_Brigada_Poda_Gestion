@@ -15,7 +15,10 @@ using Microsoft.EntityFrameworkCore;
 
 using BrigadaDePoda.Api.Servicios;
 using BrigadaDePoda.Api.Servicios.Externos;
+using BrigadaDePoda.Api.Servicios.Externos.Brigada;
 using BrigadaDePoda.Api.Servicios.Externos.Formulario;
+using BrigadaDePoda.Api.Servicios.Externos.Organizacion;
+using BrigadaDePoda.Api.Servicios.Externos.Personas;
 using BrigadaDePoda.Api.Servicios.Externos.Snowflake;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -203,6 +206,43 @@ else
     builder.Services.AddSingleton<IRespuestaFormularioRepository, MockRespuestaFormularioRepository>();
 }
 
+// ---------------------------------------------------------------------------
+// Personas, estructura de jefes y miembros de la brigada (tanda 3 §3.4 y §3.8). Cada fuente se elige con
+// `ExternalServices:*`; los servicios con caché son singleton para que el caché dure entre solicitudes.
+// ---------------------------------------------------------------------------
+builder.Services.Configure<OpcionesPersonas>(builder.Configuration.GetSection(OpcionesPersonas.Seccion));
+builder.Services.Configure<OpcionesOrganizacion>(builder.Configuration.GetSection(OpcionesOrganizacion.Seccion));
+builder.Services.Configure<OpcionesBrigada>(builder.Configuration.GetSection(OpcionesBrigada.Seccion));
+
+if (string.Equals(builder.Configuration["ExternalServices:PersonasActivas"], "postgres", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddSingleton<IPersonasActivasFuente, PostgresPersonasActivasFuente>();
+}
+else
+{
+    builder.Services.AddSingleton<IPersonasActivasFuente, MockPersonasActivasFuente>();
+}
+
+builder.Services.AddSingleton<IPersonaActivaService, PersonaActivaService>();
+
+// La estructura real sustituye a la registrada por el proveedor de autenticación (el último registro gana).
+if (string.Equals(builder.Configuration["ExternalServices:Organizacion"], "sqlserver", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddSingleton<IEstructuraFuente, SqlServerEstructuraFuente>();
+    builder.Services.AddSingleton<IOrganizacionService, OrganizacionDesdeFuenteService>();
+}
+
+if (string.Equals(builder.Configuration["ExternalServices:MiembrosBrigada"], "sqlserver", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddSingleton<IMiembrosBrigadaFuente, SqlServerMiembrosBrigadaFuente>();
+    builder.Services.AddSingleton<IMiembrosBrigadaService, MiembrosBrigadaService>();
+}
+else
+{
+    builder.Services.AddScoped<IMiembrosBrigadaService, MockMiembrosBrigadaService>();
+}
+
+builder.Services.AddScoped<PersonaRolEspejo>();
 builder.Services.AddScoped<ICatalogosFormularioProvider, CatalogosFormularioProvider>();
 builder.Services.AddScoped<MapeadorFormulario>();
 
