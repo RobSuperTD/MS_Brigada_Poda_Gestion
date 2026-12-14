@@ -66,7 +66,8 @@ public class PropuestaServiceAnonimizacionTests
             new ResolutorOla(contexto.Db, contexto.Reloj),
             identidad.Object,
             organizacion.Object,
-            currentUser.Object);
+            currentUser.Object,
+            new MiembrosFalsos());
 
         return (servicio, contexto);
     }
@@ -364,7 +365,8 @@ public class PropuestaServiceAnonimizacionTests
             new ResolutorOla(contexto.Db, contexto.Reloj),
             identidad.Object,
             organizacionSinJefe.Object,
-            currentUser.Object);
+            currentUser.Object,
+            new MiembrosFalsos());
 
         await servicioConJefeAusente.ClasificarAsync(propuesta.PreIdPropuesta, new ClasificarPropuestaRequest
         {

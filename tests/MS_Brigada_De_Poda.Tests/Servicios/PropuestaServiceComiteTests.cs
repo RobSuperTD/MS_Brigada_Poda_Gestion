@@ -5,10 +5,12 @@ using BrigadaDePoda.Api.Dtos.Propuestas;
 using BrigadaDePoda.Api.Seguridad;
 using BrigadaDePoda.Api.Servicios;
 using BrigadaDePoda.Api.Servicios.Externos;
+using BrigadaDePoda.Api.Servicios.Externos.Brigada;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using MS_Brigada_De_Poda.Tests.Soporte;
+using System.Runtime.CompilerServices;
 using Xunit;
 
 namespace MS_Brigada_De_Poda.Tests.Servicios;
@@ -21,6 +23,9 @@ public class PropuestaServiceComiteTests
 {
     private const string DocumentoComite = "1000000304";
     private const string DocumentoColaborador = "1000000303";
+
+    /// <summary>Miembros de la brigada simulados de cada contexto (la fuente real es SuperIdentity).</summary>
+    private static readonly ConditionalWeakTable<ContextoEnMemoria, MiembrosFalsos> Brigada = new();
 
     private static (PropuestaService Servicio, ContextoEnMemoria Contexto) CrearServicio(
         string documentoActual = DocumentoComite)
@@ -59,40 +64,21 @@ public class PropuestaServiceComiteTests
             new ResolutorOla(contexto.Db, contexto.Reloj),
             identidad.Object,
             organizacion.Object,
-            currentUser.Object);
+            currentUser.Object,
+            Brigada.GetValue(contexto, _ => new MiembrosFalsos()));
 
         return (servicio, contexto);
     }
 
-    /// <summary>Siembra el rol de miembro del Comité con las personas indicadas.</summary>
-    private static async Task<PersonaRol[]> SembrarComiteAsync(
+    /// <summary>Registra a los miembros de la brigada que devuelve la fuente simulada.</summary>
+    private static Task<MiembroBrigada[]> SembrarComiteAsync(
         ContextoEnMemoria contexto,
         params (string Documento, string Nombre)[] miembros)
     {
-        var rol = new Rol
-        {
-            RolRol = RolComite.MiembroComite,
-            RolLabel = RolComite.MiembroComiteLabel,
-            RolUsuarioCreacion = "test",
-            RolFechaCreacion = DateTime.UtcNow
-        };
-
-        contexto.Db.Rol.Add(rol);
-        await contexto.Db.SaveChangesAsync();
-
-        var personas = miembros.Select(miembro => new PersonaRol
-        {
-            PerRolIdRol = rol.RolIdRol,
-            PerIdDocumentoPersona = miembro.Documento,
-            PerNombrePersona = miembro.Nombre,
-            PerUsuarioCreacion = "test",
-            PerFechaCreacion = DateTime.UtcNow
-        }).ToArray();
-
-        contexto.Db.PersonaRol.AddRange(personas);
-        await contexto.Db.SaveChangesAsync();
-
-        return personas;
+        var fuente = Brigada.GetValue(contexto, _ => new MiembrosFalsos());
+        var creados = miembros.Select(m => new MiembroBrigada(m.Documento, m.Nombre, null, null, null)).ToArray();
+        fuente.Miembros.AddRange(creados);
+        return Task.FromResult(creados);
     }
 
     private static Propuesta CrearPropuesta(
@@ -100,7 +86,7 @@ public class PropuestaServiceComiteTests
         string documentoCreador,
         string actividad,
         string estado = EstadoPropuesta.Nueva,
-        long? responsableId = null)
+        string? responsableDocumento = null)
     {
         var propuesta = new Propuesta
         {
@@ -111,7 +97,7 @@ public class PropuestaServiceComiteTests
             PreEstadoPropuesta = estado,
             PreValorHorasMesTotal = 10m,
             PreValorHorasAnoTotal = 120m,
-            PrePerIdPersonaRol = responsableId,
+            PreDocumentoResponsable = responsableDocumento,
             PreUsuarioCreacion = documentoCreador,
             PreFechaCreacion = DateTime.UtcNow
         };
@@ -137,7 +123,7 @@ public class PropuestaServiceComiteTests
 
         var propuesta = await contexto.Db.Propuesta.FirstAsync(p => p.PreIdPropuesta == id);
 
-        propuesta.PrePerIdPersonaRol.Should().NotBeNull();
+        propuesta.PreDocumentoResponsable.Should().NotBeNull();
         propuesta.PreResponsable.Should().NotBeNullOrWhiteSpace();
     }
 
@@ -163,7 +149,7 @@ public class PropuestaServiceComiteTests
 
         var responsables = await contexto.Db.Propuesta
             .Where(p => p.PreIdPropuesta == primera || p.PreIdPropuesta == segunda)
-            .Select(p => p.PrePerIdPersonaRol)
+            .Select(p => p.PreDocumentoResponsable)
             .ToListAsync();
 
         responsables.Should().OnlyHaveUniqueItems();
@@ -183,7 +169,7 @@ public class PropuestaServiceComiteTests
         });
 
         var propuesta = await contexto.Db.Propuesta.FirstAsync(p => p.PreIdPropuesta == id);
-        propuesta.PrePerIdPersonaRol.Should().BeNull();
+        propuesta.PreDocumentoResponsable.Should().BeNull();
     }
 
     [Fact]
@@ -193,10 +179,10 @@ public class PropuestaServiceComiteTests
         var miembros = await SembrarComiteAsync(contexto, ("10000001", "Miembro A"));
         var propuesta = CrearPropuesta(contexto, DocumentoColaborador, "Actividad");
 
-        await servicio.AsignarResponsableAsync(propuesta.PreIdPropuesta, miembros[0].PerIdPersonaRol);
+        await servicio.AsignarResponsableAsync(propuesta.PreIdPropuesta, miembros[0].Documento);
 
         var actualizada = await contexto.Db.Propuesta.FirstAsync(p => p.PreIdPropuesta == propuesta.PreIdPropuesta);
-        actualizada.PrePerIdPersonaRol.Should().Be(miembros[0].PerIdPersonaRol);
+        actualizada.PreDocumentoResponsable.Should().Be(miembros[0].Documento);
         actualizada.PreResponsable.Should().Be("Miembro A");
     }
 
@@ -207,7 +193,7 @@ public class PropuestaServiceComiteTests
         var propuesta = CrearPropuesta(contexto, DocumentoColaborador, "Actividad");
 
         var error = await Assert.ThrowsAsync<ErrorNegocioException>(() =>
-            servicio.AsignarResponsableAsync(propuesta.PreIdPropuesta, 999999));
+            servicio.AsignarResponsableAsync(propuesta.PreIdPropuesta, "999999"));
 
         error.Codigo.Should().Be("RESPONSABLE_INVALIDO");
         error.StatusCode.Should().Be(422);
@@ -248,7 +234,7 @@ public class PropuestaServiceComiteTests
         var error = await Assert.ThrowsAsync<ErrorNegocioException>(() =>
             servicio.ClasificarAsync(propuesta.PreIdPropuesta, new ClasificarPropuestaRequest
             {
-                ResponsableId = 999999
+                ResponsableDocumento = "999999"
             }));
 
         error.Codigo.Should().Be("RESPONSABLE_INVALIDO");
@@ -287,7 +273,7 @@ public class PropuestaServiceComiteTests
         {
             IdsPropuesta = new List<long> { primera.PreIdPropuesta, segunda.PreIdPropuesta },
             Accion = AccionMasivaTipo.Asignar,
-            ResponsableId = miembros[0].PerIdPersonaRol
+            ResponsableDocumento = miembros[0].Documento
         });
 
         resultados.Should().OnlyContain(r => r.Exitosa);
@@ -296,7 +282,7 @@ public class PropuestaServiceComiteTests
             .Where(p => p.PreIdPropuesta == primera.PreIdPropuesta || p.PreIdPropuesta == segunda.PreIdPropuesta)
             .ToListAsync();
 
-        actualizadas.Should().OnlyContain(p => p.PrePerIdPersonaRol == miembros[0].PerIdPersonaRol);
+        actualizadas.Should().OnlyContain(p => p.PreDocumentoResponsable == miembros[0].Documento);
     }
 
     [Fact]

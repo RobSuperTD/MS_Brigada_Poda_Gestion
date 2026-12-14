@@ -24,7 +24,7 @@ public class PuntoTendencia
 /// </summary>
 public class CargaResponsable
 {
-    public long ResponsableId { get; init; }
+    public string ResponsableDocumento { get; init; } = string.Empty;
     public string Responsable { get; init; } = string.Empty;
     public int Propuestas { get; init; }
     public decimal HorasMes { get; init; }

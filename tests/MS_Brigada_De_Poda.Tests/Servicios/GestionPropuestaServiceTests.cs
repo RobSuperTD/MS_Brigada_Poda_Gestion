@@ -22,7 +22,6 @@ public class GestionPropuestaServiceTests : IDisposable
     {
         var ficha = await _h.Db.Propuesta
             .Include(p => p.PreCamCaminoBrigada).Include(p => p.PreCamCaminoLider).Include(p => p.PreCamCaminoFinal)
-            .Include(p => p.PrePerPersonaRol)
             .SingleAsync(p => p.PreIdRespuestaFormulario == id);
         var eventos = await _h.Db.EventoPropuesta
             .Include(e => e.EvtTieTipoEvento)
@@ -61,7 +60,7 @@ public class GestionPropuestaServiceTests : IDisposable
 
         var p = await Ficha();
         p.F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.EnRevision);
-        p.F.PrePerPersonaRol!.PerIdDocumentoPersona.Should().Be("700001", "empatados en carga, gana el documento menor");
+        p.F.PreDocumentoResponsable.Should().Be("700001", "empatados en carga, gana el documento menor");
         p.F.PreIdDocumentoLider.Should().Be("800001");
         p.F.PreOrigenLider.Should().Be("jerarquia");
         p.F.PreIdDocumentoDecisorBrigada.Should().Be("700001");
@@ -105,9 +104,9 @@ public class GestionPropuestaServiceTests : IDisposable
         await _h.CrearServicio().RegistrarDecisionBrigadaAsync(2, CaminoCodigo.Eliminar);
         await _h.CrearServicio().RegistrarDecisionBrigadaAsync(3, CaminoCodigo.Eliminar);
 
-        (await Ficha(1)).F.PrePerPersonaRol!.PerIdDocumentoPersona.Should().Be("700001");
-        (await Ficha(2)).F.PrePerPersonaRol!.PerIdDocumentoPersona.Should().Be("700002");
-        (await Ficha(3)).F.PrePerPersonaRol!.PerIdDocumentoPersona.Should().Be("700001", "vuelven a empatar: gana el documento menor");
+        (await Ficha(1)).F.PreDocumentoResponsable.Should().Be("700001");
+        (await Ficha(2)).F.PreDocumentoResponsable.Should().Be("700002");
+        (await Ficha(3)).F.PreDocumentoResponsable.Should().Be("700001", "vuelven a empatar: gana el documento menor");
     }
 
     [Fact]
@@ -115,13 +114,12 @@ public class GestionPropuestaServiceTests : IDisposable
     {
         _h.Miembros.Miembros.Clear();
         await Brigada(CaminoCodigo.Eliminar);
-        (await Ficha()).F.PrePerIdPersonaRol.Should().BeNull();
-        (await Ficha()).F.PrePerPersonaRol.Should().BeNull();
+        (await Ficha()).F.PreDocumentoResponsable.Should().BeNull();
 
         _h.Miembros.Miembros.Add(new BrigadaDePoda.Api.Servicios.Externos.Brigada.MiembroBrigada("700002", "Miembro Dos", null, null, null));
         await Brigada(CaminoCodigo.Simplificar);
 
-        (await Ficha()).F.PrePerPersonaRol!.PerIdDocumentoPersona.Should().Be("700002");
+        (await Ficha()).F.PreDocumentoResponsable.Should().Be("700002");
     }
 
     [Fact]
@@ -132,7 +130,7 @@ public class GestionPropuestaServiceTests : IDisposable
         await _h.CrearServicio().AsignarResponsableAsync(1, "700002");
 
         var p = await Ficha();
-        p.F.PrePerPersonaRol!.PerIdDocumentoPersona.Should().Be("700002");
+        p.F.PreDocumentoResponsable.Should().Be("700002");
         p.Eventos.Count(e => e.EvtTieTipoEvento!.TieTipoEvento == TipoEventoPropuesta.ResponsableAsignado).Should().Be(1);
         p.Eventos.Single(e => e.EvtTieTipoEvento!.TieTipoEvento == TipoEventoPropuesta.ResponsableAsignado)
             .EvtDatos.Should().Contain("reasignacion");
@@ -270,7 +268,7 @@ public class GestionPropuestaServiceTests : IDisposable
         var p = await Ficha();
         p.F.PreIdDocumentoLider.Should().Be("800001");
         p.F.PreOrigenLider.Should().Be("jerarquia");
-        p.F.PrePerPersonaRol.Should().NotBeNull("el responsable se asigna por balanceo");
+        p.F.PreDocumentoResponsable.Should().NotBeNull("el responsable se asigna por balanceo");
         p.Tipos.Should().Equal(
             TipoEventoPropuesta.IngresadaFormulario, TipoEventoPropuesta.ResponsableAsignado,
             TipoEventoPropuesta.LiderAsignado, TipoEventoPropuesta.DecisionLider);

@@ -61,7 +61,8 @@ public class PropuestaServiceFiltrosTests
             new ResolutorOla(contexto.Db, contexto.Reloj),
             identidad.Object,
             organizacion.Object,
-            currentUser.Object);
+            currentUser.Object,
+            new MiembrosFalsos());
 
         return (servicio, contexto);
     }
@@ -125,41 +126,6 @@ public class PropuestaServiceFiltrosTests
         contexto.Db.Proceso.Add(new Proceso { ProProceso = "Producir", ProTipoProceso = "critico" });
         contexto.Db.GrupoDuplicado.Add(new GrupoDuplicado { GruGrupoDuplicado = "D01" });
         await contexto.Db.SaveChangesAsync();
-    }
-
-    /// <summary>Sembra un miembro del Comité y devuelve su id en <c>persona_rol</c>.</summary>
-    private static async Task<long> SembrarMiembroComiteAsync(
-        ContextoEnMemoria contexto,
-        string documento,
-        string nombre)
-    {
-        var rol = await contexto.Db.Rol.FirstOrDefaultAsync(r => r.RolRol == RolComite.MiembroComite);
-        if (rol is null)
-        {
-            rol = new Rol
-            {
-                RolRol = RolComite.MiembroComite,
-                RolLabel = RolComite.MiembroComiteLabel,
-                RolUsuarioCreacion = "test",
-                RolFechaCreacion = DateTime.UtcNow
-            };
-            contexto.Db.Rol.Add(rol);
-            await contexto.Db.SaveChangesAsync();
-        }
-
-        var persona = new PersonaRol
-        {
-            PerRolIdRol = rol.RolIdRol,
-            PerIdDocumentoPersona = documento,
-            PerNombrePersona = nombre,
-            PerUsuarioCreacion = "test",
-            PerFechaCreacion = DateTime.UtcNow
-        };
-
-        contexto.Db.PersonaRol.Add(persona);
-        await contexto.Db.SaveChangesAsync();
-
-        return persona.PerIdPersonaRol;
     }
 
     [Fact]
@@ -294,20 +260,20 @@ public class PropuestaServiceFiltrosTests
         var (servicio, contexto) = CrearServicio();
         await SembrarCatalogos(contexto);
 
-        var ana = await SembrarMiembroComiteAsync(contexto, "1000000313", "Brigada Sintética Ocho");
-        var luis = await SembrarMiembroComiteAsync(contexto, "1000000307", "Brigada Sintética Dos");
+        const string ana = "1000000313";
+        const string luis = "1000000307";
 
         var primera = CrearPropuesta(contexto, "1", "De Ana");
-        primera.PrePerIdPersonaRol = ana;
+        primera.PreDocumentoResponsable = ana;
         var segunda = CrearPropuesta(contexto, "2", "De Luis");
-        segunda.PrePerIdPersonaRol = luis;
+        segunda.PreDocumentoResponsable = luis;
         CrearPropuesta(contexto, "3", "Sin responsable");
         await contexto.Db.SaveChangesAsync();
 
         var (items, total) = await servicio.ListarAsync(new FiltroPropuestas
         {
             Alcance = AlcancePropuesta.Backlog,
-            ResponsableIds = new[] { ana, luis }
+            ResponsableDocumentos = new[] { ana, luis }
         });
 
         total.Should().Be(2);
@@ -320,13 +286,13 @@ public class PropuestaServiceFiltrosTests
         var (servicio, contexto) = CrearServicio(DocumentoComite);
         await SembrarCatalogos(contexto);
 
-        var mia = await SembrarMiembroComiteAsync(contexto, DocumentoComite, "Miembro en sesion");
-        var otra = await SembrarMiembroComiteAsync(contexto, "1000000313", "Brigada Sintética Ocho");
+        const string mia = DocumentoComite;
+        const string otra = "1000000313";
 
         var primera = CrearPropuesta(contexto, "1", "Mia");
-        primera.PrePerIdPersonaRol = mia;
+        primera.PreDocumentoResponsable = mia;
         var segunda = CrearPropuesta(contexto, "2", "De otra");
-        segunda.PrePerIdPersonaRol = otra;
+        segunda.PreDocumentoResponsable = otra;
         await contexto.Db.SaveChangesAsync();
 
         var (items, total) = await servicio.ListarAsync(new FiltroPropuestas

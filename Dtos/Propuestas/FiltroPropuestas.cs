@@ -27,7 +27,7 @@ public class FiltroPropuestas
     public IReadOnlyList<long>? OlaIds { get; init; }
 
     /// <summary>Responsables de Comité (filtro de catálogo múltiple, ids de <c>persona_rol</c>).</summary>
-    public IReadOnlyList<long>? ResponsableIds { get; init; }
+    public IReadOnlyList<string>? ResponsableDocumentos { get; init; }
 
     /// <summary>Grupos de duplicados (filtro de catálogo múltiple).</summary>
     public IReadOnlyList<long>? GrupoDuplicadoIds { get; init; }

@@ -91,10 +91,10 @@ public class ClasificarPropuestaRequest
     public long? ProyectoOrganizacionalId { get; set; }
 
     /// <summary>
-    /// Miembro del Comité responsable de la propuesta (catálogo <c>persona_rol</c>).
+    /// Documento del miembro de la brigada responsable de la propuesta.
     /// Si se omite, se conserva el responsable actual.
     /// </summary>
-    public long? ResponsableId { get; set; }
+    public string? ResponsableDocumento { get; set; }
 
     public string? AnalisisInformacion { get; set; }
 }
@@ -111,9 +111,10 @@ public class CambiarEstadoPropuestaRequest
 /// <summary>Asignación del responsable (miembro del Comité) de una propuesta.</summary>
 public class AsignarResponsableRequest
 {
-    /// <summary>Identificador del miembro del Comité en el catálogo <c>persona_rol</c>.</summary>
+    /// <summary>Documento del miembro de la brigada.</summary>
     [Required]
-    public long ResponsableId { get; set; }
+    [MaxLength(20)]
+    public string ResponsableDocumento { get; set; } = string.Empty;
 }
 
 public class DecisionJefeRequest

@@ -40,9 +40,6 @@ public class PropuestaResponse
     public string? IdeaMejora { get; init; }
     public string? AnalisisInformacion { get; init; }
 
-    /// <summary>Identificador del responsable en el catálogo <c>persona_rol</c>.</summary>
-    public long? ResponsableId { get; init; }
-
     /// <summary>Documento del responsable (referencia lógica a la fuente de identidad).</summary>
     public string? ResponsableDocumento { get; init; }
 
@@ -99,8 +96,8 @@ public class PropuestaJefeResponse
     public string? CriticidadLabel { get; init; }
     public string? IdeaMejora { get; init; }
 
-    /// <summary>Identificador del responsable en el catálogo <c>persona_rol</c>.</summary>
-    public long? ResponsableId { get; init; }
+    /// <summary>Documento del responsable (referencia lógica a la fuente de identidad).</summary>
+    public string? ResponsableDocumento { get; init; }
 
     /// <summary>Nombre legible del responsable (miembro del Comité).</summary>
     public string? Responsable { get; init; }

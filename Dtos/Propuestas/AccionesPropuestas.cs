@@ -30,10 +30,10 @@ public class AccionMasivaRequest
     public string? Estado { get; set; }
 
     /// <summary>
-    /// Miembro del Comité que se asigna como responsable (obligatorio cuando la acción es
-    /// <c>asignar</c>). Se recibe el identificador del catálogo <c>persona_rol</c>.
+    /// Documento del miembro de la brigada que se asigna como responsable (obligatorio cuando la acción es
+    /// <c>asignar</c>).
     /// </summary>
-    public long? ResponsableId { get; set; }
+    public string? ResponsableDocumento { get; set; }
 
     /// <summary>
     /// Clasificación a aplicar a todas las propuestas (obligatorio cuando la acción es

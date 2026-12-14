@@ -282,7 +282,6 @@ public class ConsultaPropuestasService
             .Include(p => p.PreCamCaminoBrigada)
             .Include(p => p.PreCamCaminoLider)
             .Include(p => p.PreCamCaminoFinal)
-            .Include(p => p.PrePerPersonaRol)
             .Include(p => p.PreProProceso)
             .Include(p => p.PreCriCriticidad)
             .Include(p => p.PreGruGrupoDuplicado)
@@ -323,9 +322,9 @@ public class ConsultaPropuestasService
                 ? new LiderResponse(v.Lider.Documento, v.Lider.Nombre, v.Lider.Cargo, v.Lider.Origen, v.Lider.Confirmado)
                 : null,
             LiderNoDisponible = v.Lider.NoDisponible,
-            Responsable = paraLider || f?.PrePerPersonaRol is null
+            Responsable = paraLider || string.IsNullOrEmpty(f?.PreDocumentoResponsable)
                 ? null
-                : new PersonaResponse(f.PrePerPersonaRol.PerIdDocumentoPersona, f.PrePerPersonaRol.PerNombrePersona, f.PrePerPersonaRol.PerCargoPersona),
+                : new PersonaResponse(f.PreDocumentoResponsable, f.PreResponsable ?? f.PreDocumentoResponsable, null),
             Proyecto = f?.PrePropuestaProyectos
                 .Where(x => x.PprPryProyecto is not null)
                 .Select(x => new ProyectoResponse(
@@ -407,7 +406,7 @@ public class ConsultaPropuestasService
             .Where(v => Coincide(f.DecisionLider, v.Ficha?.PreCamCaminoLider?.CamCamino))
             .Where(v => Coincide(f.DecisionFinal, v.Ficha?.PreCamCaminoFinal?.CamCamino))
             .Where(v => Coincide(f.Lider, v.Lider.Documento))
-            .Where(v => Coincide(f.Responsable, v.Ficha?.PrePerPersonaRol?.PerIdDocumentoPersona));
+            .Where(v => Coincide(f.Responsable, v.Ficha?.PreDocumentoResponsable));
 
         if (f.Proyecto.Length > 0)
         {

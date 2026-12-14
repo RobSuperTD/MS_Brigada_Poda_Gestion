@@ -23,6 +23,7 @@ namespace MS_Brigada_De_Poda.Tests.Integracion;
 public class ApiFactoryGestion : ApiFactorySinFuncionalidades
 {
     public RespuestasFalsas Respuestas { get; } = new();
+    public MiembrosFalsos Miembros { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -76,11 +77,15 @@ public class ApiFactoryGestion : ApiFactorySinFuncionalidades
 
         Respuestas.Agregar(500, "20000002", "Eliminar");
         Respuestas.Agregar(501, "20000002", "Simplificar - Optimizar");
+        Miembros.Miembros.Add(new BrigadaDePoda.Api.Servicios.Externos.Brigada.MiembroBrigada("700001", "Miembro Uno", "ANALISTA", "AREA", null));
+        Miembros.Miembros.Add(new BrigadaDePoda.Api.Servicios.Externos.Brigada.MiembroBrigada("700002", "Miembro Dos", "JEFE", "AREA", null));
 
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IRespuestaFormularioRepository>();
             services.AddSingleton<IRespuestaFormularioRepository>(Respuestas);
+            services.RemoveAll<BrigadaDePoda.Api.Servicios.Externos.Brigada.IMiembrosBrigadaService>();
+            services.AddSingleton<BrigadaDePoda.Api.Servicios.Externos.Brigada.IMiembrosBrigadaService>(Miembros);
         });
     }
 }
@@ -104,10 +109,6 @@ public class GestionEndpointTests : IAsyncLifetime
         await _factory.InitializeAsync();
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var espejo = new PersonaRolEspejo(db, TimeProvider.System);
-        await espejo.AsegurarAsync(new MiembroBrigada("700001", "Miembro Uno", "ANALISTA", "AREA", null));
-        await espejo.AsegurarAsync(new MiembroBrigada("700002", "Miembro Dos", "JEFE", "AREA", null));
-
         // Tipos semilla, como los deja la migración (la base en memoria no la ejecuta).
         foreach (var (codigo, etiqueta) in new[] { ("organizacional", "Organizacional"), ("brigada", "Brigada") })
         {

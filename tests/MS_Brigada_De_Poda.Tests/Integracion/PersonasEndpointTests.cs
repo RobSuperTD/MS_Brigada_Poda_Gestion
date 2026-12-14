@@ -49,23 +49,14 @@ public class PersonasEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task MiembrosBrigada_DevuelveElCatalogo_YSincronizaElEspejo()
+    public async Task MiembrosBrigada_SinFuenteConfigurada_DevuelveElCatalogoVacio()
     {
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var espejo = new PersonaRolEspejo(db, TimeProvider.System);
-            await espejo.AsegurarAsync(new MiembroBrigada("1000000999", "Miembro Sintético", "CARGO", "AREA", null));
-        }
-
         var respuesta = await Cliente("1000000301").GetAsync("/api/miembros-brigada");
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
         var cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
-        cuerpo.GetProperty("total").GetInt32().Should().Be(1);
-        var miembro = cuerpo.GetProperty("items")[0];
-        miembro.GetProperty("documento").GetString().Should().Be("1000000999");
-        miembro.GetProperty("nombre").GetString().Should().Be("Miembro Sintético");
+        cuerpo.GetProperty("total").GetInt32().Should().Be(0);
+        cuerpo.GetProperty("items").GetArrayLength().Should().Be(0);
     }
 
     [Fact]

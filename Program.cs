@@ -251,10 +251,8 @@ if (string.Equals(builder.Configuration["ExternalServices:MiembrosBrigada"], "sq
 }
 else
 {
-    builder.Services.AddScoped<IMiembrosBrigadaService, MockMiembrosBrigadaService>();
+    builder.Services.AddSingleton<IMiembrosBrigadaService, SinMiembrosBrigadaService>();
 }
-
-builder.Services.AddScoped<PersonaRolEspejo>();
 
 // ---- Gestión de propuestas (tanda 3 §2 y §3.3) ----
 builder.Services.AddScoped<IRegistradorEventos, RegistradorEventos>();

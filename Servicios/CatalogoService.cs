@@ -3,6 +3,7 @@ using BrigadaDePoda.Api.Domain.Entidades;
 using BrigadaDePoda.Api.Domain.Enumeraciones;
 using BrigadaDePoda.Api.Domain.Servicios;
 using BrigadaDePoda.Api.Servicios.Externos;
+using BrigadaDePoda.Api.Servicios.Externos.Brigada;
 using Microsoft.EntityFrameworkCore;
 
 namespace BrigadaDePoda.Api.Servicios;
@@ -18,10 +19,12 @@ public class CatalogoService
 {
     private readonly AppDbContext _db;
     private readonly IOrganizacionService _organizacionService;
+    private readonly IMiembrosBrigadaService _miembros;
 
-    public CatalogoService(AppDbContext db, IOrganizacionService organizacionService)
+    public CatalogoService(AppDbContext db, IOrganizacionService organizacionService, IMiembrosBrigadaService miembros)
     {
         _db = db;
+        _miembros = miembros;
         _organizacionService = organizacionService;
     }
 
@@ -89,21 +92,19 @@ public class CatalogoService
                 .ToListAsync(cancellationToken),
             // Los estados del flujo no viven en una tabla propia: se sirven desde las etiquetas
             // del dominio con el mismo contrato (valor + label) que el resto de catálogos.
-            // Miembros del Comité de Poda: catálogo de personas por rol (persona_rol).
-            // Sirve para las listas desplegables de responsable y para el balanceo de carga.
-            "miembrocomite" => await _db.PersonaRol
-                .Where(p => p.PerEstado && p.PerRol!.RolEstado && p.PerRol.RolRol == RolComite.MiembroComite)
-                .OrderBy(p => p.PerNombrePersona)
-                .Select(p => new
+            // Miembros de la brigada (SuperIdentity): alimentan las listas desplegables de responsable.
+            "miembrocomite" => (await _miembros.ObtenerAsync(cancellationToken))
+                .OrderBy(m => m.Nombre)
+                .Select(m => new
                 {
-                    id = p.PerIdPersonaRol,
-                    valor = p.PerIdDocumentoPersona,
-                    label = p.PerNombrePersona,
-                    descripcion = (string?)p.PerCargoPersona,
-                    cargo = p.PerCargoPersona,
-                    area = p.PerAreaPersona
+                    id = 0,
+                    valor = m.Documento,
+                    label = m.Nombre,
+                    descripcion = m.Cargo,
+                    cargo = m.Cargo,
+                    area = m.Area
                 })
-                .ToListAsync(cancellationToken),
+                .ToList<object>(),
             "estadopropuesta" => Etiquetas.EstadoPropuesta
                 .Select(item => new { id = 0, valor = item.Key, label = item.Value, descripcion = (string?)null })
                 .ToList(),

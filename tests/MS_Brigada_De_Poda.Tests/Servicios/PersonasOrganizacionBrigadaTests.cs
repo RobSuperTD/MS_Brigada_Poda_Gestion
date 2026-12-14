@@ -253,58 +253,10 @@ public class MiembrosBrigadaYEspejoTests
     }
 
     [Fact]
-    public async Task Espejo_CreaYReactivaLosMiembros_YNoBorraAQuienSale()
+    public async Task SinFuente_NoHayMiembros()
     {
-        using var ctx = new ContextoEnMemoria();
-        var espejo = new PersonaRolEspejo(ctx.Db, TimeProvider.System);
+        var miembros = await new SinMiembrosBrigadaService().ObtenerAsync();
 
-        await espejo.SincronizarAsync(new[] { M("1", "Ana"), M("2", "Beto") });
-        (await ctx.Db.PersonaRol.CountAsync(p => p.PerEstado)).Should().Be(2);
-
-        // Beto sale del rol: se inactiva, no se borra (la FK del responsable debe seguir resolviendo).
-        await espejo.SincronizarAsync(new[] { M("1", "Ana Actualizada") });
-        var beto = await ctx.Db.PersonaRol.SingleAsync(p => p.PerIdDocumentoPersona == "2");
-        beto.PerEstado.Should().BeFalse();
-        (await ctx.Db.PersonaRol.SingleAsync(p => p.PerIdDocumentoPersona == "1")).PerNombrePersona.Should().Be("Ana Actualizada");
-
-        // Vuelve: se reactiva la misma fila.
-        await espejo.SincronizarAsync(new[] { M("1", "Ana"), M("2", "Beto") });
-        (await ctx.Db.PersonaRol.CountAsync()).Should().Be(2);
-        (await ctx.Db.PersonaRol.SingleAsync(p => p.PerIdDocumentoPersona == "2")).PerEstado.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task Espejo_ReusaLaFilaDelRolAnterior_YNoLaInactivaSiEstaEnElCatalogo()
-    {
-        using var ctx = new ContextoEnMemoria();
-        var rolComite = new Rol { RolRol = RolComite.MiembroComite, RolLabel = "Comité", RolUsuarioCreacion = "t", RolFechaCreacion = DateTime.UtcNow };
-        ctx.Db.Rol.Add(rolComite);
-        await ctx.Db.SaveChangesAsync();
-        ctx.Db.PersonaRol.Add(new PersonaRol
-        {
-            PerRolIdRol = rolComite.RolIdRol, PerIdDocumentoPersona = "1", PerNombrePersona = "Ana", PerUsuarioCreacion = "t", PerFechaCreacion = DateTime.UtcNow
-        });
-        await ctx.Db.SaveChangesAsync();
-        var espejo = new PersonaRolEspejo(ctx.Db, TimeProvider.System);
-
-        var persona = await espejo.AsegurarAsync(M("1", "Ana"));
-        await espejo.SincronizarAsync(new[] { M("1", "Ana") });
-
-        (await ctx.Db.PersonaRol.CountAsync()).Should().Be(1, "no se duplica la persona del rol anterior");
-        persona.PerRolIdRol.Should().Be(rolComite.RolIdRol);
-        persona.PerEstado.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task MockMiembros_LeeLaTablaPersonaRol_SoloActivos()
-    {
-        using var ctx = new ContextoEnMemoria();
-        var espejo = new PersonaRolEspejo(ctx.Db, TimeProvider.System);
-        await espejo.SincronizarAsync(new[] { M("1", "Ana"), M("2", "Beto") });
-        await espejo.SincronizarAsync(new[] { M("1", "Ana") });
-
-        var miembros = await new MockMiembrosBrigadaService(ctx.Db).ObtenerAsync();
-
-        miembros.Select(m => m.Documento).Should().Equal("1");
+        miembros.Should().BeEmpty();
     }
 }

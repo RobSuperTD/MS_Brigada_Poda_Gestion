@@ -154,7 +154,7 @@ políticas aceptan el nombre interno, el código o el id (923/924); `/api/me` lo
     "RespuestasFormulario": "mock",   // snowflake
     "PersonasActivas": "mock",        // postgres  (tta_tabla_colaborador, último corte, ACTIVO)
     "Organizacion": "mock",           // sqlserver (VW_ESTRUCTURA_FILTRADA: jefe inmediato)
-    "MiembrosBrigada": "mock",        // sqlserver (DB_GestionRoles: aplicación 58, rol 303)
+    "MiembrosBrigada": "mock",        // mock = sin miembros; sqlserver (DB_GestionRoles: aplicación 58, rol 303)
     "Slack": "mock"                   // real (exige Mensajeria:UrlBase y SuperIdentity:AppToken; si faltan usa el simulado)
   },
 

@@ -6,6 +6,7 @@ using BrigadaDePoda.Api.Dtos.Comunes;
 using BrigadaDePoda.Api.Dtos.Propuestas;
 using BrigadaDePoda.Api.Seguridad;
 using BrigadaDePoda.Api.Servicios.Externos;
+using BrigadaDePoda.Api.Servicios.Externos.Brigada;
 using Microsoft.EntityFrameworkCore;
 
 namespace BrigadaDePoda.Api.Servicios;
@@ -45,6 +46,7 @@ public class PropuestaService
     private readonly IIdentityService _identityService;
     private readonly IOrganizacionService _organizacionService;
     private readonly ICurrentUser _currentUser;
+    private readonly IMiembrosBrigadaService _miembros;
 
     // Catálogos de referencia (tipo de evento, tipo de categoría, estado de la solicitud).
     // Se cachean porque se consultan en cada escritura de la línea de tiempo.
@@ -59,7 +61,8 @@ public class PropuestaService
         ResolutorOla resolutorOla,
         IIdentityService identityService,
         IOrganizacionService organizacionService,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IMiembrosBrigadaService miembros)
     {
         _db = db;
         _calculadoraHoras = calculadoraHoras;
@@ -68,6 +71,7 @@ public class PropuestaService
         _identityService = identityService;
         _organizacionService = organizacionService;
         _currentUser = currentUser;
+        _miembros = miembros;
     }
 
     // ---------------------------------------------------------------- Crear
@@ -197,8 +201,8 @@ public class PropuestaService
             PreCamIdCaminoSugerido = caminoSugerido?.CamIdCamino,
             PreIdeaMejora = request.IdeaMejora,
             PreOlaIdOla = ola?.OlaIdOla,
-            PrePerIdPersonaRol = responsable?.PerIdPersonaRol,
-            PreResponsable = responsable?.PerNombrePersona,
+            PreDocumentoResponsable = responsable?.Documento,
+            PreResponsable = responsable?.Nombre,
             PreEstadoPropuesta = EstadoPropuesta.Nueva,
             PreDatosIncompletos = calculo.DatosIncompletos || request.Borrador,
             PreUsuarioCreacion = documento,
@@ -219,7 +223,7 @@ public class PropuestaService
                 ? "Borrador creado desde el formulario de poda."
                 : responsable is null
                     ? "Propuesta creada desde el formulario de poda."
-                    : $"Propuesta creada desde el formulario de poda. Responsable asignado: {responsable.PerNombrePersona}.",
+                    : $"Propuesta creada desde el formulario de poda. Responsable asignado: {responsable.Nombre}.",
             EvtIdDocumentoActor = documento,
             EvtUsuarioCreacion = documento,
             EvtFechaCreacion = ahora,
@@ -281,7 +285,7 @@ public class PropuestaService
     /// Asigna un miembro del Comité como responsable de la propuesta (acción masiva
     /// «asignar» y reasignación individual).
     /// </summary>
-    public async Task AsignarResponsableAsync(long id, long? responsableId, CancellationToken cancellationToken = default)
+    public async Task AsignarResponsableAsync(long id, string? responsableDocumento, CancellationToken cancellationToken = default)
     {
         var propuesta = await ObtenerAsync(id, cancellationToken);
         if (propuesta is null)
@@ -289,30 +293,25 @@ public class PropuestaService
             throw new ErrorNegocioException("NOT_FOUND", "La propuesta no existe.", 404);
         }
 
-        if (!responsableId.HasValue)
+        if (string.IsNullOrWhiteSpace(responsableDocumento))
         {
             throw new ErrorNegocioException("RESPONSABLE_INVALIDO", "Debe indicar un miembro del Comité.", 422);
         }
 
-        var responsable = await _db.PersonaRol
-            .Include(p => p.PerRol)
-            .FirstOrDefaultAsync(p => p.PerIdPersonaRol == responsableId.Value
-                                     && p.PerEstado
-                                     && p.PerRol!.RolEstado, cancellationToken);
-
+        var responsable = await BuscarMiembroAsync(responsableDocumento, cancellationToken);
         if (responsable is null)
         {
             throw new ErrorNegocioException(
                 "RESPONSABLE_INVALIDO",
-                "El responsable debe ser un miembro activo del Comité de Poda.",
+                "El responsable debe ser un miembro activo de la brigada.",
                 422);
         }
 
         var ahora = DateTime.UtcNow;
         var documento = _currentUser.Documento;
 
-        propuesta.PrePerIdPersonaRol = responsable.PerIdPersonaRol;
-        propuesta.PreResponsable = responsable.PerNombrePersona;
+        propuesta.PreDocumentoResponsable = responsable.Documento;
+        propuesta.PreResponsable = responsable.Nombre;
         propuesta.PreUsuarioModificacion = documento;
         propuesta.PreFechaModificacion = ahora;
 
@@ -320,7 +319,7 @@ public class PropuestaService
         {
             EvtPreIdPropuesta = propuesta.PreIdPropuesta,
             EvtTieIdTipoEvento = await ResolverTipoEventoIdAsync(TipoEventoPropuesta.Clasificacion, cancellationToken),
-            EvtDescripcion = $"El Comité asignó a {responsable.PerNombrePersona} como responsable de la propuesta.",
+            EvtDescripcion = $"El Comité asignó a {responsable.Nombre} como responsable de la propuesta.",
             EvtIdDocumentoActor = documento,
             EvtUsuarioCreacion = documento,
             EvtFechaCreacion = ahora,
@@ -335,12 +334,9 @@ public class PropuestaService
     /// todavía en curso. La carga se mide sobre las propuestas en estados activos
     /// (<c>nueva</c>, <c>revisada</c>, <c>en_progreso</c>).
     /// </summary>
-    private async Task<PersonaRol?> ResolverResponsablePorBalanceoAsync(CancellationToken cancellationToken)
+    private async Task<MiembroBrigada?> ResolverResponsablePorBalanceoAsync(CancellationToken cancellationToken)
     {
-        var miembros = await _db.PersonaRol
-            .Include(p => p.PerRol)
-            .Where(p => p.PerEstado && p.PerRol!.RolEstado && p.PerRol.RolRol == RolComite.MiembroComite)
-            .ToListAsync(cancellationToken);
+        var miembros = await _miembros.ObtenerAsync(cancellationToken);
 
         if (miembros.Count == 0)
         {
@@ -356,17 +352,23 @@ public class PropuestaService
 
         var cargas = await _db.Propuesta
             .Where(p => p.PreEstado
-                        && p.PrePerIdPersonaRol.HasValue
+                        && p.PreDocumentoResponsable != null
                         && estadosActivos.Contains(p.PreEstadoPropuesta))
-            .GroupBy(p => p.PrePerIdPersonaRol!.Value)
-            .Select(g => new { Id = g.Key, Carga = g.Count() })
-            .ToDictionaryAsync(x => x.Id, x => x.Carga, cancellationToken);
+            .GroupBy(p => p.PreDocumentoResponsable!)
+            .Select(g => new { Documento = g.Key, Carga = g.Count() })
+            .ToDictionaryAsync(x => x.Documento, x => x.Carga, cancellationToken);
 
         // Menor carga; a igual carga se resuelve por documento (determinista, sin saltos).
         return miembros
-            .OrderBy(m => cargas.TryGetValue(m.PerIdPersonaRol, out var carga) ? carga : 0)
-            .ThenBy(m => m.PerIdDocumentoPersona, StringComparer.Ordinal)
+            .OrderBy(m => cargas.TryGetValue(m.Documento, out var carga) ? carga : 0)
+            .ThenBy(m => m.Documento, StringComparer.Ordinal)
             .First();
+    }
+
+    private async Task<MiembroBrigada?> BuscarMiembroAsync(string documento, CancellationToken cancellationToken)
+    {
+        var miembros = await _miembros.ObtenerAsync(cancellationToken);
+        return miembros.FirstOrDefault(m => m.Documento == documento.Trim());
     }
 
     // ---------------------------------------------------------------- Consultas
@@ -386,7 +388,6 @@ public class PropuestaService
             .Include(p => p.PreGruGrupoDuplicado)
             .Include(p => p.PreProProceso)
             .Include(p => p.PreOla)
-            .Include(p => p.PrePerPersonaRol)
             .Include(p => p.PrePropuestaHerramientas).ThenInclude(h => h.PreHerHerramienta)
             .Include(p => p.PrePropuestaAfectaciones).ThenInclude(a => a.PreAfeAfectacion)
             .Include(p => p.PrePropuestaCategorias).ThenInclude(c => c.PreCatCategoria)
@@ -571,20 +572,18 @@ public class PropuestaService
                                     && grupos.Contains(p.PreGruIdGrupoDuplicado.Value));
         }
 
-        if (filtro.ResponsableIds is { Count: > 0 })
+        if (filtro.ResponsableDocumentos is { Count: > 0 })
         {
-            var responsables = filtro.ResponsableIds.ToList();
-            query = query.Where(p => p.PrePerIdPersonaRol.HasValue
-                                    && responsables.Contains(p.PrePerIdPersonaRol.Value));
+            var responsables = filtro.ResponsableDocumentos.ToList();
+            query = query.Where(p => p.PreDocumentoResponsable != null
+                                    && responsables.Contains(p.PreDocumentoResponsable));
         }
 
-        // "Solo mis responsables": compara por documento, porque el usuario en sesion puede
-        // tener varias personas_rol asociadas.
+        // "Solo mis propuestas como responsable": compara por documento.
         if (filtro.SoloMiResponsable)
         {
             var documento = _currentUser.Documento;
-            query = query.Where(p => p.PrePerPersonaRol != null
-                                    && p.PrePerPersonaRol.PerIdDocumentoPersona == documento);
+            query = query.Where(p => p.PreDocumentoResponsable == documento);
         }
 
         if (filtro.OlaIds is { Count: > 0 })
@@ -649,7 +648,6 @@ public class PropuestaService
             .Include(p => p.PreGruGrupoDuplicado)
             .Include(p => p.PreProProceso)
             .Include(p => p.PreOla)
-            .Include(p => p.PrePerPersonaRol)
             .Include(p => p.PrePropuestaHerramientas).ThenInclude(h => h.PreHerHerramienta)
             .Include(p => p.PrePropuestaAfectaciones).ThenInclude(a => a.PreAfeAfectacion)
             .Include(p => p.PrePropuestaCategorias).ThenInclude(c => c.PreCatCategoria)
@@ -951,24 +949,19 @@ public class PropuestaService
             propuesta.PreGruIdGrupoDuplicado = grupo?.GruIdGrupoDuplicado;
         }
 
-        if (request.ResponsableId.HasValue)
+        if (!string.IsNullOrWhiteSpace(request.ResponsableDocumento))
         {
-            var responsable = await _db.PersonaRol
-                .Include(p => p.PerRol)
-                .FirstOrDefaultAsync(p => p.PerIdPersonaRol == request.ResponsableId.Value
-                                         && p.PerEstado
-                                         && p.PerRol!.RolEstado, cancellationToken);
-
+            var responsable = await BuscarMiembroAsync(request.ResponsableDocumento, cancellationToken);
             if (responsable is null)
             {
                 throw new ErrorNegocioException(
                     "RESPONSABLE_INVALIDO",
-                    "El responsable debe ser un miembro activo del Comite de Poda.",
+                    "El responsable debe ser un miembro activo de la brigada.",
                     422);
             }
 
-            propuesta.PrePerIdPersonaRol = responsable.PerIdPersonaRol;
-            propuesta.PreResponsable = responsable.PerNombrePersona;
+            propuesta.PreDocumentoResponsable = responsable.Documento;
+            propuesta.PreResponsable = responsable.Nombre;
         }
 
         if (request.AnalisisInformacion is not null)
@@ -1427,7 +1420,7 @@ public class PropuestaService
                         break;
 
                     case AccionMasivaTipo.Asignar:
-                        await AsignarResponsableAsync(id, request.ResponsableId, cancellationToken);
+                        await AsignarResponsableAsync(id, request.ResponsableDocumento, cancellationToken);
                         break;
 
                     default:
@@ -1766,7 +1759,6 @@ public class PropuestaService
             .Include(p => p.PreGruGrupoDuplicado)
             .Include(p => p.PreProProceso)
             .Include(p => p.PreOla)
-            .Include(p => p.PrePerPersonaRol)
             .Include(p => p.PrePropuestaCategorias).ThenInclude(c => c.PreCatCategoria)
             .OrderByDescending(p => p.PreFechaCreacion)
             .Take(maximoFilas)
@@ -1796,7 +1788,7 @@ public class PropuestaService
                 .Select(c => c.PreCatCategoria!.CatLabel)),
             Etiquetas.De(Etiquetas.EstadoPropuesta, p.PreEstadoPropuesta),
             p.PreRequiereAprobacion ? "Sí" : "No",
-            p.PrePerPersonaRol?.PerNombrePersona,
+            p.PreResponsable,
             p.PreOla?.OlaOla,
             p.PreFechaCreacion
         });
@@ -1834,7 +1826,7 @@ public class PropuestaService
                 p.PreOlaIdOla,
                 p.PreRequiereAprobacion,
                 p.PreGruIdGrupoDuplicado,
-                p.PrePerIdPersonaRol,
+                p.PreDocumentoResponsable,
                 p.PreIdDocumentoCreador,
                 p.PreFechaCreacion
             })
@@ -1897,20 +1889,16 @@ public class PropuestaService
             })
             .ToArray();
 
-        var miembros = await _db.PersonaRol
-            .Where(p => p.PerEstado && p.PerRol!.RolEstado && p.PerRol.RolRol == RolComite.MiembroComite)
-            .OrderBy(p => p.PerNombrePersona)
-            .Select(p => new { p.PerIdPersonaRol, p.PerNombrePersona })
-            .ToListAsync(cancellationToken);
+        var miembros = (await _miembros.ObtenerAsync(cancellationToken)).OrderBy(m => m.Nombre).ToList();
 
         var cargaPorResponsable = miembros
             .Select(miembro => new CargaResponsable
             {
-                ResponsableId = miembro.PerIdPersonaRol,
-                Responsable = miembro.PerNombrePersona,
-                Propuestas = propuestas.Count(x => x.PrePerIdPersonaRol == miembro.PerIdPersonaRol),
+                ResponsableDocumento = miembro.Documento,
+                Responsable = miembro.Nombre,
+                Propuestas = propuestas.Count(x => x.PreDocumentoResponsable == miembro.Documento),
                 HorasMes = propuestas
-                    .Where(x => x.PrePerIdPersonaRol == miembro.PerIdPersonaRol)
+                    .Where(x => x.PreDocumentoResponsable == miembro.Documento)
                     .Sum(x => x.PreValorHorasMesTotal)
             })
             .OrderByDescending(c => c.Propuestas)

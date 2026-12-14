@@ -132,14 +132,12 @@ public class Propuesta
     public string? PreAnalisisInformacion { get; set; }
 
     /// <summary>
-    /// Responsable de la propuesta: un miembro del Comité de Poda (catálogo <c>persona_rol</c>).
-    /// Se asigna automáticamente al crear la propuesta con el método de balanceo.
+    /// Documento del responsable de la propuesta: un miembro de la brigada (SuperIdentity). Es una referencia
+    /// lógica a la fuente de identidad, sin FK; el nombre se guarda en <see cref="PreResponsable"/>.
     /// </summary>
-    [Column("pre_per_id_persona_rol")]
-    public long? PrePerIdPersonaRol { get; set; }
-
-    [ForeignKey("PrePerIdPersonaRol")]
-    public PersonaRol? PrePerPersonaRol { get; set; }
+    [MaxLength(20)]
+    [Column("pre_documento_responsable")]
+    public string? PreDocumentoResponsable { get; set; }
 
     /// <summary>
     /// Texto histórico de la acción a tomar. La funcionalidad se retiró (RF-08): la columna se
@@ -151,7 +149,7 @@ public class Propuesta
 
     /// <summary>
     /// Nombre legible del responsable (desnormalizado para reportes y búsquedas). La referencia
-    /// que manda es <see cref="PrePerIdPersonaRol"/>.
+    /// que manda es <see cref="PreDocumentoResponsable"/>.
     /// </summary>
     [MaxLength(200)]
     [Column("pre_responsable")]

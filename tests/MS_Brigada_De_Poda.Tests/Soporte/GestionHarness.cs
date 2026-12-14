@@ -163,7 +163,6 @@ public sealed class GestionHarness : IDisposable
             resolutor,
             Personas,
             Miembros,
-            new PersonaRolEspejo(Db, Reloj),
             eventos,
             notificador ?? Notificador,
             Usuario,

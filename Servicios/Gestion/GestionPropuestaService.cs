@@ -37,7 +37,6 @@ public class GestionPropuestaService
     private readonly ResolutorLider _resolutorLider;
     private readonly IPersonaActivaService _personas;
     private readonly IMiembrosBrigadaService _brigada;
-    private readonly PersonaRolEspejo _espejo;
     private readonly IRegistradorEventos _eventos;
     private readonly INotificadorPropuestas _notificador;
     private readonly ICurrentUser _usuario;
@@ -56,7 +55,6 @@ public class GestionPropuestaService
         ResolutorLider resolutorLider,
         IPersonaActivaService personas,
         IMiembrosBrigadaService brigada,
-        PersonaRolEspejo espejo,
         IRegistradorEventos eventos,
         INotificadorPropuestas notificador,
         ICurrentUser usuario,
@@ -69,7 +67,6 @@ public class GestionPropuestaService
         _resolutorLider = resolutorLider;
         _personas = personas;
         _brigada = brigada;
-        _espejo = espejo;
         _eventos = eventos;
         _notificador = notificador;
         _usuario = usuario;
@@ -552,7 +549,7 @@ public class GestionPropuestaService
         }
 
         // R-RESP-01: responsable por balanceo, si falta y la acción no lo fija.
-        if (ficha.PrePerIdPersonaRol is null && ficha.PrePerPersonaRol is null && !opciones.ResponsableFijo)
+        if (string.IsNullOrEmpty(ficha.PreDocumentoResponsable) && !opciones.ResponsableFijo)
         {
             var elegido = await ElegirResponsablePorBalanceoAsync(ct);
             if (elegido is not null)
@@ -595,8 +592,8 @@ public class GestionPropuestaService
 
         var cargas = await _db.Propuesta
             .Where(p => p.PreEstado && p.PreIdRespuestaFormulario != null
-                        && p.PrePerPersonaRol != null && EstadosActivos.Contains(p.PreEstadoPropuesta))
-            .GroupBy(p => p.PrePerPersonaRol!.PerIdDocumentoPersona)
+                        && p.PreDocumentoResponsable != null && EstadosActivos.Contains(p.PreEstadoPropuesta))
+            .GroupBy(p => p.PreDocumentoResponsable!)
             .Select(g => new { Documento = g.Key, Cantidad = g.Count() })
             .ToDictionaryAsync(x => x.Documento, x => x.Cantidad, ct);
 
@@ -620,8 +617,7 @@ public class GestionPropuestaService
         var anteriorDocumento = DocumentoResponsable(ficha);
         var anteriorNombre = ficha.PreResponsable;
 
-        var persona = await _espejo.AsegurarAsync(miembro, ct, guardar: false);
-        ficha.PrePerPersonaRol = persona;
+        ficha.PreDocumentoResponsable = miembro.Documento;
         ficha.PreResponsable = miembro.Nombre;
         Auditar(ficha);
 
@@ -723,7 +719,6 @@ public class GestionPropuestaService
             .Include(p => p.PreCamCaminoBrigada)
             .Include(p => p.PreCamCaminoLider)
             .Include(p => p.PreCamCaminoFinal)
-            .Include(p => p.PrePerPersonaRol)
             .FirstOrDefaultAsync(p => p.PreIdRespuestaFormulario == id && p.PreEstado, ct);
 
         return new ContextoGestion { Contenido = contenido, Ficha = ficha };
@@ -801,7 +796,7 @@ public class GestionPropuestaService
 
     internal static string? CodigoDe(Camino? camino) => camino?.CamCamino;
 
-    internal static string? DocumentoResponsable(Propuesta ficha) => ficha.PrePerPersonaRol?.PerIdDocumentoPersona;
+    internal static string? DocumentoResponsable(Propuesta ficha) => ficha.PreDocumentoResponsable;
 
     private static void ValidarDecision(string? camino)
     {

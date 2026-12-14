@@ -14,13 +14,11 @@ public class PersonasController : ControllerBase
 {
     private readonly IPersonaActivaService _personas;
     private readonly IMiembrosBrigadaService _miembros;
-    private readonly PersonaRolEspejo _espejo;
 
-    public PersonasController(IPersonaActivaService personas, IMiembrosBrigadaService miembros, PersonaRolEspejo espejo)
+    public PersonasController(IPersonaActivaService personas, IMiembrosBrigadaService miembros)
     {
         _personas = personas;
         _miembros = miembros;
-        _espejo = espejo;
     }
 
     /// <summary>
@@ -39,15 +37,13 @@ public class PersonasController : ControllerBase
     }
 
     /// <summary>
-    /// Catálogo de miembros de la brigada (rol «Miembro de brigada» de SuperIdentity). Mantiene al día el
-    /// espejo <c>persona_rol</c>.
+    /// Catálogo de miembros de la brigada (rol «Miembro de brigada» de SuperIdentity).
     /// </summary>
     [HttpGet("miembros-brigada")]
     [Authorize(Policy = Permisos.PropuestaGestionar)]
     public async Task<ActionResult<object>> MiembrosBrigada(CancellationToken cancellationToken = default)
     {
         var miembros = await _miembros.ObtenerAsync(cancellationToken);
-        await _espejo.SincronizarAsync(miembros, cancellationToken);
 
         return Ok(new
         {

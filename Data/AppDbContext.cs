@@ -35,8 +35,6 @@ public class AppDbContext : DbContext
     public DbSet<OlaPoblacion> OlaPoblacion => Set<OlaPoblacion>();
     public DbSet<Parametro> Parametro => Set<Parametro>();
     public DbSet<Regla> Regla => Set<Regla>();
-    public DbSet<Rol> Rol => Set<Rol>();
-    public DbSet<PersonaRol> PersonaRol => Set<PersonaRol>();
     public DbSet<TipoProyecto> TipoProyecto => Set<TipoProyecto>();
     public DbSet<Proyecto> Proyecto => Set<Proyecto>();
     public DbSet<PropuestaProyecto> PropuestaProyecto => Set<PropuestaProyecto>();

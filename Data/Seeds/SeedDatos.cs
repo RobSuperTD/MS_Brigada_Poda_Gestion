@@ -19,37 +19,11 @@ public static class SeedDatos
         await TiposAsync(db);
         await CatalogoAsync(db);
         await ParametrosAsync(db);
-        await RolesAsync(db);
         await GestionAsync(db);
 
         if (incluirDemo)
         {
             await DemoAsync(db);
-        }
-    }
-
-    /// <summary>
-    /// Roles de negocio. <b>No se siembran personas</b> (este código se versiona y no debe llevar datos de personas
-    /// reales ni inventadas): los miembros de la brigada salen de SuperIdentity (rol «Miembro de brigada») y
-    /// <c>persona_rol</c> solo los refleja. La tabla alimenta las listas de responsable y el balanceo de carga,
-    /// **no** la autorización.
-    /// </summary>
-    private static async Task RolesAsync(AppDbContext db)
-    {
-        // Se comprueba por código: la migración de la tanda 3 ya inserta `miembro_brigada`, así que la
-        // tabla puede no estar vacía sin tener todavía `miembro_comite`.
-        if (!await db.Rol.AnyAsync(r => r.RolRol == RolComite.MiembroComite))
-        {
-            db.Rol.Add(new Rol
-            {
-                RolRol = RolComite.MiembroComite,
-                RolLabel = RolComite.MiembroComiteLabel,
-                RolDescripcionRol = "Persona que integra el Comité de Poda y puede clasificar propuestas.",
-                RolUsuarioCreacion = "seed",
-                RolFechaCreacion = DateTime.UtcNow
-            });
-
-            await db.SaveChangesAsync();
         }
     }
 
@@ -78,18 +52,6 @@ public static class SeedDatos
                 TieVisibleParaLider = tipo.VisibleParaLider,
                 TieUsuarioCreacion = "seed",
                 TieFechaCreacion = ahora
-            });
-        }
-
-        if (!await db.Rol.AnyAsync(r => r.RolRol == RolComite.MiembroBrigada))
-        {
-            db.Rol.Add(new Rol
-            {
-                RolRol = RolComite.MiembroBrigada,
-                RolLabel = RolComite.MiembroBrigadaLabel,
-                RolDescripcionRol = "Persona que integra la Brigada de Poda (sinónimo de miembro_comite).",
-                RolUsuarioCreacion = "seed",
-                RolFechaCreacion = ahora
             });
         }
 
