@@ -182,7 +182,9 @@ var postgresConnectionString = builder.Configuration.GetConnectionString("Defaul
 if (!string.IsNullOrWhiteSpace(postgresConnectionString))
 {
     builder.Services.AddDbContext<AppDbContext>(options =>
-        options.UseNpgsql(postgresConnectionString));
+        options.UseNpgsql(
+            postgresConnectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", AppDbContext.Esquema)));
 }
 
 builder.Services.AddSingleton(TimeProvider.System);
@@ -357,22 +359,24 @@ if (autenticacionActiva)
 app.MapControllers();
 
 // ---------------------------------------------------------------------------
-// Migraciones y seeders (solo en ambientes de desarrollo: en produccion se aplican
-// con `dotnet ef database update` en el pipeline de despliegue).
+// Migraciones y seeders (ver más abajo qué corre en cada ambiente).
 // ---------------------------------------------------------------------------
-if (app.Environment.IsDevelopment() && app.Configuration.GetValue("Seed:EjecutarAlIniciar", true))
+// Las semillas (catálogos y parámetros) son idempotentes y solo escriben datos: se ejecutan por defecto en desarrollo y,
+// fuera de él, solo si `Seed:EjecutarAlIniciar=true` (el esquema lo crea el DBA con Database/dba/01_brigada_poda_gestion.sql,
+// de modo que el usuario de la aplicación solo necesita leer y escribir). Las migraciones se aplican solo en desarrollo.
+if (app.Configuration.GetValue("Seed:EjecutarAlIniciar", app.Environment.IsDevelopment()))
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
 
     // Las pruebas de integracion usan el proveedor en memoria, que no admite migraciones.
-    if (db.Database.IsRelational())
+    if (app.Environment.IsDevelopment() && db.Database.IsRelational())
     {
         await db.Database.MigrateAsync();
     }
 
-    var incluirDemo = app.Configuration.GetValue("Seed:EjecutarDemo", true);
+    var incluirDemo = app.Configuration.GetValue("Seed:EjecutarDemo", app.Environment.IsDevelopment());
     await SeedDatos.AplicarAsync(db, incluirDemo);
 
     logger.LogInformation("Base de datos migrada y seeders aplicados. Demo: {Demo}", incluirDemo);

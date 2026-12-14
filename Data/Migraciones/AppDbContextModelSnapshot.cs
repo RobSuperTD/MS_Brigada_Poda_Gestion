@@ -17,6 +17,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("brigada_poda_gestion")
                 .HasAnnotation("ProductVersion", "8.0.11")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -80,7 +81,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "AfeAfectacion" }, "ix_afectacion_nombre")
                         .IsUnique();
 
-                    b.ToTable("afectacion");
+                    b.ToTable("afectacion", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Camino", b =>
@@ -147,7 +148,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "CamTipoCamino", "CamCamino" }, "ix_camino_nombre")
                         .IsUnique();
 
-                    b.ToTable("camino");
+                    b.ToTable("camino", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Categoria", b =>
@@ -214,7 +215,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "CatCategoria" }, "ix_categoria_nombre")
                         .IsUnique();
 
-                    b.ToTable("categoria");
+                    b.ToTable("categoria", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Control", b =>
@@ -275,7 +276,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "ConControl" }, "ix_control_nombre")
                         .IsUnique();
 
-                    b.ToTable("control");
+                    b.ToTable("control", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Criticidad", b =>
@@ -340,7 +341,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "CriCriticidad" }, "ix_criticidad_nombre")
                         .IsUnique();
 
-                    b.ToTable("criticidad");
+                    b.ToTable("criticidad", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.DecisionJefe", b =>
@@ -414,7 +415,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasIndex(new[] { "DecPreIdPropuesta" }, "ix_decision_jefe_propuesta");
 
-                    b.ToTable("decision_jefe");
+                    b.ToTable("decision_jefe", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.EstadoSolicitudAprobacion", b =>
@@ -475,7 +476,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "EstEstadoSolicitudAprobacion" }, "ix_estado_solicitud_aprobacion_codigo")
                         .IsUnique();
 
-                    b.ToTable("estado_solicitud_aprobacion");
+                    b.ToTable("estado_solicitud_aprobacion", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.EventoPropuesta", b =>
@@ -582,7 +583,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasIndex(new[] { "EvtPreIdPropuesta" }, "ix_evento_propuesta_propuesta");
 
-                    b.ToTable("evento_propuesta");
+                    b.ToTable("evento_propuesta", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Frecuencia", b =>
@@ -643,7 +644,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "FreFrecuencia" }, "ix_frecuencia_nombre")
                         .IsUnique();
 
-                    b.ToTable("frecuencia");
+                    b.ToTable("frecuencia", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.GrupoDuplicado", b =>
@@ -704,7 +705,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "GruGrupoDuplicado" }, "ix_grupo_duplicado_nombre")
                         .IsUnique();
 
-                    b.ToTable("grupo_duplicado");
+                    b.ToTable("grupo_duplicado", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Herramienta", b =>
@@ -765,7 +766,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "HerHerramienta" }, "ix_herramienta_nombre")
                         .IsUnique();
 
-                    b.ToTable("herramienta");
+                    b.ToTable("herramienta", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Nivel", b =>
@@ -826,7 +827,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "NivNivel" }, "ix_nivel_nombre")
                         .IsUnique();
 
-                    b.ToTable("nivel");
+                    b.ToTable("nivel", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Ola", b =>
@@ -902,7 +903,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasIndex(new[] { "OlaEstadoOla" }, "ix_ola_estado");
 
-                    b.ToTable("ola");
+                    b.ToTable("ola", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.OlaPoblacion", b =>
@@ -961,7 +962,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasIndex(new[] { "OlaOlaIdOla" }, "ix_ola_poblacion_ola");
 
-                    b.ToTable("ola_poblacion");
+                    b.ToTable("ola_poblacion", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Parametro", b =>
@@ -1020,7 +1021,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "ParParametro" }, "ix_parametro_nombre")
                         .IsUnique();
 
-                    b.ToTable("parametro");
+                    b.ToTable("parametro", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Proceso", b =>
@@ -1086,7 +1087,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "ProProceso" }, "ix_proceso_nombre")
                         .IsUnique();
 
-                    b.ToTable("proceso");
+                    b.ToTable("proceso", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Propuesta", b =>
@@ -1391,7 +1392,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasIndex(new[] { "PreRequiereAprobacion" }, "ix_propuesta_requiere_aprobacion");
 
-                    b.ToTable("propuesta", t =>
+                    b.ToTable("propuesta", "brigada_poda_gestion", t =>
                         {
                             t.HasCheckConstraint("ck_propuesta_estado_propuesta", "pre_estado_propuesta IN ('nueva','revisada','en_progreso','ejecutada','en_revision','en_proceso','cerrada')");
                         });
@@ -1452,7 +1453,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasIndex(new[] { "PrePreIdPropuesta" }, "ix_propuesta_afectacion_propuesta");
 
-                    b.ToTable("propuesta_afectacion");
+                    b.ToTable("propuesta_afectacion", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.PropuestaCategoria", b =>
@@ -1505,7 +1506,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasIndex(new[] { "PrePreIdPropuesta" }, "ix_propuesta_categoria_propuesta");
 
-                    b.ToTable("propuesta_categoria");
+                    b.ToTable("propuesta_categoria", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.PropuestaHerramienta", b =>
@@ -1558,7 +1559,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasIndex(new[] { "PrePreIdPropuesta" }, "ix_propuesta_herramienta_propuesta");
 
-                    b.ToTable("propuesta_herramienta");
+                    b.ToTable("propuesta_herramienta", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.PropuestaProyecto", b =>
@@ -1616,7 +1617,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasIndex(new[] { "PprPryIdProyecto" }, "ix_propuesta_proyecto_proyecto");
 
-                    b.ToTable("propuesta_proyecto");
+                    b.ToTable("propuesta_proyecto", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Proyecto", b =>
@@ -1679,7 +1680,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasIndex(new[] { "PryTipIdTipoProyecto" }, "ix_proyecto_tipo");
 
-                    b.ToTable("proyecto");
+                    b.ToTable("proyecto", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Regla", b =>
@@ -1746,7 +1747,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasIndex(new[] { "RegTipoRegla" }, "ix_regla_tipo");
 
-                    b.ToTable("regla");
+                    b.ToTable("regla", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Seguimiento", b =>
@@ -1836,7 +1837,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasIndex(new[] { "SegPryProyectoId" }, "ix_seguimiento_proyecto");
 
-                    b.ToTable("seguimiento", t =>
+                    b.ToTable("seguimiento", "brigada_poda_gestion", t =>
                         {
                             t.HasCheckConstraint("ck_seguimiento_estado", "seg_estado_seguimiento IN ('programado','realizado','cancelado')");
 
@@ -1913,7 +1914,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasIndex(new[] { "SolPreIdPropuesta" }, "ix_solicitud_aprobacion_propuesta");
 
-                    b.ToTable("solicitud_aprobacion");
+                    b.ToTable("solicitud_aprobacion", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.TipoCategoria", b =>
@@ -1974,7 +1975,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "TicTipoCategoria" }, "ix_tipo_categoria_codigo")
                         .IsUnique();
 
-                    b.ToTable("tipo_categoria");
+                    b.ToTable("tipo_categoria", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.TipoEvento", b =>
@@ -2039,7 +2040,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "TieTipoEvento" }, "ix_tipo_evento_codigo")
                         .IsUnique();
 
-                    b.ToTable("tipo_evento");
+                    b.ToTable("tipo_evento", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.TipoProyecto", b =>
@@ -2099,7 +2100,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "TipTipoProyecto" }, "ix_tipo_proyecto_codigo")
                         .IsUnique();
 
-                    b.ToTable("tipo_proyecto");
+                    b.ToTable("tipo_proyecto", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.TipoSituacion", b =>
@@ -2160,7 +2161,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasIndex(new[] { "SitTipoSituacion" }, "ix_tipo_situacion_nombre")
                         .IsUnique();
 
-                    b.ToTable("tipo_situacion");
+                    b.ToTable("tipo_situacion", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Categoria", b =>

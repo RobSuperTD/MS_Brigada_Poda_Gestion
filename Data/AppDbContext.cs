@@ -5,6 +5,12 @@ namespace BrigadaDePoda.Api.Data;
 
 public class AppDbContext : DbContext
 {
+    /// <summary>
+    /// Schema de PostgreSQL de la aplicación (incluida la tabla de historial de migraciones). Es propio de esta
+    /// app para no chocar con otros schemas de la misma base; todo el SQL a mano de las migraciones lo califica.
+    /// </summary>
+    public const string Esquema = "brigada_poda_gestion";
+
     public AppDbContext(DbContextOptions<AppDbContext> options)
         : base(options)
     {
@@ -43,6 +49,8 @@ public class AppDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.HasDefaultSchema(Esquema);
 
         // El borrado físico está prohibido por el Gobierno de Datos: toda entidad
         // se da de baja con *_estado = false.

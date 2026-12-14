@@ -48,7 +48,8 @@ MS_Brigada_De_Poda/
 
 ## Base de datos y nomenclatura
 
-Esquema conforme al **Gobierno de Datos** (`db_brigada_poda`, esquema `public`):
+Esquema conforme al **Gobierno de Datos**. Todas las tablas (y el historial de migraciones) viven en el schema propio
+**`brigada_poda_gestion`** (`AppDbContext.Esquema`), nunca en `public`, para no chocar con otros schemas de la base:
 
 - Tablas `snake_case` en **singular** y sin tildes: `propuesta`, `evento_propuesta`, `decision_jefe`.
 - Campos con prefijo de 3 letras derivado del nombre de la tabla: `pre_id_propuesta`, `evt_id_evento`,
@@ -72,8 +73,20 @@ Al arrancar en `Development` la API ejecuta `MigrateAsync()` y los **seeders**
 (catálogos, parámetros y datos demo). Se controlan con:
 
 ```jsonc
-"Seed": { "EjecutarAlIniciar": true, "EjecutarDemo": true }
+"Seed": { "EjecutarAlIniciar": true, "EjecutarDemo": true }   // por defecto: true solo en Development
 ```
+
+### Despliegue con DBA (producción)
+
+El usuario de la aplicación (`usr_mantenimiento`) solo **lee y escribe** datos; no crea objetos. El DBA crea el schema, las
+tablas, el trigger de la línea de tiempo y los permisos con **`Database/dba/01_brigada_poda_gestion.sql`** (se ejecuta una
+vez, con el rol dueño, sobre la base de la aplicación; también registra la migración en
+`brigada_poda_gestion."__EFMigrationsHistory"`). Permisos: `SELECT, INSERT, UPDATE` (sin `DELETE`: el Gobierno de Datos
+prohíbe el borrado físico). Fuera de `Development` la API no migra; con `Seed:EjecutarAlIniciar=true` y
+`Seed:EjecutarDemo=false` carga los catálogos (idempotente) con ese mismo usuario.
+
+Si cambia el modelo, se agrega una migración (`dotnet ef migrations add <Nombre>`) y se regenera el script del DBA con
+`dotnet ef migrations script <migración_anterior> <nueva>` (para una base nueva: `dotnet ef migrations script 0 <última>`).
 
 ### Autenticación real con SuperIdentity en desarrollo
 
