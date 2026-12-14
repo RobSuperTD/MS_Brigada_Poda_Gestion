@@ -76,7 +76,7 @@ public sealed class RegistradorEventos : IRegistradorEventos
             EvtVisibleParaJefe = false,
             EvtVisibleParaLider = CatalogoEventos.VisibleParaLider(e.Tipo),
             EvtIdOperacion = e.Operacion,
-            EvtFechaEvento = e.FechaEvento ?? ahora,
+            EvtFechaEvento = EnUtc(e.FechaEvento ?? ahora),
             EvtUsuarioCreacion = e.Sistema ? "sistema" : (NuloSiVacio(_usuario.Documento) ?? "sistema"),
             EvtFechaCreacion = ahora
         });
@@ -112,6 +112,15 @@ public sealed class RegistradorEventos : IRegistradorEventos
         _tipos[codigo] = tipo;
         return tipo;
     }
+
+    /// <summary>PostgreSQL (<c>timestamptz</c>) solo acepta UTC: una fecha sin zona se toma como UTC.</summary>
+    internal static DateTime EnUtc(DateTime fecha)
+        => fecha.Kind switch
+        {
+            DateTimeKind.Utc => fecha,
+            DateTimeKind.Local => fecha.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(fecha, DateTimeKind.Utc)
+        };
 
     private static string? NuloSiVacio(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto;
 }

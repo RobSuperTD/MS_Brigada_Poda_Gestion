@@ -40,7 +40,9 @@ public static class SeedDatos
     /// </summary>
     private static async Task RolesAsync(AppDbContext db)
     {
-        if (!await db.Rol.AnyAsync())
+        // Se comprueba por código: la migración de la tanda 3 ya inserta `miembro_brigada`, así que la
+        // tabla puede no estar vacía sin tener todavía `miembro_comite`.
+        if (!await db.Rol.AnyAsync(r => r.RolRol == RolComite.MiembroComite))
         {
             db.Rol.Add(new Rol
             {

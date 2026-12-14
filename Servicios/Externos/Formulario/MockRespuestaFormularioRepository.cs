@@ -47,8 +47,8 @@ public sealed class MockRespuestaFormularioRepository : IRespuestaFormularioRepo
             => new()
             {
                 Id = id,
-                FechaInicio = new DateTime(2026, 11, 10, 8, 0, 0).AddDays(id % 20),
-                FechaFinalizacion = new DateTime(2026, 11, 10, 8, 12, 0).AddDays(id % 20),
+                FechaInicio = new DateTime(2026, 11, 10, 8, 0, 0, DateTimeKind.Utc).AddDays(id % 20),
+                FechaFinalizacion = new DateTime(2026, 11, 10, 8, 12, 0, DateTimeKind.Utc).AddDays(id % 20),
                 Colaborador = nombre,
                 IdColaborador = cedula,
                 Actividad = actividad,

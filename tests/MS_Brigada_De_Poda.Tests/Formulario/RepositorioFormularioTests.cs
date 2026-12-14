@@ -87,7 +87,9 @@ public class RepositorioFormularioTests
         primera.Frecuencia.Should().Be("Cada mes");
         primera.VecesMes.Should().Be(2m);
         primera.Personas.Should().Be(1m, "un NUMBER entero también se convierte a decimal");
-        primera.FechaFinalizacion.Should().Be(new DateTime(2026, 11, 1));
+        primera.FechaFinalizacion.Should().Be(new DateTime(2026, 11, 1, 5, 0, 0, DateTimeKind.Utc),
+            "la hora de Colombia (UTC-5) se convierte a UTC al leer");
+        primera.FechaFinalizacion!.Value.Kind.Should().Be(DateTimeKind.Utc);
     }
 
     [Fact]
@@ -201,6 +203,19 @@ public class RepositorioFormularioTests
     {
         (await _repositorio.ObtenerPorIdAsync(2))!.Actividad.Should().Be("Actividad 2");
         (await _repositorio.ObtenerPorIdAsync(99)).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(2026, 11, 20, 9, 30, 14, 30)]
+    [InlineData(2026, 12, 31, 22, 0, 3, 0)]
+    public void ColombiaAUtc_SumaCincoHoras_YMarcaLaFechaComoUtc(int a, int m, int d, int h, int mi, int hUtc, int miUtc)
+    {
+        var utc = SnowflakeRespuestaFormularioRepository.ColombiaAUtc(new DateTime(a, m, d, h, mi, 0))!.Value;
+
+        utc.Kind.Should().Be(DateTimeKind.Utc);
+        utc.Hour.Should().Be(hUtc);
+        utc.Minute.Should().Be(miUtc);
+        SnowflakeRespuestaFormularioRepository.ColombiaAUtc(null).Should().BeNull();
     }
 
     [Fact]

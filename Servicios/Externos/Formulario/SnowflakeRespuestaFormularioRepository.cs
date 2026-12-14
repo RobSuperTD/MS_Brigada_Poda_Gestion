@@ -202,13 +202,29 @@ public sealed class SnowflakeRespuestaFormularioRepository : IRespuestaFormulari
         _ => Convert.ToDecimal(valor, CultureInfo.InvariantCulture)
     };
 
-    private static DateTime? Fecha(object? valor) => valor switch
+    /// <summary>Colombia no tiene horario de verano: su desfase con UTC es fijo (-5 h).</summary>
+    private static readonly TimeSpan DesfaseColombia = TimeSpan.FromHours(-5);
+
+    /// <summary>
+    /// Las fechas del formulario son <c>TIMESTAMP_NTZ</c> en <b>hora de Colombia</b> (sin zona). Se convierten
+    /// a UTC al leer: PostgreSQL (<c>timestamptz</c>) y el resto de la app trabajan en UTC.
+    /// </summary>
+    public static DateTime? ColombiaAUtc(object? valor)
     {
-        null => null,
-        DateTime d => d,
-        DateTimeOffset o => o.DateTime,
-        _ => Convert.ToDateTime(valor, CultureInfo.InvariantCulture)
-    };
+        DateTime? local = valor switch
+        {
+            null => null,
+            DateTime d => d,
+            DateTimeOffset o => o.DateTime,
+            _ => Convert.ToDateTime(valor, CultureInfo.InvariantCulture)
+        };
+
+        return local is null
+            ? null
+            : DateTime.SpecifyKind(local.Value - DesfaseColombia, DateTimeKind.Utc);
+    }
+
+    private static DateTime? Fecha(object? valor) => ColombiaAUtc(valor);
 
     private sealed record Estado(InstantaneaRespuestas Instantanea, string Firma, DateTime ProximaConsulta);
 }

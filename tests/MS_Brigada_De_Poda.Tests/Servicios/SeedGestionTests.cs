@@ -74,3 +74,24 @@ public class SeedGestionTests
         ficha.PreConfirmacionPendiente.Should().BeFalse();
     }
 }
+
+public class SeedRolesTests
+{
+    [Fact]
+    public async Task Seed_CreaElRolDelComite_AunqueLaMigracionYaHayaInsertadoMiembroBrigada()
+    {
+        using var ctx = new ContextoEnMemoria();
+        // Estado real tras `dotnet ef database update`: ya existe `miembro_brigada`, falta `miembro_comite`.
+        ctx.Db.Rol.Add(new Rol
+        {
+            RolRol = RolComite.MiembroBrigada, RolLabel = "Brigada", RolUsuarioCreacion = "migracion", RolFechaCreacion = DateTime.UtcNow
+        });
+        await ctx.Db.SaveChangesAsync();
+
+        var accion = () => SeedDatos.AplicarAsync(ctx.Db, incluirDemo: false);
+
+        await accion.Should().NotThrowAsync();
+        (await ctx.Db.Rol.CountAsync(r => r.RolRol == RolComite.MiembroComite)).Should().Be(1);
+        (await ctx.Db.PersonaRol.AnyAsync()).Should().BeTrue("se siembran los miembros del comité");
+    }
+}
