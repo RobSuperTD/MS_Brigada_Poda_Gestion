@@ -102,14 +102,16 @@ builder.Services.AddAuthorization(options =>
     void PorPermiso(string nombre, params string[] aceptados)
         => options.AddPolicy(nombre, policy => policy.RequireAuthenticatedUser().AddRequirements(new PermisoRequirement(aceptados)));
 
-    PorPermiso(Permisos.PropuestaLeerTodas, Permisos.PropuestaLeerTodas, CodigosPermiso.GestionarPropuestasPoda);
-    PorPermiso(Permisos.PropuestaGestionar, Permisos.PropuestaGestionar, CodigosPermiso.GestionarPropuestasPoda);
-    PorPermiso(Permisos.OlaGestionar, Permisos.OlaGestionar, CodigosPermiso.GestionarPropuestasPoda);
-    PorPermiso(Permisos.CatalogoGestionar, Permisos.CatalogoGestionar, CodigosPermiso.GestionarPropuestasPoda);
+    // Se acepta el nombre interno, el código o el id numérico (así llega en el token real de SuperIdentity).
+    PorPermiso(Permisos.PropuestaLeerTodas, Permisos.PropuestaLeerTodas, CodigosPermiso.GestionarPropuestasPoda, CodigosPermiso.IdGestionarPropuestasPoda);
+    PorPermiso(Permisos.PropuestaGestionar, Permisos.PropuestaGestionar, CodigosPermiso.GestionarPropuestasPoda, CodigosPermiso.IdGestionarPropuestasPoda);
+    PorPermiso(Permisos.OlaGestionar, Permisos.OlaGestionar, CodigosPermiso.GestionarPropuestasPoda, CodigosPermiso.IdGestionarPropuestasPoda);
+    PorPermiso(Permisos.CatalogoGestionar, Permisos.CatalogoGestionar, CodigosPermiso.GestionarPropuestasPoda, CodigosPermiso.IdGestionarPropuestasPoda);
 
     // Líder (924). La brigada y el administrador también lo tienen en SuperIdentity; se acepta el 923 por ser superconjunto.
     PorPermiso(Permisos.PropuestaGestionarLider, Permisos.PropuestaGestionarLider,
-        CodigosPermiso.GestionarPropuestasPodaLider, Permisos.PropuestaGestionar, CodigosPermiso.GestionarPropuestasPoda);
+        CodigosPermiso.GestionarPropuestasPodaLider, CodigosPermiso.IdGestionarPropuestasPodaLider,
+        Permisos.PropuestaGestionar, CodigosPermiso.GestionarPropuestasPoda, CodigosPermiso.IdGestionarPropuestasPoda);
 
     // Flujo del jefe (deshabilitado por flag): sigue resolviéndose por la estructura organizacional.
     options.AddPolicy(Permisos.PropuestaLeerEquipo, policy =>

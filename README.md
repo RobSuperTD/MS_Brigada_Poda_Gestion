@@ -80,7 +80,7 @@ Al arrancar en `Development` la API ejecuta `MigrateAsync()` y los **seeders**
 Con `Auth:Proveedor = superidentity` (o sin la clave) la API valida el token de SuperIdentity (JWKS) y las rutas
 `/api/auth/*` son el proxy hacia `MS_SuperIdentity`; la cabecera `X-Usuario-Fake` deja de funcionar. Hacen falta
 `SuperIdentity:Url`, `SuperIdentity:AppToken`, `SuperIdentity:JwksUrl`, `Auth:Issuer` y `Auth:Audience` (debe coincidir con
-el `aud` del token). El frontend debe tener `environment.auth.fake = false` (valor por defecto) para usar el login real.
+el `aud` del token: **`BRIGADA PODA`**, tal como lo emite SuperIdentity; con otro valor toda petición da 401). El frontend debe tener `environment.auth.fake = false` (valor por defecto) para usar el login real.
 Para volver al modo simulado: `Auth:Proveedor = fake` en el backend y `fake: true` en `environment.ts` del frontend.
 
 ### Autenticación simulada (solo Development)
@@ -139,7 +139,8 @@ Errores nuevos: `FUNCIONALIDAD_DESHABILITADA` (404), `DECISION_FINAL_EXISTENTE` 
 Solo por **permisos de SuperIdentity** (aplicación 58), nunca por el nombre del rol: `GESTIONAR_PROPUESTAS_PODA`
 (#923, brigada y administrador → `propuesta.gestionar`) y `GESTIONAR_PROPUESTAS_PODA_LIDER` (#924, todos los roles →
 `propuesta.gestionar_lider`; el 924 no da acceso a ninguna propuesta por sí solo: hay que ser su líder). Se leen del
-claim `permisos`; el nombre real del claim en un token de producción **está sin confirmar** (ver pendientes).
+claim `permisos`. El token real trae **ids numéricos** (`"permisos":[890,924]`, rol `"rol":"Colaborador"`), así que las
+políticas aceptan el nombre interno, el código o el id (923/924); `/api/me` los devuelve como códigos.
 
 ### Configuración (`appsettings*.json`, **nunca se versionan**)
 

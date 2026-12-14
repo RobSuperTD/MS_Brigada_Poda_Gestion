@@ -58,7 +58,20 @@ public class ApiFactoryGestion : ApiFactorySinFuncionalidades
             ["Auth:Fake:Usuarios:8:Documento"] = "30000003",
             ["Auth:Fake:Usuarios:8:Nombre"] = "Solo código 924",
             ["Auth:Fake:Usuarios:8:Rol"] = "COLABORADOR",
-            ["Auth:Fake:Usuarios:8:Permisos:0"] = "GESTIONAR_PROPUESTAS_PODA_LIDER"
+            ["Auth:Fake:Usuarios:8:Permisos:0"] = "GESTIONAR_PROPUESTAS_PODA_LIDER",
+
+            // Como llegan en el token real de SuperIdentity: ids numéricos ("permisos":[890,924]) y rol por nombre.
+            ["Auth:Fake:Usuarios:9:Documento"] = "30000004",
+            ["Auth:Fake:Usuarios:9:Nombre"] = "Colaborador con ids",
+            ["Auth:Fake:Usuarios:9:Rol"] = "Colaborador",
+            ["Auth:Fake:Usuarios:9:Permisos:0"] = "890",
+            ["Auth:Fake:Usuarios:9:Permisos:1"] = "924",
+            ["Auth:Fake:Usuarios:10:Documento"] = "30000005",
+            ["Auth:Fake:Usuarios:10:Nombre"] = "Brigada con ids",
+            ["Auth:Fake:Usuarios:10:Rol"] = "Miembro de brigada",
+            ["Auth:Fake:Usuarios:10:Permisos:0"] = "890",
+            ["Auth:Fake:Usuarios:10:Permisos:1"] = "923",
+            ["Auth:Fake:Usuarios:10:Permisos:2"] = "924"
         }));
 
         Respuestas.Agregar(500, "20000002", "Eliminar");
@@ -333,6 +346,28 @@ public class GestionEndpointTests : IAsyncLifetime
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Cliente(SinPermisoDeLider).GetAsync("/api/propuestas/500")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Cliente(SinPermisoDeLider).GetAsync("/api/seguimientos")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task ElTokenRealTraeIdsNumericos_924AbreLaVistaDeLider_923LaDeBrigada()
+    {
+        const string ColaboradorConIds = "30000004"; // permisos [890, 924]
+        const string BrigadaConIds = "30000005";     // permisos [890, 923, 924]
+
+        (await Cliente(ColaboradorConIds).GetAsync("/api/propuestas?alcance=lider")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Cliente(ColaboradorConIds).GetAsync("/api/propuestas?alcance=backlog")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Cliente(ColaboradorConIds).GetAsync("/api/proyectos")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await Cliente(BrigadaConIds).GetAsync("/api/propuestas?alcance=backlog")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Cliente(BrigadaConIds).PostAsync("/api/propuestas/500/comentarios", Json(new { comentario = "ok" }))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var yo = await Leer(await Cliente(ColaboradorConIds).GetAsync("/api/me"));
+        var permisos = yo.GetProperty("permisos").EnumerateArray().Select(p => p.GetString()).ToList();
+        permisos.Should().Contain("GESTIONAR_PROPUESTAS_PODA_LIDER").And.NotContain("GESTIONAR_PROPUESTAS_PODA");
+        yo.GetProperty("roles").EnumerateArray().Select(r => r.GetString()).Should().Equal("Colaborador");
+
+        var brigada = await Leer(await Cliente(BrigadaConIds).GetAsync("/api/me"));
+        brigada.GetProperty("permisos").EnumerateArray().Select(p => p.GetString()).Should().Contain("GESTIONAR_PROPUESTAS_PODA");
     }
 
     [Fact]

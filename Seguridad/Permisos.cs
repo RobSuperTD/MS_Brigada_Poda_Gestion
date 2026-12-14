@@ -32,6 +32,13 @@ public static class CodigosPermiso
 
     /// <summary>#924: gestión limitada, como líder (todos los roles de la aplicación).</summary>
     public const string GestionarPropuestasPodaLider = "GESTIONAR_PROPUESTAS_PODA_LIDER";
+
+    /// <summary>
+    /// El token de SuperIdentity trae los permisos como <b>ids numéricos</b> (<c>"permisos":[890,924]</c>), no como
+    /// códigos. Estos son los de esta aplicación (verificados en un token real el 2026-12-14).
+    /// </summary>
+    public const string IdGestionarPropuestasPoda = "923";
+    public const string IdGestionarPropuestasPodaLider = "924";
 }
 
 /// <summary>Nombres de los roles de SuperIdentity (informativos: no se autoriza por ellos).</summary>

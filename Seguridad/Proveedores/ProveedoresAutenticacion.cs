@@ -86,6 +86,19 @@ public class ProveedorAutenticacionSuperIdentity : IProveedorAutenticacion
                 IssuerSigningKeyResolver = (_, _, _, _) => resolutorJwks!.GetSigningKeys(),
                 RoleClaimType = "rol"
             };
+
+            // Un 401 sin explicación es imposible de diagnosticar: se registra el motivo (audiencia, firma,
+            // vencimiento…). El mensaje de la excepción nunca incluye el token.
+            options.Events = new JwtBearerEvents
+            {
+                OnAuthenticationFailed = contexto =>
+                {
+                    contexto.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>()
+                        .CreateLogger("Autenticacion")
+                        .LogWarning("Token rechazado ({Tipo}): {Motivo}", contexto.Exception.GetType().Name, contexto.Exception.Message);
+                    return Task.CompletedTask;
+                }
+            };
         });
     }
 
