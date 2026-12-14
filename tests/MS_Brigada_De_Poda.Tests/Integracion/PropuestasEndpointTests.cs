@@ -24,6 +24,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly string _nombreBase = Guid.NewGuid().ToString();
 
+    /// <summary>Valor de todos los flags <c>Funcionalidades:*</c> en esta fábrica.</summary>
+    protected virtual bool FuncionalidadesHabilitadas => true;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
@@ -72,6 +75,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 ["Auth:Fake:Usuarios:3:DocumentoJefe"] = "1000000304",
                 ["Seed:EjecutarAlIniciar"] = "false"
             }));
+
+        // Las pruebas heredadas ejercitan el modo «formulario dentro de la app»: con las funcionalidades
+        // encendidas siguen corriendo sin cambios (R-DESH).
+        builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(
+            BrigadaDePoda.Api.Funcionalidades.Funcionalidad.Todas.ToDictionary(
+                nombre => $"Funcionalidades:{nombre}",
+                _ => (string?)FuncionalidadesHabilitadas.ToString().ToLowerInvariant())));
 
         builder.ConfigureServices(services =>
         {

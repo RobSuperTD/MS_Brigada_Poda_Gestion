@@ -1,5 +1,6 @@
 using BrigadaDePoda.Api.Domain.Enumeraciones;
 using BrigadaDePoda.Api.Domain.Servicios;
+using BrigadaDePoda.Api.Funcionalidades;
 using BrigadaDePoda.Api.Dtos.Comunes;
 using BrigadaDePoda.Api.Dtos.Propuestas;
 using BrigadaDePoda.Api.Seguridad;
@@ -18,13 +19,16 @@ public class PropuestasController : ControllerBase
     private readonly ICurrentUser _currentUser;
     private readonly IIdentityService _identityService;
     private readonly IOrganizacionService _organizacionService;
+    private readonly IFuncionalidades _funcionalidades;
 
     public PropuestasController(
         PropuestaService propuestaService,
         ICurrentUser currentUser,
         IIdentityService identityService,
-        IOrganizacionService organizacionService)
+        IOrganizacionService organizacionService,
+        IFuncionalidades funcionalidades)
     {
+        _funcionalidades = funcionalidades;
         _propuestaService = propuestaService;
         _currentUser = currentUser;
         _identityService = identityService;
@@ -59,6 +63,16 @@ public class PropuestasController : ControllerBase
         [FromQuery] int pageSize = 15,
         CancellationToken cancellationToken = default)
     {
+        // Los alcances heredados dependen de su funcionalidad (R-DESH).
+        if (string.Equals(alcance, AlcancePropuesta.Equipo, StringComparison.OrdinalIgnoreCase))
+        {
+            _funcionalidades.Exigir(Funcionalidad.AprobacionJefe);
+        }
+        else if (string.Equals(alcance, AlcancePropuesta.Mio, StringComparison.OrdinalIgnoreCase))
+        {
+            _funcionalidades.Exigir(Funcionalidad.MisPropuestas);
+        }
+
         var filtro = ConstruirFiltro(
             alcance,
             estado,
@@ -331,7 +345,20 @@ public class PropuestasController : ControllerBase
     public async Task<ActionResult<IEnumerable<ResultadoAccionMasiva>>> AccionesMasivas(
         [FromBody] AccionMasivaRequest request,
         CancellationToken cancellationToken = default)
-        => Ok(await _propuestaService.AccionMasivaAsync(request, cancellationToken));
+    {
+        // Cambiar el estado en bloque y fijar el camino decidido en bloque son funcionalidades apagables.
+        if (string.Equals(request.Accion, AccionMasivaTipo.Estado, StringComparison.OrdinalIgnoreCase))
+        {
+            _funcionalidades.Exigir(Funcionalidad.CambioEstadoManual);
+        }
+
+        if (request.Clasificacion?.CaminoDecididoId.HasValue == true)
+        {
+            _funcionalidades.Exigir(Funcionalidad.CaminoDecidido);
+        }
+
+        return Ok(await _propuestaService.AccionMasivaAsync(request, cancellationToken));
+    }
 
     private static FiltroPropuestas ConstruirFiltro(
         string? alcance,
@@ -494,6 +521,7 @@ public class PropuestasController : ControllerBase
 
     /// <summary>Crea una propuesta desde el formulario de poda.</summary>
     [HttpPost]
+    [RequiereFuncionalidad(Funcionalidad.FormularioPoda)]
     [Authorize(Policy = Seguridad.Permisos.PropuestaCrear)]
     public async Task<ActionResult<object>> Crear(
         [FromBody] CrearPropuestaRequest request,
@@ -505,6 +533,7 @@ public class PropuestasController : ControllerBase
 
     /// <summary>Complementa la propuesta (autor) o la edita (Comité).</summary>
     [HttpPatch("{id}")]
+    [RequiereFuncionalidad(Funcionalidad.EdicionAutor)]
     [Authorize]
     public async Task<IActionResult> Editar(long id, [FromBody] EditarPropuestaRequest request, CancellationToken cancellationToken = default)
     {
@@ -548,12 +577,19 @@ public class PropuestasController : ControllerBase
     [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
     public async Task<IActionResult> Clasificar(long id, [FromBody] ClasificarPropuestaRequest request, CancellationToken cancellationToken = default)
     {
+        // El resto de la clasificación sigue habilitada; solo el camino decidido depende del flag.
+        if (request.CaminoDecididoId.HasValue)
+        {
+            _funcionalidades.Exigir(Funcionalidad.CaminoDecidido);
+        }
+
         await _propuestaService.ClasificarAsync(id, request, cancellationToken);
         return NoContent();
     }
 
     /// <summary>Cambia el estado de la propuesta.</summary>
     [HttpPatch("{id}/estado")]
+    [RequiereFuncionalidad(Funcionalidad.CambioEstadoManual)]
     [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
     public async Task<IActionResult> CambiarEstado(long id, [FromBody] CambiarEstadoPropuestaRequest request, CancellationToken cancellationToken = default)
     {
@@ -572,6 +608,7 @@ public class PropuestasController : ControllerBase
 
     /// <summary>Decisión del jefe inmediato: aprobar o rechazar con justificación obligatoria.</summary>
     [HttpPost("{id}/decision")]
+    [RequiereFuncionalidad(Funcionalidad.AprobacionJefe)]
     [Authorize(Policy = Seguridad.Permisos.PropuestaAprobar)]
     public async Task<IActionResult> Decidir(long id, [FromBody] DecisionJefeRequest request, CancellationToken cancellationToken = default)
     {
@@ -584,6 +621,7 @@ public class PropuestasController : ControllerBase
     /// en su versión anónima (US-JE-01).
     /// </summary>
     [HttpGet("aprobaciones/pendientes")]
+    [RequiereFuncionalidad(Funcionalidad.AprobacionJefe)]
     [Authorize(Policy = Seguridad.Permisos.PropuestaAprobar)]
     public async Task<ActionResult<IEnumerable<object>>> AprobacionesPendientes(
         CancellationToken cancellationToken = default)

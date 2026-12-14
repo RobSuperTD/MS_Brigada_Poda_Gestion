@@ -4,6 +4,7 @@ using BrigadaDePoda.Api.Authentication;
 using BrigadaDePoda.Api.Data;
 using BrigadaDePoda.Api.Data.Seeds;
 using BrigadaDePoda.Api.Domain.Servicios;
+using BrigadaDePoda.Api.Funcionalidades;
 using BrigadaDePoda.Api.Middleware;
 using BrigadaDePoda.Api.Seguridad;
 using BrigadaDePoda.Api.Seguridad.Proveedores;
@@ -168,6 +169,11 @@ if (!string.IsNullOrWhiteSpace(postgresConnectionString))
 }
 
 builder.Services.AddSingleton(TimeProvider.System);
+
+// Funcionalidades apagables (R-DESH): `Funcionalidades:<Nombre>`, apagadas por defecto.
+builder.Services.Configure<OpcionesFuncionalidades>(
+    builder.Configuration.GetSection(OpcionesFuncionalidades.Seccion));
+builder.Services.AddSingleton<IFuncionalidades, FuncionalidadesConfiguradas>();
 
 builder.Services.AddScoped<CalculadoraHoras>(sp =>
 {

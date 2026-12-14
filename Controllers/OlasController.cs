@@ -1,4 +1,5 @@
 using BrigadaDePoda.Api.Dtos.Olas;
+using BrigadaDePoda.Api.Funcionalidades;
 using BrigadaDePoda.Api.Seguridad;
 using BrigadaDePoda.Api.Servicios;
 using Microsoft.AspNetCore.Authorization;
@@ -8,6 +9,7 @@ namespace BrigadaDePoda.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[RequiereFuncionalidad(Funcionalidad.Olas)]
 public class OlasController : ControllerBase
 {
     private readonly OlaService _olaService;
