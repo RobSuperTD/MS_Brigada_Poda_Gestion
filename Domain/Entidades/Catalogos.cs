@@ -9,7 +9,7 @@ namespace BrigadaDePoda.Api.Domain.Entidades;
 // PK <PREFIJO>_id_<TABLA>, descriptor sin NOMBRE_ y bloque de auditoría de 6 campos.
 
 /// <summary>Nivel jerárquico del colaborador en el formulario.</summary>
-[Table("nivel")]
+[Table("bpg_nivel")]
 [Index(nameof(NivNivel), Name = "ix_nivel_nombre", IsUnique = true)]
 public class Nivel
 {
@@ -55,7 +55,7 @@ public class Nivel
 }
 
 /// <summary>Catálogo de procesos organizacionales y su tipo (crítico, soporte, estratégico).</summary>
-[Table("proceso")]
+[Table("bpg_proceso")]
 [Index(nameof(ProProceso), Name = "ix_proceso_nombre", IsUnique = true)]
 public class Proceso
 {
@@ -105,7 +105,7 @@ public class Proceso
 }
 
 /// <summary>Catálogo de herramientas usadas en los procesos.</summary>
-[Table("herramienta")]
+[Table("bpg_herramienta")]
 [Index(nameof(HerHerramienta), Name = "ix_herramienta_nombre", IsUnique = true)]
 public class Herramienta
 {
@@ -151,7 +151,7 @@ public class Herramienta
 }
 
 /// <summary>Caminos sugeridos y caminos decididos por el Comité.</summary>
-[Table("camino")]
+[Table("bpg_camino")]
 [Index(nameof(CamTipoCamino), nameof(CamCamino), Name = "ix_camino_nombre", IsUnique = true)]
 public class Camino
 {
@@ -202,7 +202,7 @@ public class Camino
 }
 
 /// <summary>Macroproyectos, proyectos organizacionales y grupos de actividad.</summary>
-[Table("categoria")]
+[Table("bpg_categoria")]
 [Index(nameof(CatCategoria), Name = "ix_categoria_nombre", IsUnique = true)]
 public class Categoria
 {
@@ -254,7 +254,7 @@ public class Categoria
 }
 
 /// <summary>Catálogo del tipo de situación reportada por el colaborador.</summary>
-[Table("tipo_situacion")]
+[Table("bpg_tipo_situacion")]
 [Index(nameof(SitTipoSituacion), Name = "ix_tipo_situacion_nombre", IsUnique = true)]
 public class TipoSituacion
 {
@@ -300,7 +300,7 @@ public class TipoSituacion
 }
 
 /// <summary>Catálogo de frecuencias; define el factor mensual (parámetros).</summary>
-[Table("frecuencia")]
+[Table("bpg_frecuencia")]
 [Index(nameof(FreFrecuencia), Name = "ix_frecuencia_nombre", IsUnique = true)]
 public class Frecuencia
 {
@@ -346,7 +346,7 @@ public class Frecuencia
 }
 
 /// <summary>Control legal, de calidad o seguridad (sí / no / no sé).</summary>
-[Table("control")]
+[Table("bpg_control")]
 [Index(nameof(ConControl), Name = "ix_control_nombre", IsUnique = true)]
 public class Control
 {
@@ -392,7 +392,7 @@ public class Control
 }
 
 /// <summary>A quién afecta la propuesta.</summary>
-[Table("afectacion")]
+[Table("bpg_afectacion")]
 [Index(nameof(AfeAfectacion), Name = "ix_afectacion_nombre", IsUnique = true)]
 public class Afectacion
 {
@@ -438,7 +438,7 @@ public class Afectacion
 }
 
 /// <summary>Criticidad (baja, media, alta) con el puntaje mínimo que la define.</summary>
-[Table("criticidad")]
+[Table("bpg_criticidad")]
 [Index(nameof(CriCriticidad), Name = "ix_criticidad_nombre", IsUnique = true)]
 public class Criticidad
 {
@@ -487,7 +487,7 @@ public class Criticidad
 }
 
 /// <summary>Grupos de actividades para la deteccion de duplicados.</summary>
-[Table("grupo_duplicado")]
+[Table("bpg_grupo_duplicado")]
 [Index(nameof(GruGrupoDuplicado), Name = "ix_grupo_duplicado_nombre", IsUnique = true)]
 public class GrupoDuplicado
 {

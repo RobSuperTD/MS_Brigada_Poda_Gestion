@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BrigadaDePoda.Api.Domain.Entidades;
 
 /// <summary>Parámetro de cálculo (días hábiles, semanas por mes, horas por jornada).</summary>
-[Table("parametro")]
+[Table("bpg_parametro")]
 [Index(nameof(ParParametro), Name = "ix_parametro_nombre", IsUnique = true)]
 public class Parametro
 {
@@ -48,7 +48,7 @@ public class Parametro
 }
 
 /// <summary>Regla del motor de clasificación (camino por palabras clave, criticidad, etc.).</summary>
-[Table("regla")]
+[Table("bpg_regla")]
 [Index(nameof(RegTipoRegla), Name = "ix_regla_tipo")]
 public class Regla
 {
@@ -66,7 +66,7 @@ public class Regla
     public string? RegValorResultado { get; set; }
 
     [MaxLength(100)]
-    [Column("reg_palabra_clave")]
+    [Column("reg_palabra")]
     public string? RegPalabraClave { get; set; }
 
     [Column("reg_cantidad_prioridad")]

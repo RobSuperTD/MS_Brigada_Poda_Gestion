@@ -9,7 +9,7 @@ namespace BrigadaDePoda.Api.Domain.Entidades;
 /// Propuesta (idea) de poda postulada por un colaborador.
 /// La persona se referencia únicamente por su número de documento (identidad vive fuera de este dominio).
 /// </summary>
-[Table("propuesta")]
+[Table("bpg_propuesta")]
 [Index(nameof(PreIdDocumentoCreador), Name = "ix_propuesta_documento_creador")]
 [Index(nameof(PreOlaIdOla), Name = "ix_propuesta_ola")]
 [Index(nameof(PreEstadoPropuesta), Name = "ix_propuesta_estado_propuesta")]
@@ -33,7 +33,7 @@ public class Propuesta
     public string? PreIdDocumentoCreador { get; set; }
 
     [MaxLength(200)]
-    [Column("pre_nombre_creador")]
+    [Column("pre_creador")]
     public string? PreNombreCreador { get; set; }
 
     // ---------- Clasificación del formulario ----------
@@ -47,7 +47,7 @@ public class Propuesta
     [ForeignKey("PreSitIdTipoSituacion")]
     public TipoSituacion? PreSitTipoSituacion { get; set; }
 
-    [Column("pre_que_pasa")]
+    [Column("pre_descripcion_situacion")]
     public string? PreQuePasa { get; set; }
 
     [Column("pre_fre_id_frecuencia")]
@@ -56,25 +56,25 @@ public class Propuesta
     [ForeignKey("PreFreIdFrecuencia")]
     public Frecuencia? PreFreFrecuencia { get; set; }
 
-    [Column("pre_cantidad_veces", TypeName = "numeric(10,2)")]
+    [Column("pre_cantidad_vez", TypeName = "numeric(10,2)")]
     public decimal? PreCantidadVeces { get; set; }
 
-    [Column("pre_valor_minutos_por_vez", TypeName = "numeric(10,2)")]
+    [Column("pre_valor_minuto_vez", TypeName = "numeric(10,2)")]
     public decimal? PreValorMinutosPorVez { get; set; }
 
-    [Column("pre_cantidad_eventos_al_mes", TypeName = "numeric(10,2)")]
+    [Column("pre_cantidad_evento_mes", TypeName = "numeric(10,2)")]
     public decimal? PreCantidadEventosAlMes { get; set; }
 
-    [Column("pre_cantidad_personas", TypeName = "numeric(10,2)")]
+    [Column("pre_cantidad_persona", TypeName = "numeric(10,2)")]
     public decimal? PreCantidadPersonas { get; set; }
 
     [Column("pre_valor_factor_mensual", TypeName = "numeric(10,4)")]
     public decimal? PreValorFactorMensual { get; set; }
 
-    [Column("pre_valor_horas_mes_total", TypeName = "numeric(14,2)")]
+    [Column("pre_valor_hora_mes_total", TypeName = "numeric(14,2)")]
     public decimal PreValorHorasMesTotal { get; set; }
 
-    [Column("pre_valor_horas_ano_total", TypeName = "numeric(14,2)")]
+    [Column("pre_valor_hora_ano_total", TypeName = "numeric(14,2)")]
     public decimal PreValorHorasAnoTotal { get; set; }
 
     [Column("pre_con_id_control")]
@@ -84,7 +84,7 @@ public class Propuesta
     public Control? PreConControl { get; set; }
 
     [MaxLength(400)]
-    [Column("pre_otras_areas_involucradas")]
+    [Column("pre_otra_area_involucrada")]
     public string? PreOtrasAreasInvolucradas { get; set; }
 
     [Column("pre_cam_id_camino_sugerido")]
@@ -144,7 +144,7 @@ public class Propuesta
     /// conserva por trazabilidad (Gobierno de Datos: nunca se borra), pero ya no se escribe
     /// ni se expone en la API.
     /// </summary>
-    [Column("pre_accion_a_tomar")]
+    [Column("pre_accion_tomar")]
     public string? PreAccionATomar { get; set; }
 
     /// <summary>
@@ -173,7 +173,7 @@ public class Propuesta
     [Column("pre_clasificacion_automatica")]
     public bool PreClasificacionAutomatica { get; set; }
 
-    [Column("pre_datos_incompletos")]
+    [Column("pre_dato_incompleto")]
     public bool PreDatosIncompletos { get; set; }
 
     [Column("pre_fecha_creacion_formulario")]
@@ -212,7 +212,7 @@ public class Propuesta
     public string? PreIdDocumentoLider { get; set; }
 
     [MaxLength(200)]
-    [Column("pre_nombre_lider")]
+    [Column("pre_lider")]
     public string? PreNombreLider { get; set; }
 
     /// <summary>Cómo se asignó el líder guardado: <c>jerarquia</c>, <c>proyecto</c> o <c>brigada</c>.</summary>
@@ -250,10 +250,10 @@ public class Propuesta
     [Column("pre_fecha_confirmacion")]
     public DateTime? PreFechaConfirmacion { get; set; }
 
-    [Column("pre_cantidad_personas_impacto")]
+    [Column("pre_cantidad_persona_impacto")]
     public int? PreCantidadPersonasImpacto { get; set; }
 
-    [Column("pre_valor_horas_mes_impacto", TypeName = "numeric(10,2)")]
+    [Column("pre_valor_hora_mes_impacto", TypeName = "numeric(10,2)")]
     public decimal? PreValorHorasMesImpacto { get; set; }
 
     [Column("pre_fecha_cierre")]
@@ -290,7 +290,7 @@ public class Propuesta
 }
 
 /// <summary>Herramienta utilizada en una propuesta (relación muchos a muchos).</summary>
-[Table("propuesta_herramienta")]
+[Table("bpg_propuesta_herramienta")]
 [Index(nameof(PrePreIdPropuesta), Name = "ix_propuesta_herramienta_propuesta")]
 public class PropuestaHerramienta
 {
@@ -333,7 +333,7 @@ public class PropuestaHerramienta
 }
 
 /// <summary>A quién afecta la propuesta (relación muchos a muchos).</summary>
-[Table("propuesta_afectacion")]
+[Table("bpg_propuesta_afectacion")]
 [Index(nameof(PrePreIdPropuesta), Name = "ix_propuesta_afectacion_propuesta")]
 public class PropuestaAfectacion
 {
@@ -380,7 +380,7 @@ public class PropuestaAfectacion
 }
 
 /// <summary>Clasificación adicional de la propuesta (macroproyecto, proyecto, grupo).</summary>
-[Table("propuesta_categoria")]
+[Table("bpg_propuesta_categoria")]
 [Index(nameof(PrePreIdPropuesta), Name = "ix_propuesta_categoria_propuesta")]
 public class PropuestaCategoria
 {

@@ -51,11 +51,18 @@ MS_Brigada_De_Poda/
 Esquema conforme al **Gobierno de Datos**. Todas las tablas (y el historial de migraciones) viven en el schema propio
 **`brigada_poda_gestion`** (`AppDbContext.Esquema`), nunca en `public`, para no chocar con otros schemas de la base:
 
-- Tablas `snake_case` en **singular** y sin tildes: `propuesta`, `evento_propuesta`, `decision_jefe`.
-- Campos con prefijo de 3 letras derivado del nombre de la tabla: `pre_id_propuesta`, `evt_id_evento`,
+- Todo en **minúscula y `snake_case`**, sin comillas ni símbolos, en **singular** y sin tildes ni «ñ»; sin preposiciones ni
+  conjunciones; sin las palabras `numero`, `clave` ni `codigo`.
+- Las tablas llevan el **prefijo del schema**, `bpg_` (PostgreSQL organiza todo en una sola base): `bpg_propuesta`,
+  `bpg_evento_propuesta`, `bpg_decision_jefe`. Funciones `bpg_ft_*` y triggers `bpg_tr_*`; el historial de migraciones es
+  `bpg_migracion` (`mig_id_migracion`, `mig_version_producto`).
+- Campos con prefijo de 3 letras derivado del nombre de la tabla: `pre_id_propuesta`, `evt_id_evento_propuesta`,
   `dec_id_decision_jefe`, `ola_id_ola`.
 - PK `<PREFIJO>_id_<TABLA>`; FK con doble prefijo (`evt_pre_id_propuesta`, `dec_sol_id_solicitud_aprobacion`).
-- Identificadores = `ID`; numéricos no-ID con `CANTIDAD`/`VALOR`.
+- Identificadores = `ID`; el campo que describe a un ID lleva el nombre del objeto, **no** `NOMBRE_x` (`pre_lider`, no
+  `pre_nombre_lider`); numéricos no-ID con `CANTIDAD`/`VALOR`.
+- Restricciones e índices: `pk_<tabla>`, `fk_<tabla>_<columna>`, `ix_/ux_<tabla>_<columnas>` (EF Core los nombra por defecto
+  con mayúsculas; `AppDbContext.AplicarNomenclaturaDeObjetos` los corrige).
 - Bloque de auditoría de 6 campos en cada tabla (`*_usuario_creacion`, `*_fecha_creacion`,
   `*_usuario_modificacion`, `*_fecha_modificacion`, `*_estado`, `*_fecha_insercion`).
 - **Nunca** hay `DELETE`: el borrado lógico es `*_estado = false`.
@@ -84,6 +91,10 @@ vez, con el rol dueño, sobre la base de la aplicación; también registra la mi
 `brigada_poda_gestion."__EFMigrationsHistory"`). Permisos: `SELECT, INSERT, UPDATE` (sin `DELETE`: el Gobierno de Datos
 prohíbe el borrado físico). Fuera de `Development` la API no migra; con `Seed:EjecutarAlIniciar=true` y
 `Seed:EjecutarDemo=false` carga los catálogos (idempotente) con ese mismo usuario.
+
+`Database/dba/02_verificar_nomenclatura.sql` (solo lectura) lista los objetos que incumplan estas reglas; debe devolver cero filas.
+Permisos: el script crea el rol `rol_mantenimiento` (Gobierno de Datos: `rol_<usuario>`), le da los permisos y se lo asigna a
+`usr_mantenimiento`.
 
 Si cambia el modelo, se agrega una migración (`dotnet ef migrations add <Nombre>`) y se regenera el script del DBA con
 `dotnet ef migrations script <migración_anterior> <nueva>` (para una base nueva: `dotnet ef migrations script 0 <última>`).

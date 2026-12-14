@@ -182,9 +182,12 @@ var postgresConnectionString = builder.Configuration.GetConnectionString("Defaul
 if (!string.IsNullOrWhiteSpace(postgresConnectionString))
 {
     builder.Services.AddDbContext<AppDbContext>(options =>
+    {
         options.UseNpgsql(
             postgresConnectionString,
-            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", AppDbContext.Esquema)));
+            npgsql => npgsql.MigrationsHistoryTable(HistorialMigracionBpg.Tabla, AppDbContext.Esquema));
+        options.ReplaceService<Microsoft.EntityFrameworkCore.Migrations.IHistoryRepository, HistorialMigracionBpg>();
+    });
 }
 
 builder.Services.AddSingleton(TimeProvider.System);

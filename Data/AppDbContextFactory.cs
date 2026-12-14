@@ -17,7 +17,8 @@ public class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
         var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
         optionsBuilder.UseNpgsql(
             connectionString,
-            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", AppDbContext.Esquema));
+            npgsql => npgsql.MigrationsHistoryTable(HistorialMigracionBpg.Tabla, AppDbContext.Esquema));
+        optionsBuilder.ReplaceService<Microsoft.EntityFrameworkCore.Migrations.IHistoryRepository, HistorialMigracionBpg>();
 
         return new AppDbContext(optionsBuilder.Options);
     }

@@ -5,12 +5,12 @@ using Microsoft.EntityFrameworkCore;
 namespace BrigadaDePoda.Api.Domain.Entidades;
 
 /// <summary>Línea de tiempo de una propuesta: todo evento deja rastro auditable.</summary>
-[Table("evento_propuesta")]
+[Table("bpg_evento_propuesta")]
 [Index(nameof(EvtPreIdPropuesta), Name = "ix_evento_propuesta_propuesta")]
 public class EventoPropuesta
 {
     [Key]
-    [Column("evt_id_evento")]
+    [Column("evt_id_evento_propuesta")]
     public long EvtIdEvento { get; set; }
 
     [Column("evt_pre_id_propuesta")]
@@ -25,7 +25,7 @@ public class EventoPropuesta
     [ForeignKey("EvtTieIdTipoEvento")]
     public TipoEvento? EvtTieTipoEvento { get; set; }
 
-    [Column("evt_descripcion")]
+    [Column("evt_descripcion_evento")]
     public string? EvtDescripcion { get; set; }
 
     [MaxLength(30)]
@@ -33,7 +33,7 @@ public class EventoPropuesta
     /// Texto histórico de la acción a tomar. La funcionalidad se retiró (RF-08): la columna se
     /// conserva por trazabilidad, pero ya no se escribe ni se expone en la API.
     /// </summary>
-    [Column("evt_accion_a_tomar")]
+    [Column("evt_accion_tomar")]
     public string? EvtAccionATomar { get; set; }
 
     [Column("evt_estado_resultante")]
@@ -43,7 +43,7 @@ public class EventoPropuesta
     [Column("evt_id_documento_actor")]
     public string? EvtIdDocumentoActor { get; set; }
 
-    [Column("evt_visible_para_jefe")]
+    [Column("evt_visible_jefe")]
     public bool EvtVisibleParaJefe { get; set; } = true;
 
     // ---------- Línea de tiempo del flujo nuevo (tanda 3 §2.10, R-EVT) ----------
@@ -60,7 +60,7 @@ public class EventoPropuesta
 
     /// <summary>Nombre del actor al registrar: quien se retira deja de aparecer entre los activos.</summary>
     [MaxLength(200)]
-    [Column("evt_nombre_actor")]
+    [Column("evt_actor")]
     public string? EvtNombreActor { get; set; }
 
     [MaxLength(30)]
@@ -68,10 +68,10 @@ public class EventoPropuesta
     public string? EvtEstadoAnterior { get; set; }
 
     /// <summary>JSON con el valor anterior y el nuevo y los datos de la regla. Nunca identifica al autor.</summary>
-    [Column("evt_datos", TypeName = "jsonb")]
+    [Column("evt_dato", TypeName = "jsonb")]
     public string? EvtDatos { get; set; }
 
-    [Column("evt_visible_para_lider")]
+    [Column("evt_visible_lider")]
     public bool EvtVisibleParaLider { get; set; }
 
     /// <summary>Agrupa los eventos generados por una misma operación (R-EVT-09).</summary>
@@ -101,7 +101,7 @@ public class EventoPropuesta
 }
 
 /// <summary>Solicitud del Comité para que el jefe inmediato approve o rechace.</summary>
-[Table("solicitud_aprobacion")]
+[Table("bpg_solicitud_aprobacion")]
 [Index(nameof(SolPreIdPropuesta), Name = "ix_solicitud_aprobacion_propuesta")]
 public class SolicitudAprobacion
 {
@@ -159,7 +159,7 @@ public class SolicitudAprobacion
 }
 
 /// <summary>Decisión del jefe inmediato (aprobación o rechazo) con justificación obligatoria.</summary>
-[Table("decision_jefe")]
+[Table("bpg_decision_jefe")]
 [Index(nameof(DecPreIdPropuesta), Name = "ix_decision_jefe_propuesta")]
 public class DecisionJefe
 {

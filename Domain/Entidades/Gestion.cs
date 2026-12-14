@@ -8,7 +8,7 @@ namespace BrigadaDePoda.Api.Domain.Entidades;
 /// Catálogo de tipos de proyecto (tanda 3 §2.6). Los tipos semilla (<c>organizacional</c> y
 /// <c>brigada</c>) tienen reglas asociadas y no se pueden inactivar.
 /// </summary>
-[Table("tipo_proyecto")]
+[Table("bpg_tipo_proyecto")]
 [Index(nameof(TipTipoProyecto), Name = "ix_tipo_proyecto_codigo", IsUnique = true)]
 public class TipoProyecto
 {
@@ -58,7 +58,7 @@ public class TipoProyecto
 /// Proyecto al que la brigada asocia propuestas. El líder responsable se elige de la base de empleados
 /// activos; al asociar un proyecto organizacional con líder, ese pasa a ser el líder de la propuesta (R-PRY-02).
 /// </summary>
-[Table("proyecto")]
+[Table("bpg_proyecto")]
 [Index(nameof(PryTipIdTipoProyecto), Name = "ix_proyecto_tipo")]
 public class Proyecto
 {
@@ -83,7 +83,7 @@ public class Proyecto
     public string? PryIdDocumentoLider { get; set; }
 
     [MaxLength(200)]
-    [Column("pry_nombre_lider")]
+    [Column("pry_lider")]
     public string? PryNombreLider { get; set; }
 
     [Required]
@@ -109,7 +109,7 @@ public class Proyecto
 }
 
 /// <summary>Relación 0..N entre una propuesta y los proyectos asociados por la brigada (R-PRY-01).</summary>
-[Table("propuesta_proyecto")]
+[Table("bpg_propuesta_proyecto")]
 [Index(nameof(PprPrePropuestaId), Name = "ix_propuesta_proyecto_propuesta")]
 [Index(nameof(PprPryIdProyecto), Name = "ix_propuesta_proyecto_proyecto")]
 public class PropuestaProyecto
@@ -163,7 +163,7 @@ public static class EstadoSeguimiento
 /// <summary>
 /// Seguimiento programado sobre una propuesta o sobre un proyecto (exactamente uno de los dos).
 /// </summary>
-[Table("seguimiento")]
+[Table("bpg_seguimiento")]
 [Index(nameof(SegFechaProgramada), Name = "ix_seguimiento_fecha")]
 [Index(nameof(SegPrePropuestaId), Name = "ix_seguimiento_propuesta")]
 [Index(nameof(SegPryProyectoId), Name = "ix_seguimiento_proyecto")]
@@ -190,7 +190,7 @@ public class Seguimiento
     [Column("seg_titulo")]
     public string SegTitulo { get; set; } = string.Empty;
 
-    [Column("seg_descripcion")]
+    [Column("seg_descripcion_seguimiento")]
     public string? SegDescripcion { get; set; }
 
     /// <summary>Fecha y hora programadas, en UTC.</summary>
@@ -203,7 +203,7 @@ public class Seguimiento
     public string SegIdDocumentoResponsable { get; set; } = string.Empty;
 
     [MaxLength(200)]
-    [Column("seg_nombre_responsable")]
+    [Column("seg_responsable")]
     public string? SegNombreResponsable { get; set; }
 
     [Required]

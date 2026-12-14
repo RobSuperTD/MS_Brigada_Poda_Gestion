@@ -61,11 +61,11 @@ public class AppDbContext : DbContext
             .HasIndex(p => p.PreIdRespuestaFormulario)
             .IsUnique()
             .HasFilter("pre_id_respuesta_formulario IS NOT NULL")
-            .HasDatabaseName("ux_propuesta_respuesta_formulario");
+            .HasDatabaseName("ux_bpg_propuesta_respuesta_formulario");
 
         // Se amplía el CHECK de estados: los anteriores siguen siendo válidos.
         modelBuilder.Entity<Propuesta>().ToTable(t => t.HasCheckConstraint(
-            "ck_propuesta_estado_propuesta",
+            "ck_bpg_propuesta_estado_propuesta",
             "pre_estado_propuesta IN ('nueva','revisada','en_progreso','ejecutada','en_revision','en_proceso','cerrada')"));
 
         // Una propuesta tiene a lo sumo UN proyecto activo (las relaciones desasociadas quedan inactivas).
@@ -73,18 +73,69 @@ public class AppDbContext : DbContext
             .HasIndex(x => x.PprPrePropuestaId)
             .IsUnique()
             .HasFilter("ppr_estado")
-            .HasDatabaseName("ux_propuesta_proyecto_unico_activo");
+            .HasDatabaseName("ux_bpg_propuesta_proyecto_unico_activo");
 
         // Un seguimiento es de una propuesta o de un proyecto, nunca de ambos ni de ninguno.
         modelBuilder.Entity<Seguimiento>().ToTable(t =>
         {
-            t.HasCheckConstraint("ck_seguimiento_origen",
+            t.HasCheckConstraint("ck_bpg_seguimiento_origen",
                 "(seg_pre_id_propuesta IS NOT NULL) <> (seg_pry_id_proyecto IS NOT NULL)");
-            t.HasCheckConstraint("ck_seguimiento_estado",
+            t.HasCheckConstraint("ck_bpg_seguimiento_estado",
                 "seg_estado_seguimiento IN ('programado','realizado','cancelado')");
         });
 
         // El índice único de nombre de proyecto activo (case-insensitive) es una expresión; lo crea la
         // migración con SQL, porque EF Core no modela índices de expresión.
+
+        AplicarNomenclaturaDeObjetos(modelBuilder);
+    }
+
+    /// <summary>
+    /// Gobierno de Datos: todos los objetos en minúscula y snake_case, sin símbolos. EF Core nombra por defecto con
+    /// mayúsculas (<c>PK_tabla</c>, <c>FK_…</c>, <c>IX_…</c>) y trunca con «~»; aquí se reemplazan por
+    /// <c>pk_&lt;tabla&gt;</c>, <c>fk_&lt;tabla&gt;_&lt;columna&gt;</c> y <c>ix_/ux_&lt;tabla&gt;_&lt;columnas&gt;</c>. Los índices con nombre propio
+    /// (prefijo <c>ux_bpg_</c>) se respetan.
+    /// </summary>
+    private static void AplicarNomenclaturaDeObjetos(ModelBuilder modelBuilder)
+    {
+        foreach (var entidad in modelBuilder.Model.GetEntityTypes())
+        {
+            var tabla = entidad.GetTableName();
+            if (tabla is null)
+            {
+                continue;
+            }
+
+            entidad.FindPrimaryKey()?.SetName(Acotar($"pk_{tabla}"));
+
+            foreach (var fk in entidad.GetForeignKeys())
+            {
+                var columnas = string.Join("_", fk.Properties.Select(p => p.GetColumnName()));
+                fk.SetConstraintName(Acotar($"fk_{tabla}_{columnas}"));
+            }
+
+            foreach (var indice in entidad.GetIndexes())
+            {
+                if (indice.GetDatabaseName()?.StartsWith("ux_bpg_", StringComparison.Ordinal) == true)
+                {
+                    continue;
+                }
+
+                var columnas = string.Join("_", indice.Properties.Select(p => p.GetColumnName()));
+                indice.SetDatabaseName(Acotar($"{(indice.IsUnique ? "ux" : "ix")}_{tabla}_{columnas}"));
+            }
+        }
+    }
+
+    /// <summary>PostgreSQL admite 63 caracteres por identificador: si se pasa, se recorta y se agrega un sufijo estable.</summary>
+    private static string Acotar(string nombre)
+    {
+        if (nombre.Length <= 63)
+        {
+            return nombre;
+        }
+
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(nombre))).ToLowerInvariant();
+        return $"{nombre[..54]}_{hash[..8]}";
     }
 }

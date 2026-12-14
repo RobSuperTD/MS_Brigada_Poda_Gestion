@@ -6,7 +6,7 @@ using BrigadaDePoda.Api.Domain.Enumeraciones;
 namespace BrigadaDePoda.Api.Domain.Entidades;
 
 /// <summary>Ola: convocatoria de recolección de propuestas.</summary>
-[Table("ola")]
+[Table("bpg_ola")]
 [Index(nameof(OlaEstadoOla), Name = "ix_ola_estado")]
 public class Ola
 {
@@ -19,7 +19,7 @@ public class Ola
     [Column("ola_ola")]
     public string OlaOla { get; set; } = string.Empty;
 
-    [Column("ola_descripcion")]
+    [Column("ola_descripcion_ola")]
     public string? OlaDescripcion { get; set; }
 
     [Column("ola_fecha_inicio")]
@@ -37,7 +37,7 @@ public class Ola
     public DateTime? OlaFechaCierre { get; set; }
 
     [MaxLength(200)]
-    [Column("ola_cerrada_por")]
+    [Column("ola_usuario_cierre")]
     public string? OlaCerradaPor { get; set; }
 
     [Required]
@@ -65,7 +65,7 @@ public class Ola
 }
 
 /// <summary>Filtro de población foco de una ola.</summary>
-[Table("ola_poblacion")]
+[Table("bpg_ola_poblacion")]
 [Index(nameof(OlaOlaIdOla), Name = "ix_ola_poblacion_ola")]
 public class OlaPoblacion
 {

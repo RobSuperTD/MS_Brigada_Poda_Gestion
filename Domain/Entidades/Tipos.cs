@@ -9,7 +9,7 @@ namespace BrigadaDePoda.Api.Domain.Entidades;
 /// El código (`tie_tipo_evento`) es el valor técnico que se persiste en los eventos;
 /// el `label` es el texto que ve el usuario final.
 /// </summary>
-[Table("tipo_evento")]
+[Table("bpg_tipo_evento")]
 [Index(nameof(TieTipoEvento), Name = "ix_tipo_evento_codigo", IsUnique = true)]
 public class TipoEvento
 {
@@ -32,7 +32,7 @@ public class TipoEvento
     public string? TieDescripcionTipoEvento { get; set; }
 
     /// <summary>Visibilidad por defecto del tipo de evento para el líder (R-EVT-08).</summary>
-    [Column("tie_visible_para_lider")]
+    [Column("tie_visible_lider")]
     public bool TieVisibleParaLider { get; set; }
 
     [Required]
@@ -60,7 +60,7 @@ public class TipoEvento
 /// <summary>
 /// Catálogo de tipos de categoría (macroproyecto, proyecto organizacional, grupo de actividad).
 /// </summary>
-[Table("tipo_categoria")]
+[Table("bpg_tipo_categoria")]
 [Index(nameof(TicTipoCategoria), Name = "ix_tipo_categoria_codigo", IsUnique = true)]
 public class TipoCategoria
 {
@@ -107,7 +107,7 @@ public class TipoCategoria
 /// <summary>
 /// Catálogo de estados de la solicitud de aprobación del jefe inmediato.
 /// </summary>
-[Table("estado_solicitud_aprobacion")]
+[Table("bpg_estado_solicitud_aprobacion")]
 [Index(nameof(EstEstadoSolicitudAprobacion), Name = "ix_estado_solicitud_aprobacion_codigo", IsUnique = true)]
 public class EstadoSolicitudAprobacion
 {
