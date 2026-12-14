@@ -184,7 +184,9 @@ public class GestionEndpointTests : IAsyncLifetime
         (await Leer(bloqueada)).GetProperty("error").GetProperty("code").GetString().Should().Be("DECISION_FINAL_EXISTENTE");
 
         var brigada = await Leer(await Cliente(Brigada).GetAsync("/api/propuestas/500/eventos"));
-        var tiposBrigada = brigada.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("tipo").GetString()).ToList();
+        // Los avisos por Slack (simulados aquí) también quedan en la línea de tiempo de la brigada.
+        var tiposBrigada = brigada.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("tipo").GetString())
+            .Where(t => t != "notificacion_slack").ToList();
         tiposBrigada.Should().Equal("ingresada_formulario", "responsable_asignado", "lider_asignado", "decision_lider", "decision_final");
 
         var lider = await Leer(await Cliente(Lider).GetAsync("/api/propuestas/500/eventos"));
@@ -287,6 +289,35 @@ public class GestionEndpointTests : IAsyncLifetime
         var detalle = await Leer(cierre);
         detalle.GetProperty("estado").GetString().Should().Be("cerrada");
         detalle.GetProperty("impacto").GetProperty("personas").GetInt32().Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Health_ReportaLasFuentes_SinExponerDatosPersonales()
+    {
+        var cuerpo = await _factory.CreateClient().GetStringAsync("/api/health");
+        using var json = JsonDocument.Parse(cuerpo);
+
+        json.RootElement.GetProperty("slack").GetString().Should().Be("mock");
+        json.RootElement.GetProperty("snowflake").GetString().Should().Be("mock");
+        json.RootElement.GetProperty("slackModoPruebas").ValueKind.Should().BeOneOf(JsonValueKind.True, JsonValueKind.False);
+        cuerpo.Should().NotContain("@").And.NotContain("App-Token");
+    }
+
+    [Fact]
+    public async Task Refrescar_SoloLaBrigada_YReportaLasFichasHuerfanas()
+    {
+        (await Cliente(Lider).PostAsync("/api/admin/propuestas/refrescar", Json(new { }))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        // Una ficha cuya respuesta ya no está en la fuente queda como huérfana (no se borra).
+        await Cliente(Brigada).PostAsync("/api/propuestas/501/comentarios", Json(new { comentario = "x" }));
+        _factory.Respuestas.Respuestas.Remove(501);
+
+        var respuesta = await Cliente(Brigada).PostAsync("/api/admin/propuestas/refrescar", Json(new { }));
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+        var cuerpo = await Leer(respuesta);
+        cuerpo.GetProperty("fichasHuerfanas").GetInt32().Should().Be(1);
+        cuerpo.GetProperty("idsHuerfanos")[0].GetInt64().Should().Be(501);
     }
 
     private async Task<long> IdTipoAsync(string codigo)

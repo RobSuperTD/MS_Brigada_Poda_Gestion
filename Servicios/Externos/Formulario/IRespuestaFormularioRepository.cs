@@ -33,4 +33,7 @@ public interface IRespuestaFormularioRepository
 
     /// <summary>Invalida el caché: la próxima lectura vuelve a consultar la fuente.</summary>
     void Invalidar();
+
+    /// <summary>La última lectura en caché, sin consultar la fuente (para el health). <c>null</c> si aún no hay.</summary>
+    InstantaneaRespuestas? UltimaLectura => null;
 }

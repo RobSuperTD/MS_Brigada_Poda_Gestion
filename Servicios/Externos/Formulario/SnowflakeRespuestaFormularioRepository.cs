@@ -103,6 +103,8 @@ public sealed class SnowflakeRespuestaFormularioRepository : IRespuestaFormulari
         return instantanea.PorId.TryGetValue(id, out var respuesta) ? respuesta : null;
     }
 
+    public InstantaneaRespuestas? UltimaLectura => _estado?.Instantanea;
+
     public void Invalidar()
     {
         var actual = _estado;

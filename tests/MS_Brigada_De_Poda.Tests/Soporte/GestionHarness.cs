@@ -7,6 +7,7 @@ using BrigadaDePoda.Api.Servicios.Externos;
 using BrigadaDePoda.Api.Servicios.Externos.Brigada;
 using BrigadaDePoda.Api.Servicios.Externos.Formulario;
 using BrigadaDePoda.Api.Servicios.Externos.Personas;
+using BrigadaDePoda.Api.Servicios.Externos.Slack;
 using BrigadaDePoda.Api.Servicios.Gestion;
 using MS_Brigada_De_Poda.Tests.Servicios;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -108,8 +109,7 @@ public sealed class GestionHarness : IDisposable
         Miembros.Miembros.Add(new MiembroBrigada("700001", "Miembro Uno", "ANALISTA", "AREA A", null));
         Miembros.Miembros.Add(new MiembroBrigada("700002", "Miembro Dos", "JEFE", "AREA B", null));
 
-        var fuentePersonas = new PersonasFuenteFalsa();
-        fuentePersonas.Personas.AddRange(new[]
+        FuentePersonas.Personas.AddRange(new[]
         {
             new PersonaActivaFuente("800001", "Líder Uno", "JEFE DE PRODUCCION", "PRODUCCION", "PRODUCCION SUPER", "lider1@ejemplo.invalid"),
             new PersonaActivaFuente("800002", "Líder Dos", "COORDINADOR", "MERCADEO", "CONFITERIA", null),
@@ -117,12 +117,13 @@ public sealed class GestionHarness : IDisposable
             new PersonaActivaFuente("700002", "Miembro Dos", "JEFE", "AREA B", "x", "dos@ejemplo.invalid")
         });
         Personas = new PersonaActivaService(
-            fuentePersonas, Options.Create(new OpcionesPersonas()), Reloj, NullLogger<PersonaActivaService>.Instance);
+            FuentePersonas, Options.Create(new OpcionesPersonas()), Reloj, NullLogger<PersonaActivaService>.Instance);
 
         Agregar(Respuesta(1));
         Servicio = CrearServicio();
     }
 
+    internal PersonasFuenteFalsa FuentePersonas { get; } = new();
     public AppDbContext Db => _ctx.Db;
     public RelojManual Reloj { get; } = new();
     public UsuarioFalso Usuario { get; } = new();
@@ -133,13 +134,13 @@ public sealed class GestionHarness : IDisposable
     public PersonaActivaService Personas { get; }
     public GestionPropuestaService Servicio { get; private set; }
 
-    public static RespuestaFormulario Respuesta(long id, string autor = "900001", string camino = "Eliminar") => new()
+    public static RespuestaFormulario Respuesta(long id, string autor = "900001", string camino = "Eliminar", string? actividad = null) => new()
     {
         Id = id,
         FechaFinalizacion = new DateTime(2026, 11, 20, 9, 30, 0),
         Colaborador = "Persona Sintética",
         IdColaborador = autor,
-        Actividad = $"Actividad {id}",
+        Actividad = actividad ?? $"Actividad {id}",
         Frecuencia = "Cada mes",
         VecesMes = 2,
         MinutosVez = 60,
@@ -150,7 +151,7 @@ public sealed class GestionHarness : IDisposable
     public void Agregar(RespuestaFormulario respuesta) => Respuestas.Respuestas[respuesta.Id] = respuesta;
 
     /// <summary>Servicio nuevo sobre la misma base (equivale a una solicitud HTTP distinta).</summary>
-    public GestionPropuestaService CrearServicio()
+    public GestionPropuestaService CrearServicio(INotificadorPropuestas? notificador = null)
     {
         var eventos = new RegistradorEventos(Db, Usuario, Reloj);
         var resolutor = new ResolutorLider(Organizacion, Personas, NullLogger<ResolutorLider>.Instance);
@@ -164,10 +165,14 @@ public sealed class GestionHarness : IDisposable
             Miembros,
             new PersonaRolEspejo(Db, Reloj),
             eventos,
-            Notificador,
+            notificador ?? Notificador,
             Usuario,
             Reloj);
     }
+
+    public NotificadorPropuestas CrearNotificadorReal(ISlackNotifier slack, string urlApp = "https://app.ejemplo.invalid/Brigada/")
+        => new(Db, Personas, slack, new RegistradorEventos(Db, Usuario, Reloj),
+            Options.Create(new OpcionesSlack { UrlApp = urlApp }), NullLogger<NotificadorPropuestas>.Instance);
 
     public ProyectoService CrearProyectos() => new(Db, Personas, Usuario, Reloj);
 

@@ -20,7 +20,9 @@ using BrigadaDePoda.Api.Servicios.Gestion;
 using BrigadaDePoda.Api.Servicios.Externos.Formulario;
 using BrigadaDePoda.Api.Servicios.Externos.Organizacion;
 using BrigadaDePoda.Api.Servicios.Externos.Personas;
+using BrigadaDePoda.Api.Servicios.Externos.Slack;
 using BrigadaDePoda.Api.Servicios.Externos.Snowflake;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 var authEnabled = builder.Configuration.GetValue("Auth:Enabled", false);
@@ -253,7 +255,46 @@ builder.Services.AddScoped<ConsultaPropuestasService>();
 builder.Services.AddScoped<ProyectoService>();
 builder.Services.AddScoped<AsociacionProyectosService>();
 builder.Services.AddScoped<SeguimientoService>();
-builder.Services.AddScoped<INotificadorPropuestas, NotificadorNulo>();
+
+// ---- Avisos por Slack: DM por correo vía MS_Mensajeria, síncronos tras confirmar el cambio (tanda 3 §2.8 y §3.9) ----
+builder.Services.Configure<OpcionesMensajeria>(builder.Configuration.GetSection(OpcionesMensajeria.Seccion));
+builder.Services.Configure<OpcionesSlack>(builder.Configuration.GetSection(OpcionesSlack.Seccion));
+builder.Services.AddHttpClient(MensajeriaSlackNotifier.NombreCliente, c =>
+{
+    var segundos = builder.Configuration.GetValue<int?>("Mensajeria:TimeoutSegundos") ?? new OpcionesMensajeria().TimeoutSegundos;
+    c.Timeout = TimeSpan.FromSeconds(Math.Max(1, segundos));
+});
+builder.Services.AddSingleton<ISlackNotifier>(sp =>
+{
+    var configuracion = sp.GetRequiredService<IConfiguration>();
+    var urlBase = configuracion["Mensajeria:UrlBase"];
+    var token = configuracion["SuperIdentity:AppToken"];
+    var quiereReal = string.Equals(configuracion["ExternalServices:Slack"], "real", StringComparison.OrdinalIgnoreCase);
+
+    ISlackNotifier notificador;
+    if (quiereReal && !string.IsNullOrWhiteSpace(urlBase) && !string.IsNullOrWhiteSpace(token))
+    {
+        notificador = new MensajeriaSlackNotifier(
+            sp.GetRequiredService<IHttpClientFactory>(),
+            sp.GetRequiredService<IOptions<OpcionesMensajeria>>(),
+            token,
+            sp.GetRequiredService<ILogger<MensajeriaSlackNotifier>>());
+    }
+    else
+    {
+        if (quiereReal)
+        {
+            sp.GetRequiredService<ILogger<MockSlackNotifier>>().LogWarning(
+                "ExternalServices:Slack=real pero falta Mensajeria:UrlBase o SuperIdentity:AppToken: se usa el envío simulado.");
+        }
+
+        notificador = new MockSlackNotifier(sp.GetRequiredService<ILogger<MockSlackNotifier>>());
+    }
+
+    var correoPruebas = configuracion["Slack:CorreoPruebas"];
+    return string.IsNullOrWhiteSpace(correoPruebas) ? notificador : new SlackNotifierConRedireccion(notificador, correoPruebas.Trim());
+});
+builder.Services.AddScoped<INotificadorPropuestas, NotificadorPropuestas>();
 builder.Services.AddScoped<ICatalogosFormularioProvider, CatalogosFormularioProvider>();
 builder.Services.AddScoped<MapeadorFormulario>();
 

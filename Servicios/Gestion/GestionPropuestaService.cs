@@ -45,6 +45,9 @@ public class GestionPropuestaService
 
     private Dictionary<string, Camino>? _caminos;
 
+    /// <summary>Avisos acumulados mientras corre una acción en bloque (<c>null</c> fuera de ella).</summary>
+    private List<AvisoPropuesta>? _avisosEnBloque;
+
     public GestionPropuestaService(
         AppDbContext db,
         IRespuestaFormularioRepository formulario,
@@ -458,19 +461,29 @@ public class GestionPropuestaService
         IReadOnlyList<long> ids, Func<long, Task> accion, CancellationToken ct = default)
     {
         var resultados = new List<Dtos.Gestion.ResultadoEnBloque>();
-        foreach (var id in ids.Distinct())
+        _avisosEnBloque = new List<AvisoPropuesta>();
+        try
         {
-            try
+            foreach (var id in ids.Distinct())
             {
-                await accion(id);
-                resultados.Add(new Dtos.Gestion.ResultadoEnBloque(id, true, null, null));
+                try
+                {
+                    await accion(id);
+                    resultados.Add(new Dtos.Gestion.ResultadoEnBloque(id, true, null, null));
+                }
+                catch (ErrorNegocioException ex)
+                {
+                    _db.ChangeTracker.Clear();
+                    _caminos = null;
+                    resultados.Add(new Dtos.Gestion.ResultadoEnBloque(id, false, ex.Codigo, ex.Message));
+                }
             }
-            catch (ErrorNegocioException ex)
-            {
-                _db.ChangeTracker.Clear();
-                _caminos = null;
-                resultados.Add(new Dtos.Gestion.ResultadoEnBloque(id, false, ex.Codigo, ex.Message));
-            }
+        }
+        finally
+        {
+            var avisos = _avisosEnBloque;
+            _avisosEnBloque = null;
+            await _notificador.NotificarAsync(avisos, ct);
         }
 
         return resultados;
@@ -744,7 +757,16 @@ public class GestionPropuestaService
                 continue;
             }
 
-            await _notificador.NotificarAsync(avisos, ct);
+            // En una acción en bloque los avisos se juntan para enviar un solo mensaje por destinatario.
+            if (_avisosEnBloque is not null)
+            {
+                _avisosEnBloque.AddRange(avisos);
+            }
+            else
+            {
+                await _notificador.NotificarAsync(avisos, ct);
+            }
+
             return;
         }
     }
