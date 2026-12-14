@@ -41,6 +41,10 @@ public class PropuestasGestionController : ControllerBase
     private async Task<bool> EsBrigadaAsync()
         => (await _autorizacion.AuthorizeAsync(User, Permisos.PropuestaGestionar)).Succeeded;
 
+    /// <summary>Quien no es brigada necesita el permiso de líder (924) para ver o decidir propuestas como líder.</summary>
+    private async Task<bool> PuedeVerComoLiderAsync()
+        => (await _autorizacion.AuthorizeAsync(User, Permisos.PropuestaGestionarLider)).Succeeded;
+
     private static ErrorNegocioException NoEncontrada()
         => new("NOT_FOUND", "La propuesta no existe o no es visible para usted.", 404);
 
@@ -52,6 +56,11 @@ public class PropuestasGestionController : ControllerBase
     private async Task<ActionResult> DetalleAsync(long id, CancellationToken ct)
     {
         var esBrigada = await EsBrigadaAsync();
+        if (!esBrigada && !await PuedeVerComoLiderAsync())
+        {
+            return Forbid();
+        }
+
         var detalle = await _consulta.ObtenerAsync(id, paraLider: !esBrigada, ct) ?? throw NoEncontrada();
         return Ok(detalle);
     }
@@ -81,7 +90,7 @@ public class PropuestasGestionController : ControllerBase
         }
 
         var paraLider = string.Equals(filtro.Alcance, AlcancePropuesta.Lider, StringComparison.OrdinalIgnoreCase);
-        if (!paraLider && !await EsBrigadaAsync())
+        if (paraLider ? !await PuedeVerComoLiderAsync() : !await EsBrigadaAsync())
         {
             return Forbid();
         }
@@ -106,6 +115,11 @@ public class PropuestasGestionController : ControllerBase
         CancellationToken ct = default)
     {
         var esBrigada = await EsBrigadaAsync();
+        if (!esBrigada && !await PuedeVerComoLiderAsync())
+        {
+            return Forbid();
+        }
+
         var eventos = await _consulta.ObtenerEventosAsync(id, !esBrigada, desde, hasta, tipos, ct) ?? throw NoEncontrada();
         return Ok(new { items = eventos, total = eventos.Count });
     }
@@ -124,7 +138,7 @@ public class PropuestasGestionController : ControllerBase
     /// <summary>Decisión del líder: solo quien es líder de la propuesta (guardado o derivado); si no, <c>403</c>.</summary>
     [HttpPatch("{id:long}/decision-lider")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
-    [Authorize]
+    [Authorize(Policy = Permisos.PropuestaGestionarLider)]
     public async Task<ActionResult> DecisionLider(long id, [FromBody] DecisionGestionRequest solicitud, CancellationToken ct = default)
     {
         await _gestion.RegistrarDecisionLiderAsync(id, solicitud.Camino, ct);

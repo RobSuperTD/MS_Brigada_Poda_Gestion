@@ -46,21 +46,5 @@ public class CurrentUser : ICurrentUser
 
     public bool EsAutenticado => Principal?.Identity?.IsAuthenticated == true;
 
-    public IReadOnlyCollection<string> Permisos
-    {
-        get
-        {
-            var claim = Principal?.FindFirst("permisos")?.Value;
-            if (string.IsNullOrWhiteSpace(claim))
-            {
-                return Array.Empty<string>();
-            }
-
-            return claim
-                .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)
-                .Select(p => p.Trim())
-                .Where(p => p.Length > 0)
-                .ToArray();
-        }
-    }
+    public IReadOnlyCollection<string> Permisos => ClaimsUsuario.Permisos(Principal);
 }

@@ -27,6 +27,10 @@ public class SeguimientosController : ControllerBase
     private async Task<bool> EsBrigadaAsync()
         => (await _autorizacion.AuthorizeAsync(User, Permisos.PropuestaGestionar)).Succeeded;
 
+    /// <summary>La brigada, o quien tiene el permiso de líder (924): el servicio limita a sus proyectos de brigada.</summary>
+    private async Task<bool> PuedeAsync(bool esBrigada)
+        => esBrigada || (await _autorizacion.AuthorizeAsync(User, Permisos.PropuestaGestionarLider)).Succeeded;
+
     [HttpGet]
     public async Task<ActionResult<object>> Listar(
         [FromQuery] DateTime? desde = null,
@@ -35,22 +39,40 @@ public class SeguimientosController : ControllerBase
         [FromQuery] long? proyecto = null,
         CancellationToken ct = default)
     {
-        var items = await _seguimientos.ListarAsync(desde, hasta, propuesta, proyecto, await EsBrigadaAsync(), ct);
+        var esBrigada = await EsBrigadaAsync();
+        if (!await PuedeAsync(esBrigada))
+        {
+            return Forbid();
+        }
+
+        var items = await _seguimientos.ListarAsync(desde, hasta, propuesta, proyecto, esBrigada, ct);
         return Ok(new { items, total = items.Count });
     }
 
     [HttpPost]
     public async Task<ActionResult<SeguimientoResponse>> Crear([FromBody] SeguimientoRequest solicitud, CancellationToken ct = default)
     {
-        var creado = await _seguimientos.CrearAsync(solicitud, await EsBrigadaAsync(), ct);
+        var esBrigada = await EsBrigadaAsync();
+        if (!await PuedeAsync(esBrigada))
+        {
+            return Forbid();
+        }
+
+        var creado = await _seguimientos.CrearAsync(solicitud, esBrigada, ct);
         return StatusCode(StatusCodes.Status201Created, creado);
     }
 
     [HttpPut("{id:long}")]
     public async Task<ActionResult<SeguimientoResponse>> Actualizar(long id, [FromBody] SeguimientoRequest solicitud, CancellationToken ct = default)
-        => Ok(await _seguimientos.ActualizarAsync(id, solicitud, await EsBrigadaAsync(), ct));
+    {
+        var esBrigada = await EsBrigadaAsync();
+        return await PuedeAsync(esBrigada) ? Ok(await _seguimientos.ActualizarAsync(id, solicitud, esBrigada, ct)) : Forbid();
+    }
 
     [HttpPatch("{id:long}/estado")]
     public async Task<ActionResult<SeguimientoResponse>> CambiarEstado(long id, [FromBody] SeguimientoEstadoRequest solicitud, CancellationToken ct = default)
-        => Ok(await _seguimientos.CambiarEstadoAsync(id, solicitud, await EsBrigadaAsync(), ct));
+    {
+        var esBrigada = await EsBrigadaAsync();
+        return await PuedeAsync(esBrigada) ? Ok(await _seguimientos.CambiarEstadoAsync(id, solicitud, esBrigada, ct)) : Forbid();
+    }
 }

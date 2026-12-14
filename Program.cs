@@ -92,23 +92,30 @@ var autenticacionActiva = authEnabled || proveedorAuth.Nombre == SeleccionProvee
 
 builder.Services.AddAuthorization(options =>
 {
-    // Politicas de la aplicacion. Los roles se resuelven contra las fuentes externas
-    // (miembro del Comite / jefe inmediato) ver PoliticasAutorizacion.
+    // Politicas de la aplicacion: la gestion y el rol de lider se autorizan por los permisos del token
+    // (SuperIdentity 923 / 924); el flujo del jefe (apagado por flag) usa la estructura organizacional.
     options.AddPolicy(Permisos.PropuestaCrear, policy => policy.RequireAuthenticatedUser());
     options.AddPolicy(Permisos.PropuestaLeerPropia, policy => policy.RequireAuthenticatedUser());
     options.AddPolicy(Permisos.PropuestaEditarPropia, policy => policy.RequireAuthenticatedUser());
-    options.AddPolicy(Permisos.PropuestaLeerTodas, policy =>
-        policy.RequireAuthenticatedUser().AddRequirements(new EsMiembroComiteRequirement()));
-    options.AddPolicy(Permisos.PropuestaGestionar, policy =>
-        policy.RequireAuthenticatedUser().AddRequirements(new EsMiembroComiteRequirement()));
+    // Gestión completa (brigada y administrador): permiso 923 de SuperIdentity o su nombre interno.
+    // Se autoriza solo por permisos, nunca por el nombre del rol (tanda 3 §2.1).
+    void PorPermiso(string nombre, params string[] aceptados)
+        => options.AddPolicy(nombre, policy => policy.RequireAuthenticatedUser().AddRequirements(new PermisoRequirement(aceptados)));
+
+    PorPermiso(Permisos.PropuestaLeerTodas, Permisos.PropuestaLeerTodas, CodigosPermiso.GestionarPropuestasPoda);
+    PorPermiso(Permisos.PropuestaGestionar, Permisos.PropuestaGestionar, CodigosPermiso.GestionarPropuestasPoda);
+    PorPermiso(Permisos.OlaGestionar, Permisos.OlaGestionar, CodigosPermiso.GestionarPropuestasPoda);
+    PorPermiso(Permisos.CatalogoGestionar, Permisos.CatalogoGestionar, CodigosPermiso.GestionarPropuestasPoda);
+
+    // Líder (924). La brigada y el administrador también lo tienen en SuperIdentity; se acepta el 923 por ser superconjunto.
+    PorPermiso(Permisos.PropuestaGestionarLider, Permisos.PropuestaGestionarLider,
+        CodigosPermiso.GestionarPropuestasPodaLider, Permisos.PropuestaGestionar, CodigosPermiso.GestionarPropuestasPoda);
+
+    // Flujo del jefe (deshabilitado por flag): sigue resolviéndose por la estructura organizacional.
     options.AddPolicy(Permisos.PropuestaLeerEquipo, policy =>
         policy.RequireAuthenticatedUser().AddRequirements(new EsJefeInmediatoRequirement()));
     options.AddPolicy(Permisos.PropuestaAprobar, policy =>
         policy.RequireAuthenticatedUser().AddRequirements(new EsJefeInmediatoRequirement()));
-    options.AddPolicy(Permisos.OlaGestionar, policy =>
-        policy.RequireAuthenticatedUser().AddRequirements(new EsMiembroComiteRequirement()));
-    options.AddPolicy(Permisos.CatalogoGestionar, policy =>
-        policy.RequireAuthenticatedUser().AddRequirements(new EsMiembroComiteRequirement()));
 });
 
 builder.Services.AddCors(options =>
@@ -311,6 +318,7 @@ builder.Services.AddScoped<CatalogoService>();
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, PoliticasAutorizacionHandler>();
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, PermisoHandler>();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 var app = builder.Build();

@@ -8,6 +8,35 @@ public class EsMiembroComiteRequirement : IAuthorizationRequirement
 {
 }
 
+/// <summary>
+/// Requiere alguno de los permisos indicados en el claim <c>permisos</c>: el nombre interno
+/// (<c>propuesta.gestionar</c>) o el código de SuperIdentity (<c>GESTIONAR_PROPUESTAS_PODA</c>).
+/// </summary>
+public class PermisoRequirement : IAuthorizationRequirement
+{
+    public PermisoRequirement(params string[] aceptados)
+    {
+        Aceptados = aceptados;
+    }
+
+    public IReadOnlyCollection<string> Aceptados { get; }
+}
+
+public class PermisoHandler : AuthorizationHandler<PermisoRequirement>
+{
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext contexto, PermisoRequirement requisito)
+    {
+        var permisos = ClaimsUsuario.Permisos(contexto.User);
+        if (contexto.User.Identity?.IsAuthenticated == true
+            && requisito.Aceptados.Any(a => permisos.Contains(a, StringComparer.OrdinalIgnoreCase)))
+        {
+            contexto.Succeed(requisito);
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>Requiere que el usuario tenga personas a su cargo (jefe inmediato).</summary>
 public class EsJefeInmediatoRequirement : IAuthorizationRequirement
 {

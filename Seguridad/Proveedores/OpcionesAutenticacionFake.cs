@@ -129,7 +129,8 @@ public static class PermisosPorDefecto
         Permisos.PropuestaLeerPropia,
         Permisos.PropuestaEditarPropia,
         Permisos.EstadisticaLeerPropia,
-        Permisos.CatalogoLeer
+        Permisos.CatalogoLeer,
+        CodigosPermiso.GestionarPropuestasPodaLider
     };
 
     /// <summary>Permisos de un jefe inmediato: revisar y decidir sobre su equipo.</summary>
@@ -141,7 +142,8 @@ public static class PermisosPorDefecto
         Permisos.PropuestaLeerEquipo,
         Permisos.PropuestaAprobar,
         Permisos.EstadisticaLeerPropia,
-        Permisos.CatalogoLeer
+        Permisos.CatalogoLeer,
+        CodigosPermiso.GestionarPropuestasPodaLider
     };
 
     /// <summary>Permisos de un miembro del Comité de Poda.</summary>
@@ -156,7 +158,9 @@ public static class PermisosPorDefecto
         Permisos.EstadisticaLeerBacklog,
         Permisos.OlaGestionar,
         Permisos.CatalogoLeer,
-        Permisos.CatalogoGestionar
+        Permisos.CatalogoGestionar,
+        CodigosPermiso.GestionarPropuestasPoda,
+        CodigosPermiso.GestionarPropuestasPodaLider
     };
 
     /// <summary>

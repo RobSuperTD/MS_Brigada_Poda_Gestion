@@ -43,7 +43,22 @@ public class ApiFactoryGestion : ApiFactorySinFuncionalidades
             ["Auth:Fake:Usuarios:5:Subarea"] = "PRODUCCION SUPER",
             ["Auth:Fake:Usuarios:5:Rol"] = "COLABORADOR",
             ["Auth:Fake:Usuarios:5:EsMiembroComite"] = "false",
-            ["Auth:Fake:Usuarios:5:DocumentoJefe"] = "20000001"
+            ["Auth:Fake:Usuarios:5:DocumentoJefe"] = "20000001",
+
+            // Permisos como los entrega SuperIdentity (solo códigos) y un rol que no decide nada.
+            ["Auth:Fake:Usuarios:6:Documento"] = "30000001",
+            ["Auth:Fake:Usuarios:6:Nombre"] = "Solo código 923",
+            ["Auth:Fake:Usuarios:6:Rol"] = "COLABORADOR",
+            ["Auth:Fake:Usuarios:6:Permisos:0"] = "GESTIONAR_PROPUESTAS_PODA",
+            ["Auth:Fake:Usuarios:7:Documento"] = "30000002",
+            ["Auth:Fake:Usuarios:7:Nombre"] = "Rol de brigada sin permisos",
+            ["Auth:Fake:Usuarios:7:Rol"] = "COMITE",
+            ["Auth:Fake:Usuarios:7:EsMiembroComite"] = "true",
+            ["Auth:Fake:Usuarios:7:Permisos:0"] = "propuesta.crear",
+            ["Auth:Fake:Usuarios:8:Documento"] = "30000003",
+            ["Auth:Fake:Usuarios:8:Nombre"] = "Solo código 924",
+            ["Auth:Fake:Usuarios:8:Rol"] = "COLABORADOR",
+            ["Auth:Fake:Usuarios:8:Permisos:0"] = "GESTIONAR_PROPUESTAS_PODA_LIDER"
         }));
 
         Respuestas.Agregar(500, "20000002", "Eliminar");
@@ -289,6 +304,52 @@ public class GestionEndpointTests : IAsyncLifetime
         var detalle = await Leer(cierre);
         detalle.GetProperty("estado").GetString().Should().Be("cerrada");
         detalle.GetProperty("impacto").GetProperty("personas").GetInt32().Should().Be(3);
+    }
+
+    [Fact]
+    public async Task SeAutorizaPorPermisos_ElCodigo923Basta_ElNombreDelRolNo()
+    {
+        const string SoloCodigo923 = "30000001";
+        const string RolDeBrigadaSinPermisos = "30000002";
+
+        (await Cliente(SoloCodigo923).GetAsync("/api/propuestas?alcance=backlog")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Cliente(SoloCodigo923).GetAsync("/api/miembros-brigada")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await Cliente(RolDeBrigadaSinPermisos).GetAsync("/api/propuestas?alcance=backlog")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Cliente(RolDeBrigadaSinPermisos).PostAsync("/api/proyectos", Json(new { nombre = "x" }))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task ElPermiso924_HabilitaLaVistaDeLider_YSuAusenciaLaCierra()
+    {
+        const string Solo924 = "30000003";
+        const string SinPermisoDeLider = "30000002";
+
+        (await Cliente(Solo924).GetAsync("/api/propuestas?alcance=lider")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Cliente(Solo924).GetAsync("/api/propuestas?alcance=backlog")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        (await Cliente(SinPermisoDeLider).GetAsync("/api/propuestas?alcance=lider")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Cliente(SinPermisoDeLider).PatchAsync("/api/propuestas/500/decision-lider", Json(new { camino = "eliminar" })))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Cliente(SinPermisoDeLider).GetAsync("/api/propuestas/500")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Cliente(SinPermisoDeLider).GetAsync("/api/seguimientos")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Me_EntregaLosPermisosPorCodigo_YLosRolesPorNombre()
+    {
+        var brigada = await Leer(await Cliente(Brigada).GetAsync("/api/me"));
+        var permisos = brigada.GetProperty("permisos").EnumerateArray().Select(p => p.GetString()).ToList();
+        permisos.Should().Contain(new[] { "GESTIONAR_PROPUESTAS_PODA", "GESTIONAR_PROPUESTAS_PODA_LIDER" });
+        brigada.GetProperty("roles").EnumerateArray().Select(r => r.GetString()).Should().Equal("Miembro de brigada");
+
+        var colaborador = await Leer(await Cliente(Lider).GetAsync("/api/me"));
+        var suyos = colaborador.GetProperty("permisos").EnumerateArray().Select(p => p.GetString()).ToList();
+        suyos.Should().Contain("GESTIONAR_PROPUESTAS_PODA_LIDER").And.NotContain("GESTIONAR_PROPUESTAS_PODA");
+        colaborador.GetProperty("roles").EnumerateArray().Select(r => r.GetString()).Should().Equal("Colaborador");
+
+        var solo923 = await Leer(await Cliente("30000001").GetAsync("/api/me"));
+        solo923.GetProperty("permisos").EnumerateArray().Select(p => p.GetString()).Should().Contain("GESTIONAR_PROPUESTAS_PODA");
     }
 
     [Fact]
