@@ -16,6 +16,7 @@ using Microsoft.EntityFrameworkCore;
 using BrigadaDePoda.Api.Servicios;
 using BrigadaDePoda.Api.Servicios.Externos;
 using BrigadaDePoda.Api.Servicios.Externos.Brigada;
+using BrigadaDePoda.Api.Servicios.Gestion;
 using BrigadaDePoda.Api.Servicios.Externos.Formulario;
 using BrigadaDePoda.Api.Servicios.Externos.Organizacion;
 using BrigadaDePoda.Api.Servicios.Externos.Personas;
@@ -243,6 +244,12 @@ else
 }
 
 builder.Services.AddScoped<PersonaRolEspejo>();
+
+// ---- Gestión de propuestas (tanda 3 §2 y §3.3) ----
+builder.Services.AddScoped<IRegistradorEventos, RegistradorEventos>();
+builder.Services.AddScoped<ResolutorLider>();
+builder.Services.AddScoped<GestionPropuestaService>();
+builder.Services.AddScoped<INotificadorPropuestas, NotificadorNulo>();
 builder.Services.AddScoped<ICatalogosFormularioProvider, CatalogosFormularioProvider>();
 builder.Services.AddScoped<MapeadorFormulario>();
 

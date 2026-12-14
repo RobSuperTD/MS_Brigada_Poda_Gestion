@@ -22,8 +22,12 @@ public class PersonaRolEspejo
         _reloj = reloj;
     }
 
-    /// <summary>Garantiza que el miembro exista y esté activo en <c>persona_rol</c>; devuelve su id.</summary>
-    public async Task<PersonaRol> AsegurarAsync(MiembroBrigada miembro, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Garantiza que el miembro exista y esté activo en <c>persona_rol</c>. Con <paramref name="guardar"/> en
+    /// <c>false</c> no guarda: el cambio se confirma con la operación que lo usa (misma transacción).
+    /// </summary>
+    public async Task<PersonaRol> AsegurarAsync(
+        MiembroBrigada miembro, CancellationToken cancellationToken = default, bool guardar = true)
     {
         var existente = await _db.PersonaRol
             .Include(p => p.PerRol)
@@ -34,14 +38,18 @@ public class PersonaRolEspejo
         if (existente is not null)
         {
             Actualizar(existente, miembro);
-            await _db.SaveChangesAsync(cancellationToken);
+            if (guardar)
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+
             return existente;
         }
 
         var rol = await ObtenerRolAsync(cancellationToken);
         var nuevo = new PersonaRol
         {
-            PerRolIdRol = rol.RolIdRol,
+            PerRol = rol,
             PerIdDocumentoPersona = miembro.Documento,
             PerNombrePersona = miembro.Nombre,
             PerCargoPersona = miembro.Cargo,
@@ -50,7 +58,11 @@ public class PersonaRolEspejo
             PerFechaCreacion = _reloj.GetUtcNow().UtcDateTime
         };
         _db.PersonaRol.Add(nuevo);
-        await _db.SaveChangesAsync(cancellationToken);
+        if (guardar)
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
         return nuevo;
     }
 

@@ -1,0 +1,729 @@
+using BrigadaDePoda.Api.Data;
+using BrigadaDePoda.Api.Domain.Entidades;
+using BrigadaDePoda.Api.Domain.Enumeraciones;
+using BrigadaDePoda.Api.Domain.Formulario;
+using BrigadaDePoda.Api.Domain.Servicios;
+using BrigadaDePoda.Api.Seguridad;
+using BrigadaDePoda.Api.Servicios.Externos.Brigada;
+using BrigadaDePoda.Api.Servicios.Externos.Formulario;
+using BrigadaDePoda.Api.Servicios.Externos.Personas;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace BrigadaDePoda.Api.Servicios.Gestion;
+
+/// <summary>Propuesta que se está gestionando: el contenido (Snowflake) y su ficha de gestión (PostgreSQL), si ya existe.</summary>
+public sealed class ContextoGestion
+{
+    public required PropuestaContenido Contenido { get; init; }
+    public Propuesta? Ficha { get; set; }
+}
+
+/// <summary>
+/// Operaciones de gestión de una propuesta (tanda 3 §2.3 a §2.6 y §3.3). La <b>ficha</b> se crea con la
+/// primera actualización; cada operación dispara sus reglas automáticas (responsable por balanceo, líder por
+/// jerarquía, decisión final…) y registra sus eventos en la misma transacción (R-EVT-02). Los avisos de Slack
+/// se envían después de confirmar el cambio.
+/// </summary>
+public class GestionPropuestaService
+{
+    private static readonly string[] EstadosActivos =
+        { EstadoPropuesta.Nueva, EstadoPropuesta.EnRevision, EstadoPropuesta.EnProceso };
+
+    private readonly AppDbContext _db;
+    private readonly IRespuestaFormularioRepository _formulario;
+    private readonly MapeadorFormulario _mapeador;
+    private readonly ICatalogosFormularioProvider _catalogos;
+    private readonly ResolutorLider _resolutorLider;
+    private readonly IPersonaActivaService _personas;
+    private readonly IMiembrosBrigadaService _brigada;
+    private readonly PersonaRolEspejo _espejo;
+    private readonly IRegistradorEventos _eventos;
+    private readonly INotificadorPropuestas _notificador;
+    private readonly ICurrentUser _usuario;
+    private readonly TimeProvider _reloj;
+
+    private Dictionary<string, Camino>? _caminos;
+
+    public GestionPropuestaService(
+        AppDbContext db,
+        IRespuestaFormularioRepository formulario,
+        MapeadorFormulario mapeador,
+        ICatalogosFormularioProvider catalogos,
+        ResolutorLider resolutorLider,
+        IPersonaActivaService personas,
+        IMiembrosBrigadaService brigada,
+        PersonaRolEspejo espejo,
+        IRegistradorEventos eventos,
+        INotificadorPropuestas notificador,
+        ICurrentUser usuario,
+        TimeProvider reloj)
+    {
+        _db = db;
+        _formulario = formulario;
+        _mapeador = mapeador;
+        _catalogos = catalogos;
+        _resolutorLider = resolutorLider;
+        _personas = personas;
+        _brigada = brigada;
+        _espejo = espejo;
+        _eventos = eventos;
+        _notificador = notificador;
+        _usuario = usuario;
+        _reloj = reloj;
+    }
+
+    // ======================================================================================
+    // Decisiones (R-DEC)
+    // ======================================================================================
+
+    /// <summary>Registra o cambia la decisión de la brigada (cualquier miembro). R-DEC-05 y R-DEC-07.</summary>
+    public Task RegistrarDecisionBrigadaAsync(long id, string camino, CancellationToken ct = default)
+    {
+        ValidarDecision(camino);
+        return EjecutarAsync(async (op, avisos) =>
+        {
+            var ctx = await CargarContextoAsync(id, ct);
+            var ficha = await AsegurarFichaAsync(ctx, op, avisos, new OpcionesFicha(), ct);
+            ExigirSinDecisionFinal(ficha);
+
+            var anterior = CodigoDe(ficha.PreCamCaminoBrigada);
+            ficha.PreCamCaminoBrigada = await ObtenerCaminoAsync(camino, ct);
+            ficha.PreIdDocumentoDecisorBrigada = _usuario.Documento;
+            ficha.PreFechaDecisionBrigada = Ahora();
+
+            await AplicarMotorAsync(
+                ctx, ficha, op, avisos, TipoEventoPropuesta.DecisionBrigada,
+                $"La brigada decidió «{camino}».", anterior, camino, ct);
+        }, ct);
+    }
+
+    /// <summary>
+    /// Registra o cambia la decisión del líder. Solo el líder de la propuesta, guardado o derivado por
+    /// jerarquía; sobre una propuesta sin ficha, esta primera acción la crea con ese líder (§3.3).
+    /// </summary>
+    public Task RegistrarDecisionLiderAsync(long id, string camino, CancellationToken ct = default)
+    {
+        ValidarDecision(camino);
+        return EjecutarAsync(async (op, avisos) =>
+        {
+            var ctx = await CargarContextoAsync(id, ct);
+            var lider = await ResolverLiderAsync(ctx, ct);
+
+            if (lider.NoDisponible)
+            {
+                throw FuenteNoDisponible("la estructura organizacional");
+            }
+
+            if (!lider.TieneLider || lider.Documento != _usuario.Documento)
+            {
+                throw new ErrorNegocioException("FORBIDDEN", "Solo el líder de la propuesta puede registrar esta decisión.", 403);
+            }
+
+            var ficha = await AsegurarFichaAsync(ctx, op, avisos, new OpcionesFicha { LiderPrefijado = lider }, ct);
+            ExigirSinDecisionFinal(ficha, soloFinal: true);
+
+            var anterior = CodigoDe(ficha.PreCamCaminoLider);
+            ficha.PreCamCaminoLider = await ObtenerCaminoAsync(camino, ct);
+            ficha.PreFechaDecisionLider = Ahora();
+
+            await AplicarMotorAsync(
+                ctx, ficha, op, avisos, TipoEventoPropuesta.DecisionLider,
+                $"El líder decidió «{camino}».", anterior, camino, ct);
+        }, ct);
+    }
+
+    /// <summary>Confirmación de otro miembro de la brigada tras <c>aclarar_procedimiento</c> (R-DEC-05).</summary>
+    public Task ConfirmarAsync(long id, string camino, CancellationToken ct = default)
+        => EjecutarAsync(async (op, avisos) =>
+        {
+            var ctx = await CargarContextoAsync(id, ct);
+            var ficha = ctx.Ficha;
+            if (ficha is null || !ficha.PreConfirmacionPendiente)
+            {
+                throw new ErrorNegocioException("CONFIRMACION_NO_PENDIENTE", "La propuesta no tiene una confirmación pendiente.", 409);
+            }
+
+            if (ficha.PreIdDocumentoDecisorBrigada == _usuario.Documento)
+            {
+                throw new ErrorNegocioException(
+                    "CONFIRMACION_MISMO_DECISOR",
+                    "La confirmación debe hacerla otro miembro de la brigada, distinto de quien pidió aclarar el procedimiento.",
+                    403);
+            }
+
+            if (string.IsNullOrWhiteSpace(ficha.PreIdDocumentoLider))
+            {
+                throw new ErrorNegocioException("LIDER_REQUERIDO", "La propuesta necesita un líder asignado antes de confirmar.", 422);
+            }
+
+            if (!CaminoCodigo.Confirmaciones.Contains(camino))
+            {
+                throw ValidacionInvalida("camino", $"La confirmación debe ser una de: {string.Join(", ", CaminoCodigo.Confirmaciones)}.");
+            }
+
+            var estadoAnterior = ficha.PreEstadoPropuesta;
+            var resultado = MotorDecision.Confirmar(camino);
+            var ahora = Ahora();
+
+            ficha.PreConfirmacionPendiente = false;
+            ficha.PreIdDocumentoConfirmador = _usuario.Documento;
+            ficha.PreFechaConfirmacion = ahora;
+            ficha.PreCamCaminoFinal = await ObtenerCaminoAsync(resultado.DecisionFinal!, ct);
+            ficha.PreFechaDecisionFinal = ahora;
+            ficha.PreEstadoPropuesta = resultado.Estado;
+            Auditar(ficha);
+
+            await _eventos.RegistrarAsync(new RegistroEvento(
+                ficha, TipoEventoPropuesta.ConfirmacionFinal,
+                $"Decisión final confirmada: «{camino}».", estadoAnterior, resultado.Estado,
+                new { decisionFinal = camino, documentoQuienAclaro = ficha.PreIdDocumentoDecisorBrigada },
+                op), ct);
+
+            await CerrarSiCorrespondeAsync(ficha, resultado, estadoAnterior, op, ct);
+            avisos.Add(ConstruirAviso(
+                TipoAviso.DecisionFinal, ctx, ficha, op, resultado.DecisionFinal, resultado.Concordancia,
+                resultado.Estado == EstadoPropuesta.Cerrada));
+        }, ct);
+
+    // ======================================================================================
+    // Impacto y cierre (R-CIERRE)
+    // ======================================================================================
+
+    /// <summary>Registra la cantidad de personas y las horas/mes liberadas (R-CIERRE-01).</summary>
+    public Task RegistrarImpactoAsync(long id, int? personas, decimal? horasMes, CancellationToken ct = default)
+        => EjecutarAsync(async (op, avisos) =>
+        {
+            if (!ReglasCierre.ImpactoValido(personas, horasMes))
+            {
+                throw ValidacionInvalida("impacto", "La cantidad de personas debe ser un entero mayor que 0 y las horas/mes un número mayor que 0.");
+            }
+
+            var ctx = await CargarContextoAsync(id, ct);
+            var ficha = ctx.Ficha;
+            if (ficha is null || ficha.PreEstadoPropuesta != EstadoPropuesta.EnProceso
+                || !ReglasCierre.ExigeImpacto(CodigoDe(ficha.PreCamCaminoFinal)))
+            {
+                throw new ErrorNegocioException(
+                    ReglasCierre.TransicionInvalida,
+                    "Solo se registra el impacto de una propuesta en proceso con decisión final eliminar, simplificar o automatizar.",
+                    422);
+            }
+
+            var personasAnterior = ficha.PreCantidadPersonasImpacto;
+            var horasAnterior = ficha.PreValorHorasMesImpacto;
+            ficha.PreCantidadPersonasImpacto = personas;
+            ficha.PreValorHorasMesImpacto = horasMes;
+            Auditar(ficha);
+
+            await _eventos.RegistrarAsync(new RegistroEvento(
+                ficha, TipoEventoPropuesta.ImpactoRegistrado,
+                $"Se registró el impacto: {personas} persona(s) y {horasMes:0.##} horas/mes.",
+                ficha.PreEstadoPropuesta, ficha.PreEstadoPropuesta,
+                new { personasAnterior, personasNueva = personas, horasMesAnterior = horasAnterior, horasMesNueva = horasMes },
+                op), ct);
+        }, ct);
+
+    /// <summary>Cierra la propuesta (solo desde <c>en_proceso</c>, con impacto si corresponde).</summary>
+    public Task CerrarAsync(long id, CancellationToken ct = default)
+        => EjecutarAsync(async (op, avisos) =>
+        {
+            var ctx = await CargarContextoAsync(id, ct);
+            var ficha = ctx.Ficha;
+            var estado = ficha?.PreEstadoPropuesta ?? EstadoPropuesta.Nueva;
+            var validacion = ReglasCierre.ValidarCierre(
+                estado, CodigoDe(ficha?.PreCamCaminoFinal), ficha?.PreCantidadPersonasImpacto, ficha?.PreValorHorasMesImpacto);
+
+            if (!validacion.Permitido || ficha is null)
+            {
+                throw new ErrorNegocioException(
+                    validacion.Codigo ?? ReglasCierre.TransicionInvalida, validacion.Mensaje ?? "No se puede cerrar la propuesta.", 422);
+            }
+
+            var ahora = Ahora();
+            ficha.PreEstadoPropuesta = EstadoPropuesta.Cerrada;
+            ficha.PreFechaCierre = ahora;
+            Auditar(ficha);
+
+            await _eventos.RegistrarAsync(new RegistroEvento(
+                ficha, TipoEventoPropuesta.Cerrada, "La brigada cerró la propuesta.",
+                estado, EstadoPropuesta.Cerrada,
+                new
+                {
+                    modo = "manual",
+                    decisionFinal = CodigoDe(ficha.PreCamCaminoFinal),
+                    personas = ficha.PreCantidadPersonasImpacto,
+                    horasMes = ficha.PreValorHorasMesImpacto
+                },
+                op), ct);
+
+            avisos.Add(ConstruirAviso(TipoAviso.Cierre, ctx, ficha, op, CodigoDe(ficha.PreCamCaminoFinal), null, true));
+        }, ct);
+
+    // ======================================================================================
+    // Responsable y líder (R-RESP, R-LID, R-PRY-04)
+    // ======================================================================================
+
+    /// <summary>Asigna o reasigna el responsable: cualquier miembro de la brigada, a otro miembro activo (R-RESP-06).</summary>
+    public Task AsignarResponsableAsync(long id, string documento, CancellationToken ct = default)
+        => EjecutarAsync(async (op, avisos) =>
+        {
+            var miembros = await _brigada.ObtenerAsync(ct);
+            var miembro = miembros.FirstOrDefault(m => m.Documento == documento?.Trim());
+            if (miembro is null)
+            {
+                throw new ErrorNegocioException(
+                    "RESPONSABLE_INVALIDO", "El responsable debe ser un miembro activo de la brigada.", 422);
+            }
+
+            var ctx = await CargarContextoAsync(id, ct);
+            var ficha = await AsegurarFichaAsync(ctx, op, avisos, new OpcionesFicha { ResponsableFijo = true }, ct);
+            if (DocumentoResponsable(ficha) == miembro.Documento)
+            {
+                return;
+            }
+
+            await FijarResponsableAsync(ctx, ficha, miembro, "reasignacion", op, avisos, ct);
+        }, ct);
+
+    /// <summary>La brigada asigna directamente un líder, elegido de todo el personal activo (R-LID-02).</summary>
+    public Task AsignarLiderAsync(long id, string documento, CancellationToken ct = default)
+        => EjecutarAsync(async (op, avisos) =>
+        {
+            var persona = await _personas.ObtenerPorDocumentoAsync(documento?.Trim() ?? string.Empty, ct);
+            if (persona is null)
+            {
+                throw new ErrorNegocioException("LIDER_INVALIDO", "El líder debe ser una persona activa.", 422);
+            }
+
+            var ctx = await CargarContextoAsync(id, ct);
+            var ficha = await AsegurarFichaAsync(ctx, op, avisos, new OpcionesFicha { LiderFijo = true }, ct);
+            await CambiarLiderAsync(ctx, ficha, persona, OrigenLider.Brigada, null, op, avisos, ct);
+        }, ct);
+
+    /// <summary>
+    /// Cambia el líder (R-LID-02, R-PRY-02, R-PRY-04): sin decisión final; descarta la decisión del líder
+    /// anterior y vuelve a evaluar el estado. Reutilizado por la asociación de proyectos.
+    /// </summary>
+    internal async Task CambiarLiderAsync(
+        ContextoGestion ctx,
+        Propuesta ficha,
+        PersonaActiva persona,
+        string origen,
+        long? idProyecto,
+        Guid op,
+        List<AvisoPropuesta> avisos,
+        CancellationToken ct)
+    {
+        if (ficha.PreIdDocumentoLider == persona.Documento)
+        {
+            return;
+        }
+
+        ExigirSinDecisionFinal(ficha, soloFinal: true);
+
+        var estadoAnterior = ficha.PreEstadoPropuesta;
+        var liderAnterior = ficha.PreIdDocumentoLider;
+        var decisionDescartada = CodigoDe(ficha.PreCamCaminoLider);
+
+        if (ficha.PreCamCaminoLider is not null || ficha.PreCamIdCaminoLider is not null)
+        {
+            ficha.PreCamCaminoLider = null;
+            ficha.PreCamIdCaminoLider = null;
+            ficha.PreFechaDecisionLider = null;
+            await _eventos.RegistrarAsync(new RegistroEvento(
+                ficha, TipoEventoPropuesta.DecisionLiderDescartada,
+                "Se descartó la decisión del líder anterior al cambiar de líder.",
+                estadoAnterior, estadoAnterior,
+                new { liderAnterior, decisionDescartada }, op, Sistema: true), ct);
+        }
+
+        ficha.PreIdDocumentoLider = persona.Documento;
+        ficha.PreNombreLider = persona.Nombre;
+        ficha.PreOrigenLider = origen;
+        Auditar(ficha);
+
+        // Sin la decisión del líder el estado se vuelve a evaluar (la confirmación pendiente se conserva).
+        var resultado = MotorDecision.Evaluar(ctx.Contenido.DecisionUsuario, CodigoDe(ficha.PreCamCaminoBrigada), null);
+        ficha.PreEstadoPropuesta = resultado.Estado;
+        ficha.PreConfirmacionPendiente = resultado.ConfirmacionPendiente;
+
+        await _eventos.RegistrarAsync(new RegistroEvento(
+            ficha, TipoEventoPropuesta.LiderAsignado,
+            $"Líder asignado: {persona.Nombre}.", estadoAnterior, ficha.PreEstadoPropuesta,
+            new { liderAnterior, liderNuevo = persona.Documento, nombreLider = persona.Nombre, motivo = origen, idProyecto },
+            op, Sistema: origen == OrigenLider.Jerarquia), ct);
+
+        avisos.Add(ConstruirAviso(TipoAviso.LiderAsignado, ctx, ficha, op, null, null, false));
+    }
+
+    // ======================================================================================
+    // Ficha de gestión y reglas que se disparan con la primera actualización (§3.3)
+    // ======================================================================================
+
+    /// <summary>Qué fija ya la propia acción, para no aplicar encima la regla automática.</summary>
+    internal sealed class OpcionesFicha
+    {
+        public bool ResponsableFijo { get; init; }
+        public bool LiderFijo { get; init; }
+
+        /// <summary>Líder ya resuelto (el derivado que está actuando), para guardarlo tal cual.</summary>
+        public LiderEfectivo? LiderPrefijado { get; init; }
+    }
+
+    internal async Task<Propuesta> AsegurarFichaAsync(
+        ContextoGestion ctx,
+        Guid op,
+        List<AvisoPropuesta> avisos,
+        OpcionesFicha opciones,
+        CancellationToken ct)
+    {
+        var contenido = ctx.Contenido;
+        var ficha = ctx.Ficha;
+
+        if (ficha is null)
+        {
+            ficha = new Propuesta
+            {
+                PreIdRespuestaFormulario = contenido.IdRespuestaFormulario,
+                PreEstadoPropuesta = EstadoPropuesta.Nueva,
+                PreHashContenido = contenido.HashContenido,
+                PreUsuarioCreacion = NuloSiVacio(_usuario.Documento) ?? "sistema",
+                PreFechaCreacion = Ahora()
+            };
+            _db.Propuesta.Add(ficha);
+            ctx.Ficha = ficha;
+
+            await _eventos.RegistrarAsync(new RegistroEvento(
+                ficha, TipoEventoPropuesta.IngresadaFormulario,
+                "La respuesta del formulario entró a la gestión.", null, EstadoPropuesta.Nueva,
+                new
+                {
+                    idRespuestaFormulario = contenido.IdRespuestaFormulario,
+                    decisionUsuario = contenido.DecisionUsuario,
+                    fechaFormulario = contenido.FechaFormulario
+                },
+                op, Sistema: true, FechaEvento: contenido.FechaFormulario), ct);
+        }
+        else if (ficha.PreHashContenido != contenido.HashContenido)
+        {
+            if (ficha.PreHashContenido is not null)
+            {
+                await _eventos.RegistrarAsync(new RegistroEvento(
+                    ficha, TipoEventoPropuesta.ContenidoModificado,
+                    "El contenido de la respuesta cambió en el formulario.", ficha.PreEstadoPropuesta, ficha.PreEstadoPropuesta,
+                    new { hashAnterior = ficha.PreHashContenido, hashNuevo = contenido.HashContenido },
+                    op, Sistema: true), ct);
+            }
+
+            ficha.PreHashContenido = contenido.HashContenido;
+        }
+
+        // R-RESP-01: responsable por balanceo, si falta y la acción no lo fija.
+        if (ficha.PrePerIdPersonaRol is null && ficha.PrePerPersonaRol is null && !opciones.ResponsableFijo)
+        {
+            var elegido = await ElegirResponsablePorBalanceoAsync(ct);
+            if (elegido is not null)
+            {
+                await FijarResponsableAsync(ctx, ficha, elegido, "balanceo", op, avisos, ct, sistema: true);
+            }
+        }
+
+        // R-LID-01: líder por jerarquía, si falta y la acción no lo fija. Se reintenta en cada actualización.
+        if (string.IsNullOrWhiteSpace(ficha.PreIdDocumentoLider) && !opciones.LiderFijo)
+        {
+            var derivado = opciones.LiderPrefijado ?? await ResolverLiderAsync(ctx, ct);
+            if (derivado.TieneLider && !derivado.Confirmado)
+            {
+                ficha.PreIdDocumentoLider = derivado.Documento;
+                ficha.PreNombreLider = derivado.Nombre;
+                ficha.PreOrigenLider = OrigenLider.Jerarquia;
+                Auditar(ficha);
+
+                await _eventos.RegistrarAsync(new RegistroEvento(
+                    ficha, TipoEventoPropuesta.LiderAsignado,
+                    $"Líder asignado por jerarquía: {derivado.Nombre}.", ficha.PreEstadoPropuesta, ficha.PreEstadoPropuesta,
+                    new { liderAnterior = (string?)null, liderNuevo = derivado.Documento, nombreLider = derivado.Nombre, motivo = OrigenLider.Jerarquia },
+                    op, Sistema: true), ct);
+
+                avisos.Add(ConstruirAviso(TipoAviso.LiderAsignado, ctx, ficha, op, null, null, false));
+            }
+        }
+
+        return ficha;
+    }
+
+    private async Task<MiembroBrigada?> ElegirResponsablePorBalanceoAsync(CancellationToken ct)
+    {
+        var miembros = await _brigada.ObtenerAsync(ct);
+        if (miembros.Count == 0)
+        {
+            return null;
+        }
+
+        var cargas = await _db.Propuesta
+            .Where(p => p.PreEstado && p.PreIdRespuestaFormulario != null
+                        && p.PrePerPersonaRol != null && EstadosActivos.Contains(p.PreEstadoPropuesta))
+            .GroupBy(p => p.PrePerPersonaRol!.PerIdDocumentoPersona)
+            .Select(g => new { Documento = g.Key, Cantidad = g.Count() })
+            .ToDictionaryAsync(x => x.Documento, x => x.Cantidad, ct);
+
+        // Menos propuestas activas; desempate por documento ascendente (R-RESP-01).
+        return miembros
+            .OrderBy(m => cargas.GetValueOrDefault(m.Documento))
+            .ThenBy(m => m.Documento, StringComparer.Ordinal)
+            .First();
+    }
+
+    private async Task FijarResponsableAsync(
+        ContextoGestion ctx,
+        Propuesta ficha,
+        MiembroBrigada miembro,
+        string motivo,
+        Guid op,
+        List<AvisoPropuesta> avisos,
+        CancellationToken ct,
+        bool sistema = false)
+    {
+        var anteriorDocumento = DocumentoResponsable(ficha);
+        var anteriorNombre = ficha.PreResponsable;
+
+        var persona = await _espejo.AsegurarAsync(miembro, ct, guardar: false);
+        ficha.PrePerPersonaRol = persona;
+        ficha.PreResponsable = miembro.Nombre;
+        Auditar(ficha);
+
+        await _eventos.RegistrarAsync(new RegistroEvento(
+            ficha, TipoEventoPropuesta.ResponsableAsignado,
+            $"Responsable asignado: {miembro.Nombre}.", ficha.PreEstadoPropuesta, ficha.PreEstadoPropuesta,
+            new
+            {
+                responsableAnterior = anteriorDocumento,
+                nombreAnterior = anteriorNombre,
+                responsableNuevo = miembro.Documento,
+                nombreNuevo = miembro.Nombre,
+                motivo
+            },
+            op, Sistema: sistema), ct);
+
+        avisos.Add(ConstruirAviso(TipoAviso.ResponsableAsignado, ctx, ficha, op, null, null, false));
+    }
+
+    // ======================================================================================
+    // Motor de decisión aplicado a la ficha
+    // ======================================================================================
+
+    private async Task AplicarMotorAsync(
+        ContextoGestion ctx,
+        Propuesta ficha,
+        Guid op,
+        List<AvisoPropuesta> avisos,
+        string tipoEventoDecision,
+        string descripcion,
+        string? anterior,
+        string nueva,
+        CancellationToken ct)
+    {
+        var estadoAnterior = ficha.PreEstadoPropuesta;
+        var usuario = ctx.Contenido.DecisionUsuario;
+        var brigada = CodigoDe(ficha.PreCamCaminoBrigada);
+        var lider = CodigoDe(ficha.PreCamCaminoLider);
+        var resultado = MotorDecision.Evaluar(usuario, brigada, lider);
+
+        ficha.PreEstadoPropuesta = resultado.Estado;
+        ficha.PreConfirmacionPendiente = resultado.ConfirmacionPendiente;
+        Auditar(ficha);
+
+        await _eventos.RegistrarAsync(new RegistroEvento(
+            ficha, tipoEventoDecision, descripcion, estadoAnterior, resultado.Estado,
+            new { anterior, nueva, confirmacionPendiente = resultado.ConfirmacionPendiente }, op), ct);
+
+        if (!resultado.TieneDecisionFinal)
+        {
+            return;
+        }
+
+        var ahora = Ahora();
+        ficha.PreCamCaminoFinal = await ObtenerCaminoAsync(resultado.DecisionFinal!, ct);
+        ficha.PreFechaDecisionFinal = ahora;
+
+        await _eventos.RegistrarAsync(new RegistroEvento(
+            ficha, TipoEventoPropuesta.DecisionFinal,
+            $"Decisión final: «{resultado.DecisionFinal}» ({DescribirConcordancia(resultado.Concordancia)}).",
+            estadoAnterior, resultado.Estado,
+            new { decisionFinal = resultado.DecisionFinal, regla = resultado.Regla, concordancia = resultado.Concordancia, usuario, brigada, lider },
+            op, Sistema: true), ct);
+
+        await CerrarSiCorrespondeAsync(ficha, resultado, estadoAnterior, op, ct);
+        avisos.Add(ConstruirAviso(
+            TipoAviso.DecisionFinal, ctx, ficha, op, resultado.DecisionFinal, resultado.Concordancia,
+            resultado.Estado == EstadoPropuesta.Cerrada));
+    }
+
+    /// <summary>Con decisión final <c>mantener</c> la propuesta se cierra sola, sin personas ni horas (R-CIERRE-03).</summary>
+    private async Task CerrarSiCorrespondeAsync(
+        Propuesta ficha, ResultadoDecision resultado, string estadoAnterior, Guid op, CancellationToken ct)
+    {
+        if (resultado.Estado != EstadoPropuesta.Cerrada)
+        {
+            return;
+        }
+
+        ficha.PreFechaCierre = Ahora();
+        await _eventos.RegistrarAsync(new RegistroEvento(
+            ficha, TipoEventoPropuesta.Cerrada, "La propuesta se cerró automáticamente: decisión final «mantener».",
+            estadoAnterior, EstadoPropuesta.Cerrada,
+            new { modo = "automatico", decisionFinal = resultado.DecisionFinal }, op, Sistema: true), ct);
+    }
+
+    // ======================================================================================
+    // Contexto, líder y utilidades
+    // ======================================================================================
+
+    internal async Task<ContextoGestion> CargarContextoAsync(long id, CancellationToken ct)
+    {
+        var respuesta = await _formulario.ObtenerPorIdAsync(id, ct)
+                        ?? throw new ErrorNegocioException("NOT_FOUND", "La propuesta no existe.", 404);
+        var catalogos = await _catalogos.ObtenerAsync(ct);
+        var contenido = _mapeador.Mapear(respuesta, catalogos);
+
+        var ficha = await _db.Propuesta
+            .Include(p => p.PreCamCaminoBrigada)
+            .Include(p => p.PreCamCaminoLider)
+            .Include(p => p.PreCamCaminoFinal)
+            .Include(p => p.PrePerPersonaRol)
+            .FirstOrDefaultAsync(p => p.PreIdRespuestaFormulario == id && p.PreEstado, ct);
+
+        return new ContextoGestion { Contenido = contenido, Ficha = ficha };
+    }
+
+    internal Task<LiderEfectivo> ResolverLiderAsync(ContextoGestion ctx, CancellationToken ct)
+        => _resolutorLider.ResolverAsync(
+            ctx.Contenido.Autor.Documento,
+            ctx.Ficha?.PreIdDocumentoLider,
+            ctx.Ficha?.PreNombreLider,
+            ctx.Ficha?.PreOrigenLider,
+            ct);
+
+    /// <summary>Ejecuta una operación: una sola transacción con cambios y eventos, y avisos después del commit.</summary>
+    internal async Task EjecutarAsync(Func<Guid, List<AvisoPropuesta>, Task> operacion, CancellationToken ct)
+    {
+        for (var intento = 0; ; intento++)
+        {
+            var op = _eventos.IniciarOperacion();
+            var avisos = new List<AvisoPropuesta>();
+            try
+            {
+                await operacion(op, avisos);
+                await _db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex) when (intento == 0 && EsViolacionUnica(ex))
+            {
+                // Otra persona creó la ficha de esta misma respuesta al mismo tiempo: se relee y se repite.
+                _db.ChangeTracker.Clear();
+                _caminos = null;
+                continue;
+            }
+
+            await _notificador.NotificarAsync(avisos, ct);
+            return;
+        }
+    }
+
+    private static bool EsViolacionUnica(DbUpdateException ex)
+        => ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+
+    private async Task<Camino> ObtenerCaminoAsync(string codigo, CancellationToken ct)
+    {
+        _caminos ??= await _db.Camino
+            .Where(c => c.CamTipoCamino == "decidido" && c.CamEstado)
+            .ToDictionaryAsync(c => c.CamCamino, ct);
+
+        if (_caminos.TryGetValue(codigo, out var camino))
+        {
+            return camino;
+        }
+
+        // Base sin semilla (producción nueva): se agrega el camino del catálogo con la operación.
+        camino = new Camino
+        {
+            CamCamino = codigo,
+            CamLabel = char.ToUpperInvariant(codigo[0]) + codigo[1..].Replace('_', ' '),
+            CamTipoCamino = "decidido",
+            CamUsuarioCreacion = "sistema",
+            CamFechaCreacion = Ahora()
+        };
+        _db.Camino.Add(camino);
+        _caminos[codigo] = camino;
+        return camino;
+    }
+
+    internal static string? CodigoDe(Camino? camino) => camino?.CamCamino;
+
+    internal static string? DocumentoResponsable(Propuesta ficha) => ficha.PrePerPersonaRol?.PerIdDocumentoPersona;
+
+    private static void ValidarDecision(string? camino)
+    {
+        if (!MotorDecision.EsDecisionValida(camino))
+        {
+            throw ValidacionInvalida("camino", $"La decisión debe ser una de: {string.Join(", ", CaminoCodigo.DecisionesDeGestion)}.");
+        }
+    }
+
+    /// <summary>R-DEC-07: después de la decisión final (o con confirmación pendiente) las decisiones quedan bloqueadas.</summary>
+    internal static void ExigirSinDecisionFinal(Propuesta ficha, bool soloFinal = false)
+    {
+        var final = ficha.PreCamCaminoFinal is not null || ficha.PreCamIdCaminoFinal is not null
+                    || ficha.PreEstadoPropuesta == EstadoPropuesta.Cerrada;
+        if (final || (!soloFinal && ficha.PreConfirmacionPendiente))
+        {
+            throw new ErrorNegocioException(
+                "DECISION_FINAL_EXISTENTE", "La propuesta ya tiene decisión final o una confirmación pendiente.", 409);
+        }
+    }
+
+    internal AvisoPropuesta ConstruirAviso(
+        string tipo, ContextoGestion ctx, Propuesta ficha, Guid op, string? decisionFinal, string? concordancia, bool cerrada)
+        => new()
+        {
+            Tipo = tipo,
+            IdRespuestaFormulario = ctx.Contenido.IdRespuestaFormulario,
+            Operacion = op,
+            Actividad = ctx.Contenido.Actividad,
+            DecisionFinal = decisionFinal,
+            Concordancia = concordancia,
+            Cerrada = cerrada,
+            Personas = ficha.PreCantidadPersonasImpacto,
+            HorasMes = ficha.PreValorHorasMesImpacto,
+            DocumentoLider = ficha.PreIdDocumentoLider,
+            NombreLider = ficha.PreNombreLider,
+            DocumentoResponsable = DocumentoResponsable(ficha),
+            NombreResponsable = ficha.PreResponsable,
+            DocumentoActor = NuloSiVacio(_usuario.Documento),
+            DocumentoAutor = ctx.Contenido.Autor.Documento
+        };
+
+    internal void Auditar(Propuesta ficha)
+    {
+        ficha.PreUsuarioModificacion = NuloSiVacio(_usuario.Documento) ?? "sistema";
+        ficha.PreFechaModificacion = Ahora();
+    }
+
+    private static string DescribirConcordancia(string? concordancia) => concordancia switch
+    {
+        Concordancia.BrigadaYLider => "brigada y líder coinciden",
+        Concordancia.UsuarioYLider => "líder y usuario coinciden",
+        Concordancia.Confirmacion => "confirmación de la brigada",
+        _ => "concordancia"
+    };
+
+    internal static ErrorNegocioException FuenteNoDisponible(string fuente)
+        => new("FUENTE_NO_DISPONIBLE", $"No se pudo consultar {fuente}. Intente de nuevo en unos minutos.", 503);
+
+    internal static ErrorNegocioException ValidacionInvalida(string campo, string mensaje)
+        => new("VALIDATION_ERROR", mensaje, 400, new[] { new Dtos.Comunes.ErrorCampo { Field = campo, Message = mensaje } });
+
+    internal DateTime Ahora() => _reloj.GetUtcNow().UtcDateTime;
+
+    internal static string? NuloSiVacio(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto;
+}
