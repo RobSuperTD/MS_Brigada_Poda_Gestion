@@ -92,6 +92,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                      ["Auth:Proveedor"] = "fake",
                      ["ExternalServices:RespuestasFormulario"] = "mock",
                      ["ExternalServices:PersonasActivas"] = "mock",
+                     ["ExternalServices:Identity"] = "mock",
                      ["ExternalServices:Organizacion"] = "mock",
                      ["ExternalServices:MiembrosBrigada"] = "mock",
                      ["ExternalServices:Slack"] = "mock",

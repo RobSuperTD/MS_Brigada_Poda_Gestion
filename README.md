@@ -151,6 +151,7 @@ políticas aceptan el nombre interno, el código o el id (923/924); `/api/me` lo
 
   // Cada fuente: "mock" (datos sintéticos, por defecto) o la real.
   "ExternalServices": {
+    "Identity": "mock",               // personas (nombre/cargo/área de la base de personas + pertenencia a la brigada; sin correo)
     "RespuestasFormulario": "mock",   // snowflake
     "PersonasActivas": "mock",        // postgres  (tta_tabla_colaborador, último corte, ACTIVO)
     "Organizacion": "mock",           // sqlserver (VW_ESTRUCTURA_FILTRADA: jefe inmediato)
@@ -195,7 +196,9 @@ dotnet test tests/MS_Brigada_De_Poda.Tests          # ~570 pruebas; la matriz de
 
 Hay pruebas **opcionales** contra las fuentes reales, activadas por variables de entorno
 (`BDP_SF_ACCOUNT/USER/ROLE/WAREHOUSE/KEYFILE` para Snowflake, `BDP_SQL_CONN` para SQL Server y `BDP_PG_PERSONAS` para la
-base de empleados en PostgreSQL; solo lecturas, imprimen únicamente conteos).
+base de empleados en PostgreSQL; solo lecturas, imprimen únicamente conteos). Además, `SlackRealTests` envía **un** DM de
+prueba a `Slack:CorreoPruebas` por MS_Mensajeria si están `BDP_SLACK_ENVIAR=1`, `BDP_SLACK_URL`, `BDP_SLACK_TOKEN` y
+`BDP_SLACK_CORREO`.
 
 Las pruebas de integración son **herméticas**: la fábrica fija el proveedor `fake` y todas las fuentes en `mock` como
 ajustes del host, de modo que no dependen del `appsettings.Development.json` local (que puede apuntar a SuperIdentity y a
@@ -255,7 +258,9 @@ de propuestas y devuelve el resultado **por propuesta** (las que fallan no revie
 ## Servicios externos (mock-first)
 
 `IIdentityService` (identidad/rol) e `IOrganizacionService` (jefe inmediato) se implementan con
-`Mock*` en v1; el cambio a la fuente real es solo DI (`ExternalServices:Identity|Organizacion`).
+`Mock*` por defecto; el cambio a la fuente real es solo DI: `ExternalServices:Identity=personas`
+(`PersonasIdentityService`: nombre, cargo, área y subárea de la base de personas y pertenencia a la brigada de
+SuperIdentity; **nunca el correo**) y `ExternalServices:Organizacion=sqlserver`.
 Detalle de las dependencias en `docs/especificaciones.md` §13.
 
 `IIdentityService` expone tres operaciones: `ObtenerPersonaAsync`, `EsMiembroComiteAsync` y

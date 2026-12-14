@@ -244,6 +244,12 @@ if (string.Equals(builder.Configuration["ExternalServices:Organizacion"], "sqlse
     builder.Services.AddSingleton<IOrganizacionService, OrganizacionDesdeFuenteService>();
 }
 
+// La identidad real (nombre, cargo, área y pertenencia a la brigada) sale de la base de personas y de SuperIdentity.
+if (string.Equals(builder.Configuration["ExternalServices:Identity"], "personas", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddScoped<IIdentityService, PersonasIdentityService>();
+}
+
 if (string.Equals(builder.Configuration["ExternalServices:MiembrosBrigada"], "sqlserver", StringComparison.OrdinalIgnoreCase))
 {
     builder.Services.AddSingleton<IMiembrosBrigadaFuente, SqlServerMiembrosBrigadaFuente>();
