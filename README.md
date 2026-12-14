@@ -77,16 +77,117 @@ Al arrancar en `Development` la API ejecuta `MigrateAsync()` y los **seeders**
 
 ### Autenticación simulada (solo Development)
 
-Para ejercitar el flujo completo sin SuperIdentity:
+`Auth:Proveedor = fake` (en `appsettings.Development.json`) reemplaza a SuperIdentity con usuarios simulados:
 
 ```jsonc
-"Auth": { "Simular": true, "Simulado": { "Documento": "1000000301", "Rol": "COMITE" } }
+"Auth": { "Proveedor": "fake", "Fake": {
+  "UsuarioPorDefecto": "<cédula>", "ClaveFirma": "<clave larga solo de desarrollo>",
+  "Usuarios": [ { "Documento": "<cédula>", "Nombre": "…", "Rol": "COMITE | COLABORADOR | JEFE | JEFE_COMITE", "EsMiembroComite": true } ] } }
 ```
 
-La cabecera `X-Usuario-Simulado: <documento>` permite cambiar de actor en cada petición
-(colaborador, comité o jefe inmediato).
+El login es por cédula (sin doble factor). La cabecera `X-Usuario-Fake: <cédula>` cambia de actor en cada petición
+(curl y pruebas). Cada rol simulado recibe sus permisos, incluidos los códigos `GESTIONAR_PROPUESTAS_PODA` (comité) y
+`GESTIONAR_PROPUESTAS_PODA_LIDER` (todos); con `Permisos` explícitos se declaran a mano. **Use solo datos sintéticos**
+(cédulas inventadas): estos archivos no se versionan, pero las cédulas de personas reales no deben copiarse al código ni a las pruebas.
 
-## API del flujo principal
+## Flujo nuevo (tanda 3): propuestas leídas de Snowflake
+
+La app **ya no guarda ni sincroniza el contenido** de las propuestas: lo lee de Snowflake
+(`DB_MANTENIMIENTO.BRIGADA_DE_PODA.MAN_BDP_RESPUESTA_FORMULARIO`, lo carga un ETL externo) y solo
+**gestiona**: la ficha de gestión (`propuesta`, creada de forma perezosa con la primera actualización),
+decisiones, impacto, cierre, líder, responsable, proyectos, seguimientos y la línea de tiempo
+(`evento_propuesta`, inmutable por trigger). El `id` público de una propuesta es el **ID de respuesta de Forms**.
+Especificación: `../docs/correcciones_especificaciones_3.md` (y `anexo_matriz_decision.md`).
+
+El flujo heredado (formulario dentro de la app, olas, aprobación del jefe…) **no se borró**: queda detrás de
+`Funcionalidades:*`, todo **apagado por defecto**. Con `Funcionalidades:FormularioPoda=true` las rutas
+`/api/propuestas*` vuelven al comportamiento anterior (los controladores se eligen por ese flag).
+`GET /api/config/funcionalidades` entrega los flags al frontend.
+
+### Endpoints del flujo nuevo
+
+| Método | Ruta | Permiso |
+|---|---|---|
+| `GET` | `/api/propuestas?alcance=backlog\|lider&…` | brigada (923) / líder (924) |
+| `GET` | `/api/propuestas/{id}` y `/{id}/eventos` | brigada, o el líder de esa propuesta (vista anónima) |
+| `PATCH` | `/api/propuestas/{id}/decision-brigada` · `/impacto` · `/responsable` · `/lider` · `/clasificacion` | brigada |
+| `PATCH` | `/api/propuestas/{id}/decision-lider` | líder de la propuesta (guardado o derivado por jerarquía) |
+| `POST` | `/api/propuestas/{id}/confirmacion` · `/cerrar` · `/comentarios` | brigada |
+| `PUT` | `/api/propuestas/{id}/proyectos` | brigada (R-PRY-02/03/04) |
+| `POST` | `/api/propuestas/bulk/{responsable\|proyectos\|decision-brigada}` | brigada (cada propuesta en su transacción; un mensaje de Slack por destinatario) |
+| `GET/POST/PUT/DELETE` | `/api/tipos-proyecto`, `/api/proyectos` | escribe la brigada; `DELETE` inactiva |
+| `GET/POST/PUT`, `PATCH …/estado` | `/api/seguimientos` | brigada; el líder de un proyecto de brigada, los de su proyecto |
+| `GET` | `/api/personas?q=` · `/api/miembros-brigada` | brigada (nunca devuelve correos) |
+| `POST` | `/api/admin/propuestas/refrescar` | brigada (invalida el caché de Snowflake; informa fichas huérfanas) |
+| `GET` | `/api/me` | autenticado: `permisos[]` por **código** y `roles[]` por nombre |
+
+Errores nuevos: `FUNCIONALIDAD_DESHABILITADA` (404), `DECISION_FINAL_EXISTENTE` (409), `IMPACTO_REQUERIDO` (422),
+`LIDER_REQUERIDO` (422), `CONFIRMACION_NO_PENDIENTE` (409), `CONFIRMACION_MISMO_DECISOR` (403),
+`PROYECTO_DUPLICADO` (409), `TIPO_PROYECTO_SEMILLA` (409), `PROYECTO_INVALIDO` (422), `SEGUIMIENTO_CERRADO` (409),
+`FUENTE_NO_DISPONIBLE` (503).
+
+### Autorización
+
+Solo por **permisos de SuperIdentity** (aplicación 58), nunca por el nombre del rol: `GESTIONAR_PROPUESTAS_PODA`
+(#923, brigada y administrador → `propuesta.gestionar`) y `GESTIONAR_PROPUESTAS_PODA_LIDER` (#924, todos los roles →
+`propuesta.gestionar_lider`; el 924 no da acceso a ninguna propuesta por sí solo: hay que ser su líder). Se leen del
+claim `permisos`; el nombre real del claim en un token de producción **está sin confirmar** (ver pendientes).
+
+### Configuración (`appsettings*.json`, **nunca se versionan**)
+
+```jsonc
+{
+  "Funcionalidades": { "FormularioPoda": false, "EdicionAutor": false, "Olas": false, "AprobacionJefe": false,
+                       "MisPropuestas": false, "DerivacionCamino": false, "CambioEstadoManual": false, "CaminoDecidido": false },
+
+  // Cada fuente: "mock" (datos sintéticos, por defecto) o la real.
+  "ExternalServices": {
+    "RespuestasFormulario": "mock",   // snowflake
+    "PersonasActivas": "mock",        // postgres  (tta_tabla_colaborador, último corte, ACTIVO)
+    "Organizacion": "mock",           // sqlserver (VW_ESTRUCTURA_FILTRADA: jefe inmediato)
+    "MiembrosBrigada": "mock",        // sqlserver (DB_GestionRoles: aplicación 58, rol 303)
+    "Slack": "mock"                   // real (exige Mensajeria:UrlBase y SuperIdentity:AppToken; si faltan usa el simulado)
+  },
+
+  "ConnectionStrings": {
+    "Default": "Host=…;Database=brigada_de_poda;…",   // gestión (PostgreSQL)
+    "PersonasActivas": "Host=…",                      // PostgreSQL de talento humano (solo lectura)
+    "SqlServer": "Server=…;Database=…"                // solo lectura
+  },
+
+  "Snowflake": { "Account": "", "User": "", "Role": "", "Warehouse": "", "PrivateKeyFile": "", "PrivateKeyPassphrase": "" },
+  "Propuestas": { "CacheMinutos": 5 },
+  "Personas": { "CacheMinutos": 10 }, "Organizacion": { "CacheMinutos": 10 }, "Brigada": { "CacheMinutos": 5 },
+
+  "SuperIdentity": { "IdAplicacion": 58, "Roles": { "MiembroBrigada": 303 }, "AppToken": "" },
+  "Mensajeria": { "UrlBase": "https://…/MS_Mensajeria/Api", "TimeoutSegundos": 10 },
+  "Slack": { "CorreoPruebas": "", "UrlApp": "https://…/Brigada_De_Poda/" }
+}
+```
+
+- `Slack:CorreoPruebas`: si tiene valor, **todos** los DM van a ese correo (con el destinatario original en el texto).
+  En producción debe quedar **vacío**; `GET /api/health` informa `slackModoPruebas`.
+- Snowflake autentica con **par de llaves** (JWT); el `.p8` no se versiona (`*.p8` está ignorado).
+- Las cuentas de solo lectura (SQL Server, Snowflake) y el `GRANT SELECT` sobre `tta_tabla_colaborador` para el
+  usuario de la app son prerrequisitos de producción.
+
+### Avisos por Slack
+
+DM por correo vía MS_Mensajeria (`POST {UrlBase}/Mensajeria/EnviarSlack`, header `App-Token`), **síncronos tras
+confirmar el cambio**: sin cola, outbox ni reintentos. El correo sale siempre de `clb_correoorganizacional` por cédula;
+sin correo no se llama al servicio y queda `notificacion_slack` `fallida` (`SIN_CORREO`). El autor no recibe enlace ni
+nombres; al líder nunca le llega la identidad del autor. Un fallo de Slack nunca revierte ni falla la operación.
+
+### Pruebas
+
+```bash
+dotnet test tests/MS_Brigada_De_Poda.Tests          # ~570 pruebas; la matriz de decisión (180 casos) sale del anexo
+```
+
+Hay pruebas **opcionales** contra las fuentes reales, activadas por variables de entorno
+(`BDP_SF_ACCOUNT/USER/ROLE/WAREHOUSE/KEYFILE` para Snowflake y `BDP_SQL_CONN` para SQL Server; solo lecturas).
+
+## API del flujo heredado (solo con `Funcionalidades:FormularioPoda=true`)
 
 | Método | Ruta | Descripción |
 |---|---|---|
