@@ -367,8 +367,7 @@ if (app.Environment.IsDevelopment() && app.Configuration.GetValue("Seed:Ejecutar
     }
 
     var incluirDemo = app.Configuration.GetValue("Seed:EjecutarDemo", true);
-    var reiniciarPropuestas = app.Configuration.GetValue("Seed:ReiniciarPropuestas", false);
-    await SeedDatos.AplicarAsync(db, incluirDemo, reiniciarPropuestas);
+    await SeedDatos.AplicarAsync(db, incluirDemo);
 
     logger.LogInformation("Base de datos migrada y seeders aplicados. Demo: {Demo}", incluirDemo);
 }

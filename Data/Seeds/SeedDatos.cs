@@ -14,10 +14,7 @@ namespace BrigadaDePoda.Api.Data.Seeds;
 // (ver Servicios/Externos/Mocks/EstructuraOrganizacionalMock.cs y D-02 de la especificación).
 public static class SeedDatos
 {
-    public static async Task AplicarAsync(
-        AppDbContext db,
-        bool incluirDemo,
-        bool reiniciarPropuestas = false)
+    public static async Task AplicarAsync(AppDbContext db, bool incluirDemo)
     {
         await TiposAsync(db);
         await CatalogoAsync(db);
@@ -28,15 +25,14 @@ public static class SeedDatos
         if (incluirDemo)
         {
             await DemoAsync(db);
-            await SeedPropuestasExcel.AplicarAsync(db, reiniciarPropuestas);
         }
     }
 
     /// <summary>
-    /// Roles de negocio y personas por rol. El Comité de Poda se siembra con los miembros
-    /// reales (cédulas consultadas en la fuente de colaboradores de Snowflake); la tabla
-    /// alimenta las listas desplegables de responsable y el balanceo de carga, **no** la
-    /// autorización (esa es de SuperIdentity).
+    /// Roles de negocio y personas por rol. El Comité de Poda se siembra con miembros
+    /// <b>sintéticos</b> (nunca datos de personas reales: este código se versiona); la tabla alimenta las
+    /// listas desplegables de responsable y el balanceo de carga en desarrollo, **no** la autorización (esa es
+    /// de SuperIdentity). Para probar con personas reales, agréguelas en su base local.
     /// </summary>
     private static async Task RolesAsync(AppDbContext db)
     {
@@ -58,17 +54,15 @@ public static class SeedDatos
 
         var rolComite = await db.Rol.FirstAsync(r => r.RolRol == RolComite.MiembroComite);
 
-        // Miembros del Comité de Poda (documento, nombre legible, área y cargo).
+        // Miembros sintéticos del Comité de Poda (documento, nombre legible, área y cargo).
         var miembros = new (string Documento, string Nombre, string? Area, string? Cargo)[]
         {
-            ("1000000307", "Brigada Sintética Dos", "TRANSFORMACION DIGITAL", "Desarrollador de analítica de datos"),
-            ("1000000310", "Brigada Sintética Tres", "DESARROLLO DEL TALENTO HUMANO", "Líder de sistema integrado de gestión"),
-            ("1000000306", "Brigada Sintética Cuatro", "DESARROLLO DEL TALENTO HUMANO", "Jefe de modelo integrado de gestión"),
-            ("1000000305", "Brigada Sintética Cinco", "DESARROLLO DEL TALENTO HUMANO", "Líder de seguridad y salud en el trabajo"),
-            ("1000000308", "Brigada Sintética Uno", "TRANSFORMACION PRODUCTIVA", "Jefe de sistemas de información"),
-            ("1000000311", "Brigada Sintética Seis", "GESTION ESTRATEGICA", "Gerente de proyectos"),
-            ("1000000312", "Brigada Sintética Siete", "GESTION ESTRATEGICA", "Planeador de producción"),
-            ("1000000313", "Brigada Sintética Ocho", "DESARROLLO DEL TALENTO HUMANO", "Analista de bienestar y comunicaciones")
+            ("1000000231", "Miembro Sintético 1", "AREA SINTETICA A", "Analista sintético"),
+            ("1000000232", "Miembro Sintético 2", "AREA SINTETICA A", "Jefe sintético"),
+            ("1000000233", "Miembro Sintético 3", "AREA SINTETICA B", "Líder sintético"),
+            ("1000000234", "Miembro Sintético 4", "AREA SINTETICA B", "Analista sintético"),
+            ("1000000235", "Miembro Sintético 5", "AREA SINTETICA C", "Gerente sintético"),
+            ("1000000236", "Miembro Sintético 6", "AREA SINTETICA C", "Planeador sintético")
         };
 
         foreach (var miembro in miembros)
@@ -414,8 +408,7 @@ public static class SeedDatos
 
     /// <summary>
     /// Datos de demostración: una ola vigente para el smoke test del flujo principal.
-    /// Las propuestas las siembra <see cref="SeedPropuestasExcel"/> con los datos reales
-    /// del Excel de la iniciativa.
+    /// Las propuestas no se siembran: se leen de Snowflake (o del mock sintético en desarrollo).
     /// </summary>
     private static async Task DemoAsync(AppDbContext db)
     {
