@@ -37,6 +37,7 @@ public class PropuestasController : ControllerBase
 
     /// <summary>Lista propuestas según el alcance del usuario: mio, equipo (anónimo) o backlog.</summary>
     [HttpGet]
+    [SoloSiFuncionalidad(Funcionalidad.FormularioPoda)]
     [Authorize]
     public async Task<ActionResult<RespuestaPaginada<object>>> Listar(
         [FromQuery] string alcance = AlcancePropuesta.Mio,
@@ -454,6 +455,7 @@ public class PropuestasController : ControllerBase
 
     /// <summary>Detalle de una propuesta con su línea de tiempo y decisiones del jefe.</summary>
     [HttpGet("{id}")]
+    [SoloSiFuncionalidad(Funcionalidad.FormularioPoda)]
     [Authorize]
     public async Task<ActionResult<object>> Obtener(long id, CancellationToken cancellationToken = default)
     {
@@ -543,6 +545,7 @@ public class PropuestasController : ControllerBase
 
     /// <summary>Línea de tiempo de la propuesta.</summary>
     [HttpGet("{id}/eventos")]
+    [SoloSiFuncionalidad(Funcionalidad.FormularioPoda)]
     [Authorize]
     public async Task<ActionResult<IEnumerable<EventoPropuestaResponse>>> Eventos(long id, CancellationToken cancellationToken = default)
     {
@@ -565,6 +568,7 @@ public class PropuestasController : ControllerBase
 
     /// <summary>Agrega un comentario a la propuesta.</summary>
     [HttpPost("{id}/comentarios")]
+    [SoloSiFuncionalidad(Funcionalidad.FormularioPoda)]
     [Authorize]
     public async Task<IActionResult> Comentar(long id, [FromBody] ComentarioPropuestaRequest request, CancellationToken cancellationToken = default)
     {
@@ -574,6 +578,7 @@ public class PropuestasController : ControllerBase
 
     /// <summary>Clasificación del Comité (proceso, camino, criticidad, categorías).</summary>
     [HttpPatch("{id}/clasificacion")]
+    [SoloSiFuncionalidad(Funcionalidad.FormularioPoda)]
     [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
     public async Task<IActionResult> Clasificar(long id, [FromBody] ClasificarPropuestaRequest request, CancellationToken cancellationToken = default)
     {
@@ -599,6 +604,7 @@ public class PropuestasController : ControllerBase
 
     /// <summary>Asigna un miembro del Comité como responsable de la propuesta.</summary>
     [HttpPatch("{id}/responsable")]
+    [SoloSiFuncionalidad(Funcionalidad.FormularioPoda)]
     [Authorize(Policy = Seguridad.Permisos.PropuestaGestionar)]
     public async Task<IActionResult> AsignarResponsable(long id, [FromBody] AsignarResponsableRequest request, CancellationToken cancellationToken = default)
     {

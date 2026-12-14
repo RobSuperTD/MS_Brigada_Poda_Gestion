@@ -169,6 +169,16 @@ public sealed class GestionHarness : IDisposable
             Reloj);
     }
 
+    public ConsultaPropuestasService CrearConsulta()
+        => new(
+            Db,
+            Respuestas,
+            new MapeadorFormulario(new CalculadoraHoras(new Dictionary<string, decimal>())),
+            new CatalogosVacios(),
+            new ResolutorLider(Organizacion, Personas, NullLogger<ResolutorLider>.Instance),
+            Usuario,
+            Reloj);
+
     public void ComoUsuario(string documento, string nombre = "Usuario")
     {
         Usuario.Documento = documento;

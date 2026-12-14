@@ -358,6 +358,125 @@ public class GestionPropuestaService
     }
 
     // ======================================================================================
+    // Clasificación interna y comentarios
+    // ======================================================================================
+
+    private static readonly string[] TiposProceso = { "critico", "soporte", "estrategico" };
+
+    /// <summary>Clasificación interna de la brigada: solo cambia los campos informados (proceso, criticidad, duplicado, análisis).</summary>
+    public Task ClasificarAsync(long id, Dtos.Gestion.ClasificacionGestionRequest solicitud, CancellationToken ct = default)
+        => EjecutarAsync(async (op, avisos) =>
+        {
+            if (solicitud.TipoProceso is not null && !TiposProceso.Contains(solicitud.TipoProceso))
+            {
+                throw ValidacionInvalida("tipoProceso", $"El tipo de proceso debe ser uno de: {string.Join(", ", TiposProceso)}.");
+            }
+
+            var ctx = await CargarContextoAsync(id, ct);
+            var ficha = await AsegurarFichaAsync(ctx, op, avisos, new OpcionesFicha(), ct);
+            var cambios = new Dictionary<string, object?>();
+
+            if (solicitud.ProcesoId is { } procesoId && procesoId != ficha.PreProIdProceso)
+            {
+                var proceso = await _db.Proceso.FirstOrDefaultAsync(p => p.ProIdProceso == procesoId && p.ProEstado, ct)
+                              ?? throw ValidacionInvalida("procesoId", "El proceso no existe.");
+                cambios["proceso"] = new { anterior = ficha.PreProIdProceso, nuevo = procesoId };
+                ficha.PreProProceso = proceso;
+            }
+
+            if (solicitud.TipoProceso is not null && solicitud.TipoProceso != ficha.PreTipoProceso)
+            {
+                cambios["tipoProceso"] = new { anterior = ficha.PreTipoProceso, nuevo = solicitud.TipoProceso };
+                ficha.PreTipoProceso = solicitud.TipoProceso;
+            }
+
+            if (solicitud.CriticidadId is { } criticidadId && criticidadId != ficha.PreCriIdCriticidad)
+            {
+                var criticidad = await _db.Criticidad.FirstOrDefaultAsync(c => c.CriIdCriticidad == criticidadId && c.CriEstado, ct)
+                                 ?? throw ValidacionInvalida("criticidadId", "La criticidad no existe.");
+                cambios["criticidad"] = new { anterior = ficha.PreCriIdCriticidad, nuevo = criticidadId };
+                ficha.PreCriCriticidad = criticidad;
+            }
+
+            if (solicitud.GrupoDuplicadoId is { } grupoId && grupoId != ficha.PreGruIdGrupoDuplicado)
+            {
+                var grupo = await _db.GrupoDuplicado.FirstOrDefaultAsync(g => g.GruIdGrupoDuplicado == grupoId && g.GruEstado, ct)
+                            ?? throw ValidacionInvalida("grupoDuplicadoId", "El grupo de duplicados no existe.");
+                cambios["grupoDuplicado"] = new { anterior = ficha.PreGruIdGrupoDuplicado, nuevo = grupoId };
+                ficha.PreGruGrupoDuplicado = grupo;
+            }
+
+            if (solicitud.CaminoDecididoId is { } caminoId && caminoId != ficha.PreCamIdCaminoDecidido)
+            {
+                // Columna heredada (el flujo nuevo no la usa): solo se llega aquí con el flag encendido.
+                cambios["caminoDecidido"] = new { anterior = ficha.PreCamIdCaminoDecidido, nuevo = caminoId };
+                ficha.PreCamIdCaminoDecidido = caminoId;
+            }
+
+            if (solicitud.AnalisisInformacion is not null && solicitud.AnalisisInformacion != ficha.PreAnalisisInformacion)
+            {
+                cambios["analisisInformacion"] = new { cambio = true };
+                ficha.PreAnalisisInformacion = solicitud.AnalisisInformacion;
+            }
+
+            if (cambios.Count == 0)
+            {
+                return;
+            }
+
+            Auditar(ficha);
+            await _eventos.RegistrarAsync(new RegistroEvento(
+                ficha, TipoEventoPropuesta.Clasificacion, "La brigada actualizó la clasificación.",
+                ficha.PreEstadoPropuesta, ficha.PreEstadoPropuesta, new { cambios }, op), ct);
+        }, ct);
+
+    /// <summary>Comentario interno de la brigada en la línea de tiempo (no lo ve el líder).</summary>
+    public Task ComentarAsync(long id, string comentario, CancellationToken ct = default)
+        => EjecutarAsync(async (op, avisos) =>
+        {
+            if (string.IsNullOrWhiteSpace(comentario))
+            {
+                throw ValidacionInvalida("comentario", "El comentario no puede estar vacío.");
+            }
+
+            var ctx = await CargarContextoAsync(id, ct);
+            var ficha = await AsegurarFichaAsync(ctx, op, avisos, new OpcionesFicha(), ct);
+            await _eventos.RegistrarAsync(new RegistroEvento(
+                ficha, TipoEventoPropuesta.Comentario, comentario.Trim(),
+                ficha.PreEstadoPropuesta, ficha.PreEstadoPropuesta, new { texto = comentario.Trim() }, op), ct);
+        }, ct);
+
+    // ======================================================================================
+    // Acciones en bloque
+    // ======================================================================================
+
+    /// <summary>
+    /// Aplica una acción a varias propuestas. Cada una va en su propia transacción: si una falla las demás
+    /// siguen, y el resultado dice cuáles salieron bien.
+    /// </summary>
+    public async Task<IReadOnlyList<Dtos.Gestion.ResultadoEnBloque>> EnBloqueAsync(
+        IReadOnlyList<long> ids, Func<long, Task> accion, CancellationToken ct = default)
+    {
+        var resultados = new List<Dtos.Gestion.ResultadoEnBloque>();
+        foreach (var id in ids.Distinct())
+        {
+            try
+            {
+                await accion(id);
+                resultados.Add(new Dtos.Gestion.ResultadoEnBloque(id, true, null, null));
+            }
+            catch (ErrorNegocioException ex)
+            {
+                _db.ChangeTracker.Clear();
+                _caminos = null;
+                resultados.Add(new Dtos.Gestion.ResultadoEnBloque(id, false, ex.Codigo, ex.Message));
+            }
+        }
+
+        return resultados;
+    }
+
+    // ======================================================================================
     // Ficha de gestión y reglas que se disparan con la primera actualización (§3.3)
     // ======================================================================================
 

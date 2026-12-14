@@ -1,0 +1,430 @@
+using System.Text.Json;
+using BrigadaDePoda.Api.Data;
+using BrigadaDePoda.Api.Domain.Entidades;
+using BrigadaDePoda.Api.Domain.Enumeraciones;
+using BrigadaDePoda.Api.Domain.Formulario;
+using BrigadaDePoda.Api.Domain.Servicios;
+using BrigadaDePoda.Api.Dtos.Gestion;
+using BrigadaDePoda.Api.Seguridad;
+using BrigadaDePoda.Api.Servicios.Externos.Formulario;
+using Microsoft.EntityFrameworkCore;
+
+namespace BrigadaDePoda.Api.Servicios.Gestion;
+
+/// <summary>
+/// Lectura de propuestas (tanda 3 §3.3): une el <b>contenido</b> (Snowflake, con caché) con la <b>ficha de
+/// gestión</b> (PostgreSQL) en memoria, y aplica filtros, orden y paginación. Una consulta <b>nunca escribe</b>:
+/// ni crea la ficha ni genera eventos. Una respuesta sin ficha se lista como <c>nueva</c> sin gestionar.
+/// </summary>
+public class ConsultaPropuestasService
+{
+    private const string NombreBrigada = "Brigada de Poda";
+
+    private readonly AppDbContext _db;
+    private readonly IRespuestaFormularioRepository _formulario;
+    private readonly MapeadorFormulario _mapeador;
+    private readonly ICatalogosFormularioProvider _catalogos;
+    private readonly ResolutorLider _resolutorLider;
+    private readonly ICurrentUser _usuario;
+    private readonly TimeProvider _reloj;
+
+    public ConsultaPropuestasService(
+        AppDbContext db,
+        IRespuestaFormularioRepository formulario,
+        MapeadorFormulario mapeador,
+        ICatalogosFormularioProvider catalogos,
+        ResolutorLider resolutorLider,
+        ICurrentUser usuario,
+        TimeProvider reloj)
+    {
+        _db = db;
+        _formulario = formulario;
+        _mapeador = mapeador;
+        _catalogos = catalogos;
+        _resolutorLider = resolutorLider;
+        _usuario = usuario;
+        _reloj = reloj;
+    }
+
+    // ======================================================================================
+    // Listado
+    // ======================================================================================
+
+    /// <param name="paraLider"><c>true</c> para la vista del líder (solo las suyas, sin autor ni responsable).</param>
+    public async Task<ListaGestionResponse> ListarAsync(FiltroGestion filtro, bool paraLider, CancellationToken ct = default)
+    {
+        var (vistas, fuente) = await CargarVistasAsync(paraLider, ct);
+
+        IEnumerable<Vista> consulta = vistas;
+        if (paraLider)
+        {
+            consulta = consulta.Where(v => v.Lider.Documento == _usuario.Documento && v.Lider.TieneLider);
+        }
+
+        consulta = Filtrar(consulta, filtro);
+        var ordenada = Ordenar(consulta, filtro).ToList();
+
+        var pageSize = filtro.PageSize is <= 0 or > 500 ? 25 : filtro.PageSize;
+        var page = filtro.Page <= 0 ? 1 : filtro.Page;
+
+        return new ListaGestionResponse
+        {
+            Items = ordenada.Skip((page - 1) * pageSize).Take(pageSize).Select(v => Mapear(v, paraLider)).ToList(),
+            Total = ordenada.Count,
+            Page = page,
+            PageSize = pageSize,
+            Fuente = fuente
+        };
+    }
+
+    // ======================================================================================
+    // Detalle y línea de tiempo
+    // ======================================================================================
+
+    /// <summary>Detalle de una propuesta, o <c>null</c> si no existe o no es visible para el usuario.</summary>
+    public async Task<PropuestaDetalleGestionResponse?> ObtenerAsync(long id, bool paraLider, CancellationToken ct = default)
+    {
+        var (vista, fuente) = await CargarUnaAsync(id, ct);
+        if (vista is null || (paraLider && !(vista.Lider.TieneLider && vista.Lider.Documento == _usuario.Documento)))
+        {
+            return null;
+        }
+
+        var c = vista.Contenido;
+        var fila = Mapear(vista, paraLider);
+        return new PropuestaDetalleGestionResponse
+        {
+            Id = fila.Id, Fecha = fila.Fecha, Actividad = fila.Actividad, TipoSituacion = fila.TipoSituacion,
+            Frecuencia = fila.Frecuencia, HorasMes = fila.HorasMes, HorasAno = fila.HorasAno,
+            DatosIncompletos = fila.DatosIncompletos, Autor = fila.Autor, Estado = fila.Estado,
+            SinGestionar = fila.SinGestionar, DecisionUsuario = fila.DecisionUsuario,
+            DecisionBrigada = fila.DecisionBrigada, DecisionLider = fila.DecisionLider,
+            DecisionFinal = fila.DecisionFinal, ConfirmacionPendiente = fila.ConfirmacionPendiente,
+            DocumentoDecisorBrigada = fila.DocumentoDecisorBrigada, Lider = fila.Lider,
+            LiderNoDisponible = fila.LiderNoDisponible, Responsable = fila.Responsable,
+            Proyectos = fila.Proyectos, Impacto = fila.Impacto, FechaCierre = fila.FechaCierre,
+            QuePasa = c.QuePasa, Veces = c.Veces, EventosAlMes = c.EventosAlMes, MinutosPorVez = c.MinutosPorVez,
+            Personas = c.Personas, FactorMensual = c.FactorMensual, Afectacion = c.Afectacion,
+            OtrasAreas = c.OtrasAreas, Herramientas = c.Herramientas, Control = c.Control, IdeaMejora = c.IdeaMejora,
+            Clasificacion = paraLider ? null : MapearClasificacion(vista.Ficha),
+            Fuente = fuente
+        };
+    }
+
+    /// <summary>
+    /// Línea de tiempo (tanda 3 §2.10) ordenada por <c>fecha_evento</c> y luego por id. La brigada ve todo; el
+    /// líder solo los eventos marcados para él y los nombres de la brigada salen como «Brigada de Poda».
+    /// </summary>
+    public async Task<IReadOnlyList<EventoGestionResponse>?> ObtenerEventosAsync(
+        long id, bool paraLider, DateTime? desde, DateTime? hasta, string[]? tipos, CancellationToken ct = default)
+    {
+        var (vista, _) = await CargarUnaAsync(id, ct);
+        if (vista is null || (paraLider && !(vista.Lider.TieneLider && vista.Lider.Documento == _usuario.Documento)))
+        {
+            return null;
+        }
+
+        if (vista.Ficha is null)
+        {
+            return Array.Empty<EventoGestionResponse>();
+        }
+
+        var consulta = _db.EventoPropuesta.AsNoTracking()
+            .Include(e => e.EvtTieTipoEvento)
+            .Where(e => e.EvtPreIdPropuesta == vista.Ficha.PreIdPropuesta && e.EvtEstado);
+
+        if (paraLider)
+        {
+            consulta = consulta.Where(e => e.EvtVisibleParaLider);
+        }
+
+        if (desde is not null)
+        {
+            consulta = consulta.Where(e => e.EvtFechaEvento >= desde);
+        }
+
+        if (hasta is not null)
+        {
+            consulta = consulta.Where(e => e.EvtFechaEvento <= hasta);
+        }
+
+        if (tipos is { Length: > 0 })
+        {
+            consulta = consulta.Where(e => tipos.Contains(e.EvtTieTipoEvento!.TieTipoEvento));
+        }
+
+        var eventos = await consulta.ToListAsync(ct);
+        return eventos
+            .OrderBy(e => e.EvtFechaEvento).ThenBy(e => e.EvtIdEvento)
+            .Select(e => MapearEvento(e, paraLider))
+            .ToList();
+    }
+
+    // ======================================================================================
+    // Carga y unión
+    // ======================================================================================
+
+    private sealed class Vista
+    {
+        public required PropuestaContenido Contenido { get; init; }
+        public Propuesta? Ficha { get; init; }
+        public required LiderEfectivo Lider { get; set; }
+    }
+
+    private async Task<(List<Vista> Vistas, FuenteResponse Fuente)> CargarVistasAsync(bool derivarLider, CancellationToken ct)
+    {
+        var instantanea = await _formulario.ObtenerTodasAsync(ct);
+        var catalogos = await _catalogos.ObtenerAsync(ct);
+        var fichas = await ConsultaFichas().Where(p => p.PreIdRespuestaFormulario != null).ToListAsync(ct);
+        var porId = fichas.GroupBy(f => f.PreIdRespuestaFormulario!.Value).ToDictionary(g => g.Key, g => g.First());
+
+        var vistas = new List<Vista>(instantanea.Respuestas.Count);
+        var estructuraCaida = false;
+        foreach (var respuesta in instantanea.Respuestas)
+        {
+            var contenido = _mapeador.Mapear(respuesta, catalogos);
+            porId.TryGetValue(respuesta.Id, out var ficha);
+
+            LiderEfectivo lider;
+            if (ficha is not null && !string.IsNullOrWhiteSpace(ficha.PreIdDocumentoLider))
+            {
+                lider = await _resolutorLider.ResolverAsync(
+                    contenido.Autor.Documento, ficha.PreIdDocumentoLider, ficha.PreNombreLider, ficha.PreOrigenLider, ct);
+            }
+            else if (estructuraCaida)
+            {
+                lider = LiderEfectivo.Ninguno with { NoDisponible = true };
+            }
+            else
+            {
+                lider = await _resolutorLider.ResolverAsync(contenido.Autor.Documento, null, null, null, ct);
+                estructuraCaida = lider.NoDisponible;
+            }
+
+            vistas.Add(new Vista { Contenido = contenido, Ficha = ficha, Lider = lider });
+        }
+
+        return (vistas, new FuenteResponse(instantanea.ActualizadoEnUtc, instantanea.Desactualizada));
+    }
+
+    private async Task<(Vista? Vista, FuenteResponse Fuente)> CargarUnaAsync(long id, CancellationToken ct)
+    {
+        var instantanea = await _formulario.ObtenerTodasAsync(ct);
+        var fuente = new FuenteResponse(instantanea.ActualizadoEnUtc, instantanea.Desactualizada);
+        if (!instantanea.PorId.TryGetValue(id, out var respuesta))
+        {
+            return (null, fuente);
+        }
+
+        var catalogos = await _catalogos.ObtenerAsync(ct);
+        var contenido = _mapeador.Mapear(respuesta, catalogos);
+        var ficha = await ConsultaFichas().FirstOrDefaultAsync(p => p.PreIdRespuestaFormulario == id, ct);
+        var lider = await _resolutorLider.ResolverAsync(
+            contenido.Autor.Documento, ficha?.PreIdDocumentoLider, ficha?.PreNombreLider, ficha?.PreOrigenLider, ct);
+
+        return (new Vista { Contenido = contenido, Ficha = ficha, Lider = lider }, fuente);
+    }
+
+    private IQueryable<Propuesta> ConsultaFichas()
+        => _db.Propuesta.AsNoTracking()
+            .Where(p => p.PreEstado)
+            .Include(p => p.PreCamCaminoBrigada)
+            .Include(p => p.PreCamCaminoLider)
+            .Include(p => p.PreCamCaminoFinal)
+            .Include(p => p.PrePerPersonaRol)
+            .Include(p => p.PreProProceso)
+            .Include(p => p.PreCriCriticidad)
+            .Include(p => p.PreGruGrupoDuplicado)
+            .Include(p => p.PrePropuestaProyectos.Where(x => x.PprEstado))
+                .ThenInclude(x => x.PprPryProyecto!).ThenInclude(x => x.PryTipTipoProyecto);
+
+    // ======================================================================================
+    // Mapeo a DTO
+    // ======================================================================================
+
+    private static PropuestaGestionResponse Mapear(Vista v, bool paraLider)
+    {
+        var c = v.Contenido;
+        var f = v.Ficha;
+        var final = f?.PreCamCaminoFinal?.CamCamino;
+        var brigada = f?.PreCamCaminoBrigada?.CamCamino;
+
+        return new PropuestaGestionResponse
+        {
+            Id = c.IdRespuestaFormulario,
+            Fecha = c.FechaFormulario,
+            Actividad = c.Actividad,
+            TipoSituacion = c.TipoSituacion,
+            Frecuencia = c.Frecuencia,
+            HorasMes = c.HorasMes,
+            HorasAno = c.HorasAno,
+            DatosIncompletos = c.DatosIncompletos,
+            Autor = paraLider ? null : c.Autor,
+            Estado = f?.PreEstadoPropuesta ?? EstadoPropuesta.Nueva,
+            SinGestionar = f is null,
+            DecisionUsuario = c.DecisionUsuario,
+            // El líder decide sin condicionarse: no ve la decisión de la brigada hasta que hay decisión final.
+            DecisionBrigada = paraLider && final is null ? null : brigada,
+            DecisionLider = f?.PreCamCaminoLider?.CamCamino,
+            DecisionFinal = final,
+            ConfirmacionPendiente = f?.PreConfirmacionPendiente ?? false,
+            DocumentoDecisorBrigada = paraLider ? null : f?.PreIdDocumentoDecisorBrigada,
+            Lider = v.Lider.TieneLider
+                ? new LiderResponse(v.Lider.Documento, v.Lider.Nombre, v.Lider.Cargo, v.Lider.Origen, v.Lider.Confirmado)
+                : null,
+            LiderNoDisponible = v.Lider.NoDisponible,
+            Responsable = paraLider || f?.PrePerPersonaRol is null
+                ? null
+                : new PersonaResponse(f.PrePerPersonaRol.PerIdDocumentoPersona, f.PrePerPersonaRol.PerNombrePersona, f.PrePerPersonaRol.PerCargoPersona),
+            Proyectos = f?.PrePropuestaProyectos
+                .Where(x => x.PprPryProyecto is { PryEstado: true })
+                .Select(x => new ProyectoResponse(
+                    x.PprPryProyecto!.PryIdProyecto, x.PprPryProyecto.PryProyecto,
+                    x.PprPryProyecto.PryTipTipoProyecto?.TipTipoProyecto ?? string.Empty))
+                .OrderBy(p => p.Nombre)
+                .ToList() ?? new List<ProyectoResponse>(),
+            Impacto = paraLider || f?.PreCantidadPersonasImpacto is null && f?.PreValorHorasMesImpacto is null
+                ? null
+                : new ImpactoResponse(f!.PreCantidadPersonasImpacto, f.PreValorHorasMesImpacto),
+            FechaCierre = f?.PreFechaCierre
+        };
+    }
+
+    private static ClasificacionResponse? MapearClasificacion(Propuesta? f)
+        => f is null
+            ? null
+            : new ClasificacionResponse(
+                f.PreProIdProceso, f.PreProProceso?.ProLabel, f.PreTipoProceso,
+                f.PreCriIdCriticidad, f.PreCriCriticidad?.CriLabel,
+                f.PreGruIdGrupoDuplicado, f.PreGruGrupoDuplicado?.GruLabel,
+                f.PreAnalisisInformacion);
+
+    private EventoGestionResponse MapearEvento(EventoPropuesta e, bool paraLider)
+    {
+        PersonaResponse actor;
+        if (e.EvtOrigen == "sistema")
+        {
+            actor = new PersonaResponse(null, "Sistema");
+        }
+        else if (paraLider && e.EvtIdDocumentoActor != _usuario.Documento)
+        {
+            actor = new PersonaResponse(null, NombreBrigada);
+        }
+        else
+        {
+            actor = new PersonaResponse(e.EvtIdDocumentoActor, e.EvtNombreActor ?? e.EvtIdDocumentoActor);
+        }
+
+        JsonElement? datos = null;
+        if (!string.IsNullOrWhiteSpace(e.EvtDatos))
+        {
+            using var documento = JsonDocument.Parse(e.EvtDatos);
+            datos = documento.RootElement.Clone();
+        }
+
+        return new EventoGestionResponse(
+            e.EvtIdEvento, e.EvtTieTipoEvento?.TieTipoEvento ?? string.Empty, e.EvtTieTipoEvento?.TieLabel ?? string.Empty,
+            e.EvtFechaEvento, e.EvtFechaCreacion, actor, e.EvtOrigen, e.EvtDescripcion,
+            e.EvtEstadoAnterior, e.EvtEstadoResultante, datos);
+    }
+
+    // ======================================================================================
+    // Filtros y orden (en memoria)
+    // ======================================================================================
+
+    private static IEnumerable<Vista> Filtrar(IEnumerable<Vista> consulta, FiltroGestion f)
+    {
+        static bool Coincide(string[] valores, string? valor)
+            => valores.Length == 0 || (valor is not null && valores.Contains(valor, StringComparer.OrdinalIgnoreCase));
+
+        if (!string.IsNullOrWhiteSpace(f.Busqueda))
+        {
+            var texto = NormalizadorTexto.Normalizar(f.Busqueda);
+            var esNumero = long.TryParse(f.Busqueda.Trim(), out var numero);
+            consulta = consulta.Where(v =>
+                (esNumero && v.Contenido.IdRespuestaFormulario == numero)
+                || NormalizadorTexto.Normalizar(v.Contenido.Actividad).Contains(texto, StringComparison.Ordinal)
+                || NormalizadorTexto.Normalizar(v.Contenido.QuePasa).Contains(texto, StringComparison.Ordinal));
+        }
+
+        if (f.Estado.Length > 0)
+        {
+            consulta = consulta.Where(v => Coincide(f.Estado, v.Ficha?.PreEstadoPropuesta ?? EstadoPropuesta.Nueva));
+        }
+
+        consulta = consulta
+            .Where(v => Coincide(f.DecisionUsuario, v.Contenido.DecisionUsuario))
+            .Where(v => Coincide(f.DecisionBrigada, v.Ficha?.PreCamCaminoBrigada?.CamCamino))
+            .Where(v => Coincide(f.DecisionLider, v.Ficha?.PreCamCaminoLider?.CamCamino))
+            .Where(v => Coincide(f.DecisionFinal, v.Ficha?.PreCamCaminoFinal?.CamCamino))
+            .Where(v => Coincide(f.Lider, v.Lider.Documento))
+            .Where(v => Coincide(f.Responsable, v.Ficha?.PrePerPersonaRol?.PerIdDocumentoPersona));
+
+        if (f.Proyecto.Length > 0)
+        {
+            consulta = consulta.Where(v => v.Ficha is not null
+                && v.Ficha.PrePropuestaProyectos.Any(x => x.PprEstado && f.Proyecto.Contains(x.PprPryIdProyecto)));
+        }
+
+        if (f.SinGestionar is { } sin)
+        {
+            consulta = consulta.Where(v => (v.Ficha is null) == sin);
+        }
+
+        if (f.Desde is not null)
+        {
+            consulta = consulta.Where(v => v.Contenido.FechaFormulario >= f.Desde);
+        }
+
+        if (f.Hasta is not null)
+        {
+            var hasta = f.Hasta.Value.TimeOfDay == TimeSpan.Zero ? f.Hasta.Value.AddDays(1) : f.Hasta.Value;
+            consulta = consulta.Where(v => v.Contenido.FechaFormulario < hasta);
+        }
+
+        if (f.HorasMesMin is not null)
+        {
+            consulta = consulta.Where(v => v.Contenido.HorasMes >= f.HorasMesMin);
+        }
+
+        if (f.HorasMesMax is not null)
+        {
+            consulta = consulta.Where(v => v.Contenido.HorasMes <= f.HorasMesMax);
+        }
+
+        return consulta;
+    }
+
+    private static IEnumerable<Vista> Ordenar(IEnumerable<Vista> consulta, FiltroGestion f)
+    {
+        var descendente = !string.Equals(f.Direccion, "asc", StringComparison.OrdinalIgnoreCase);
+        var clave = (f.Orden ?? "fecha").Trim().ToLowerInvariant();
+
+        Func<Vista, IComparable?> selector = clave switch
+        {
+            "id" => v => v.Contenido.IdRespuestaFormulario,
+            "actividad" => v => Clave(v.Contenido.Actividad),
+            "estado" => v => v.Ficha?.PreEstadoPropuesta ?? EstadoPropuesta.Nueva,
+            "horasmes" => v => v.Contenido.HorasMes,
+            "lider" => v => Clave(v.Lider.Nombre),
+            "responsable" => v => Clave(v.Ficha?.PreResponsable),
+            "decisionusuario" => v => v.Contenido.DecisionUsuario,
+            "decisionbrigada" => v => v.Ficha?.PreCamCaminoBrigada?.CamCamino,
+            "decisionlider" => v => v.Ficha?.PreCamCaminoLider?.CamCamino,
+            "decisionfinal" => v => v.Ficha?.PreCamCaminoFinal?.CamCamino,
+            _ => v => v.Contenido.FechaFormulario
+        };
+
+        // Los valores vacíos van siempre al final, sin importar la dirección.
+        var ordenada = consulta.OrderBy(v => selector(v) is null);
+        ordenada = descendente ? ordenada.ThenByDescending(selector) : ordenada.ThenBy(selector);
+        return ordenada.ThenBy(v => v.Contenido.IdRespuestaFormulario);
+    }
+
+    /// <summary>Clave de orden de un texto: normalizado, o <c>null</c> si no hay valor (va siempre al final).</summary>
+    private static IComparable? Clave(string? texto)
+    {
+        var normalizado = NormalizadorTexto.Normalizar(texto);
+        return normalizado.Length == 0 ? null : normalizado;
+    }
+}

@@ -249,6 +249,7 @@ builder.Services.AddScoped<PersonaRolEspejo>();
 builder.Services.AddScoped<IRegistradorEventos, RegistradorEventos>();
 builder.Services.AddScoped<ResolutorLider>();
 builder.Services.AddScoped<GestionPropuestaService>();
+builder.Services.AddScoped<ConsultaPropuestasService>();
 builder.Services.AddScoped<INotificadorPropuestas, NotificadorNulo>();
 builder.Services.AddScoped<ICatalogosFormularioProvider, CatalogosFormularioProvider>();
 builder.Services.AddScoped<MapeadorFormulario>();
