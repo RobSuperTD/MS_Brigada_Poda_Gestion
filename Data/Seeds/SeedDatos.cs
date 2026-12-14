@@ -1,5 +1,6 @@
 using BrigadaDePoda.Api.Domain.Entidades;
 using BrigadaDePoda.Api.Domain.Enumeraciones;
+using BrigadaDePoda.Api.Domain.Servicios;
 using Microsoft.EntityFrameworkCore;
 
 namespace BrigadaDePoda.Api.Data.Seeds;
@@ -22,6 +23,7 @@ public static class SeedDatos
         await CatalogoAsync(db);
         await ParametrosAsync(db);
         await RolesAsync(db);
+        await GestionAsync(db);
 
         if (incluirDemo)
         {
@@ -90,6 +92,90 @@ public static class SeedDatos
         }
 
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Catálogos del flujo de gestión de la tanda 3 (idempotente): tipos de evento nuevos, rol de miembro
+    /// de brigada, tipos de proyecto semilla y los proyectos organizacionales copiados de las categorías
+    /// (las categorías originales y <c>propuesta_categoria</c> se conservan intactas).
+    /// </summary>
+    private static async Task GestionAsync(AppDbContext db)
+    {
+        var ahora = DateTime.UtcNow;
+
+        // Tipos de evento de la línea de tiempo (R-EVT) y su visibilidad por defecto para el líder.
+        foreach (var tipo in CatalogoEventos.Nuevos)
+        {
+            if (await db.TipoEvento.AnyAsync(t => t.TieTipoEvento == tipo.Codigo))
+            {
+                continue;
+            }
+
+            db.TipoEvento.Add(new TipoEvento
+            {
+                TieTipoEvento = tipo.Codigo,
+                TieLabel = tipo.Etiqueta,
+                TieDescripcionTipoEvento = tipo.Descripcion,
+                TieVisibleParaLider = tipo.VisibleParaLider,
+                TieUsuarioCreacion = "seed",
+                TieFechaCreacion = ahora
+            });
+        }
+
+        if (!await db.Rol.AnyAsync(r => r.RolRol == RolComite.MiembroBrigada))
+        {
+            db.Rol.Add(new Rol
+            {
+                RolRol = RolComite.MiembroBrigada,
+                RolLabel = RolComite.MiembroBrigadaLabel,
+                RolDescripcionRol = "Persona que integra la Brigada de Poda (sinónimo de miembro_comite).",
+                RolUsuarioCreacion = "seed",
+                RolFechaCreacion = ahora
+            });
+        }
+
+        foreach (var (codigo, etiqueta) in new[] { (TipoProyecto.Organizacional, "Organizacional"), (TipoProyecto.Brigada, "Brigada") })
+        {
+            if (!await db.TipoProyecto.AnyAsync(t => t.TipTipoProyecto == codigo))
+            {
+                db.TipoProyecto.Add(new TipoProyecto
+                {
+                    TipTipoProyecto = codigo,
+                    TipLabel = etiqueta,
+                    TipSemilla = true,
+                    TipUsuarioCreacion = "seed",
+                    TipFechaCreacion = ahora
+                });
+            }
+        }
+
+        await db.SaveChangesAsync();
+
+        // Proyectos organizacionales: copia de macroproyectos y proyectos organizacionales. Su líder se
+        // carga después (falta la lista de líderes, tanda 3 §4 #8).
+        if (!await db.Proyecto.AnyAsync())
+        {
+            var organizacional = await db.TipoProyecto.FirstAsync(t => t.TipTipoProyecto == TipoProyecto.Organizacional);
+            var nombres = await db.Categoria
+                .Where(c => c.CatEstado && (c.CatTicTipoCategoria!.TicTipoCategoria == "macroproyecto"
+                                            || c.CatTicTipoCategoria.TicTipoCategoria == "proyecto_organizacional"))
+                .Select(c => c.CatLabel)
+                .Distinct()
+                .ToListAsync();
+
+            foreach (var nombre in nombres.Where(n => !string.IsNullOrWhiteSpace(n)))
+            {
+                db.Proyecto.Add(new Proyecto
+                {
+                    PryProyecto = nombre.Trim(),
+                    PryTipIdTipoProyecto = organizacional.TipIdTipoProyecto,
+                    PryUsuarioCreacion = "seed",
+                    PryFechaCreacion = ahora
+                });
+            }
+
+            await db.SaveChangesAsync();
+        }
     }
 
     /// <summary>Catálogos de tipos: eventos, tipos de categoría y estados de solicitud.</summary>

@@ -15,6 +15,8 @@ namespace BrigadaDePoda.Api.Domain.Entidades;
 [Index(nameof(PreEstadoPropuesta), Name = "ix_propuesta_estado_propuesta")]
 [Index(nameof(PreValorHorasMesTotal), Name = "ix_propuesta_horas")]
 [Index(nameof(PreRequiereAprobacion), Name = "ix_propuesta_requiere_aprobacion")]
+[Index(nameof(PreIdDocumentoLider), Name = "ix_propuesta_lider")]
+[Index(nameof(PreCamIdCaminoFinal), Name = "ix_propuesta_camino_final")]
 public class Propuesta
 {
     [Key]
@@ -22,20 +24,22 @@ public class Propuesta
     public long PreIdPropuesta { get; set; }
 
     // ---------- Identidad (referencia lógica a la fuente de identidad) ----------
-    [Required]
+    /// <summary>
+    /// Documento del autor. Solo lo llenan las filas heredadas de la v1; en el flujo nuevo el autor se
+    /// lee de Snowflake y no se guarda (tanda 3 §3.5), por eso admite <c>null</c>.
+    /// </summary>
     [MaxLength(20)]
     [Column("pre_id_documento_creador")]
-    public string PreIdDocumentoCreador { get; set; } = string.Empty;
+    public string? PreIdDocumentoCreador { get; set; }
 
     [MaxLength(200)]
     [Column("pre_nombre_creador")]
     public string? PreNombreCreador { get; set; }
 
     // ---------- Clasificación del formulario ----------
-    [Required]
     [MaxLength(400)]
     [Column("pre_actividad_proceso")]
-    public string PreActividadProceso { get; set; } = string.Empty;
+    public string? PreActividadProceso { get; set; }
 
     [Column("pre_sit_id_tipo_situacion")]
     public long? PreSitIdTipoSituacion { get; set; }
@@ -43,9 +47,8 @@ public class Propuesta
     [ForeignKey("PreSitIdTipoSituacion")]
     public TipoSituacion? PreSitTipoSituacion { get; set; }
 
-    [Required]
     [Column("pre_que_pasa")]
-    public string PreQuePasa { get; set; } = string.Empty;
+    public string? PreQuePasa { get; set; }
 
     [Column("pre_fre_id_frecuencia")]
     public long? PreFreIdFrecuencia { get; set; }
@@ -182,6 +185,82 @@ public class Propuesta
     [Column("pre_origen")]
     public string? PreOrigen { get; set; }
 
+    // ---------- Gestión (tanda 3 §3.5): la ficha de gestión de una respuesta del formulario ----------
+
+    /// <summary>ID de respuesta de Forms (<c>RES_ID_RESPUESTA</c>): llave de la ficha con Snowflake.</summary>
+    [Column("pre_id_respuesta_formulario")]
+    public long? PreIdRespuestaFormulario { get; set; }
+
+    /// <summary>SHA-256 del contenido de la respuesta, para detectar <c>contenido_modificado</c>.</summary>
+    [MaxLength(64)]
+    [Column("pre_hash_contenido")]
+    public string? PreHashContenido { get; set; }
+
+    [Column("pre_cam_id_camino_brigada")]
+    public long? PreCamIdCaminoBrigada { get; set; }
+
+    [ForeignKey("PreCamIdCaminoBrigada")]
+    public Camino? PreCamCaminoBrigada { get; set; }
+
+    [MaxLength(20)]
+    [Column("pre_id_documento_decisor_brigada")]
+    public string? PreIdDocumentoDecisorBrigada { get; set; }
+
+    [Column("pre_fecha_decision_brigada")]
+    public DateTime? PreFechaDecisionBrigada { get; set; }
+
+    [MaxLength(20)]
+    [Column("pre_id_documento_lider")]
+    public string? PreIdDocumentoLider { get; set; }
+
+    [MaxLength(200)]
+    [Column("pre_nombre_lider")]
+    public string? PreNombreLider { get; set; }
+
+    /// <summary>Cómo se asignó el líder guardado: <c>jerarquia</c>, <c>proyecto</c> o <c>brigada</c>.</summary>
+    [MaxLength(20)]
+    [Column("pre_origen_lider")]
+    public string? PreOrigenLider { get; set; }
+
+    [Column("pre_cam_id_camino_lider")]
+    public long? PreCamIdCaminoLider { get; set; }
+
+    [ForeignKey("PreCamIdCaminoLider")]
+    public Camino? PreCamCaminoLider { get; set; }
+
+    [Column("pre_fecha_decision_lider")]
+    public DateTime? PreFechaDecisionLider { get; set; }
+
+    /// <summary>Decisión final: la calcula el backend (R-DEC) o la fija la confirmación; nunca se edita.</summary>
+    [Column("pre_cam_id_camino_final")]
+    public long? PreCamIdCaminoFinal { get; set; }
+
+    [ForeignKey("PreCamIdCaminoFinal")]
+    public Camino? PreCamCaminoFinal { get; set; }
+
+    [Column("pre_fecha_decision_final")]
+    public DateTime? PreFechaDecisionFinal { get; set; }
+
+    /// <summary><c>true</c> cuando la brigada pidió aclarar el procedimiento y falta la confirmación (R-DEC-05).</summary>
+    [Column("pre_confirmacion_pendiente")]
+    public bool PreConfirmacionPendiente { get; set; }
+
+    [MaxLength(20)]
+    [Column("pre_id_documento_confirmador")]
+    public string? PreIdDocumentoConfirmador { get; set; }
+
+    [Column("pre_fecha_confirmacion")]
+    public DateTime? PreFechaConfirmacion { get; set; }
+
+    [Column("pre_cantidad_personas_impacto")]
+    public int? PreCantidadPersonasImpacto { get; set; }
+
+    [Column("pre_valor_horas_mes_impacto", TypeName = "numeric(10,2)")]
+    public decimal? PreValorHorasMesImpacto { get; set; }
+
+    [Column("pre_fecha_cierre")]
+    public DateTime? PreFechaCierre { get; set; }
+
     // ---------- Auditoría ----------
     [Required]
     [MaxLength(200)]
@@ -209,6 +288,7 @@ public class Propuesta
     public ICollection<PropuestaAfectacion> PrePropuestaAfectaciones { get; set; } = new List<PropuestaAfectacion>();
     public ICollection<PropuestaCategoria> PrePropuestaCategorias { get; set; } = new List<PropuestaCategoria>();
     public ICollection<EventoPropuesta> PreEventos { get; set; } = new List<EventoPropuesta>();
+    public ICollection<PropuestaProyecto> PrePropuestaProyectos { get; set; } = new List<PropuestaProyecto>();
 }
 
 /// <summary>Herramienta utilizada en una propuesta (relación muchos a muchos).</summary>

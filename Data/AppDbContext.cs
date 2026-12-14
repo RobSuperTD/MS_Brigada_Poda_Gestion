@@ -37,6 +37,10 @@ public class AppDbContext : DbContext
     public DbSet<Regla> Regla => Set<Regla>();
     public DbSet<Rol> Rol => Set<Rol>();
     public DbSet<PersonaRol> PersonaRol => Set<PersonaRol>();
+    public DbSet<TipoProyecto> TipoProyecto => Set<TipoProyecto>();
+    public DbSet<Proyecto> Proyecto => Set<Proyecto>();
+    public DbSet<PropuestaProyecto> PropuestaProyecto => Set<PropuestaProyecto>();
+    public DbSet<Seguimiento> Seguimiento => Set<Seguimiento>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -44,5 +48,36 @@ public class AppDbContext : DbContext
 
         // El borrado físico está prohibido por el Gobierno de Datos: toda entidad
         // se da de baja con *_estado = false.
+
+        // ---- Ficha de gestión (tanda 3 §3.5) ----
+        // Una ficha por respuesta de Forms. Parcial: las filas heredadas de la v1 no tienen ID de Forms.
+        modelBuilder.Entity<Propuesta>()
+            .HasIndex(p => p.PreIdRespuestaFormulario)
+            .IsUnique()
+            .HasFilter("pre_id_respuesta_formulario IS NOT NULL")
+            .HasDatabaseName("ux_propuesta_respuesta_formulario");
+
+        // Se amplía el CHECK de estados: los anteriores siguen siendo válidos.
+        modelBuilder.Entity<Propuesta>().ToTable(t => t.HasCheckConstraint(
+            "ck_propuesta_estado_propuesta",
+            "pre_estado_propuesta IN ('nueva','revisada','en_progreso','ejecutada','en_revision','en_proceso','cerrada')"));
+
+        modelBuilder.Entity<PropuestaProyecto>()
+            .HasIndex(x => new { x.PprPrePropuestaId, x.PprPryIdProyecto })
+            .IsUnique()
+            .HasFilter("ppr_estado")
+            .HasDatabaseName("ux_propuesta_proyecto_activo");
+
+        // Un seguimiento es de una propuesta o de un proyecto, nunca de ambos ni de ninguno.
+        modelBuilder.Entity<Seguimiento>().ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_seguimiento_origen",
+                "(seg_pre_id_propuesta IS NOT NULL) <> (seg_pry_id_proyecto IS NOT NULL)");
+            t.HasCheckConstraint("ck_seguimiento_estado",
+                "seg_estado_seguimiento IN ('programado','realizado','cancelado')");
+        });
+
+        // El índice único de nombre de proyecto activo (case-insensitive) es una expresión; lo crea la
+        // migración con SQL, porque EF Core no modela índices de expresión.
     }
 }

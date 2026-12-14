@@ -31,6 +31,10 @@ public class TipoEvento
     [Column("tie_descripcion_tipo_evento")]
     public string? TieDescripcionTipoEvento { get; set; }
 
+    /// <summary>Visibilidad por defecto del tipo de evento para el líder (R-EVT-08).</summary>
+    [Column("tie_visible_para_lider")]
+    public bool TieVisibleParaLider { get; set; }
+
     [Required]
     [MaxLength(200)]
     [Column("tie_usuario_creacion")]

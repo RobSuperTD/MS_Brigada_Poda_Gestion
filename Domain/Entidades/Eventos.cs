@@ -46,6 +46,38 @@ public class EventoPropuesta
     [Column("evt_visible_para_jefe")]
     public bool EvtVisibleParaJefe { get; set; } = true;
 
+    // ---------- Línea de tiempo del flujo nuevo (tanda 3 §2.10, R-EVT) ----------
+
+    /// <summary>Cuándo ocurrió el hecho. La línea de tiempo se ordena por esta fecha.</summary>
+    [Column("evt_fecha_evento")]
+    public DateTime EvtFechaEvento { get; set; }
+
+    /// <summary><c>usuario</c> o <c>sistema</c> (reglas automáticas).</summary>
+    [Required]
+    [MaxLength(20)]
+    [Column("evt_origen")]
+    public string EvtOrigen { get; set; } = "usuario";
+
+    /// <summary>Nombre del actor al registrar: quien se retira deja de aparecer entre los activos.</summary>
+    [MaxLength(200)]
+    [Column("evt_nombre_actor")]
+    public string? EvtNombreActor { get; set; }
+
+    [MaxLength(30)]
+    [Column("evt_estado_anterior")]
+    public string? EvtEstadoAnterior { get; set; }
+
+    /// <summary>JSON con el valor anterior y el nuevo y los datos de la regla. Nunca identifica al autor.</summary>
+    [Column("evt_datos", TypeName = "jsonb")]
+    public string? EvtDatos { get; set; }
+
+    [Column("evt_visible_para_lider")]
+    public bool EvtVisibleParaLider { get; set; }
+
+    /// <summary>Agrupa los eventos generados por una misma operación (R-EVT-09).</summary>
+    [Column("evt_id_operacion")]
+    public Guid? EvtIdOperacion { get; set; }
+
     [Required]
     [MaxLength(200)]
     [Column("evt_usuario_creacion")]
