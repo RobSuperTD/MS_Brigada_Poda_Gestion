@@ -92,6 +92,6 @@ public class SeedRolesTests
 
         await accion.Should().NotThrowAsync();
         (await ctx.Db.Rol.CountAsync(r => r.RolRol == RolComite.MiembroComite)).Should().Be(1);
-        (await ctx.Db.PersonaRol.AnyAsync()).Should().BeTrue("se siembran los miembros del comité");
+        (await ctx.Db.PersonaRol.AnyAsync()).Should().BeFalse("la semilla no crea personas: los miembros salen de SuperIdentity");
     }
 }

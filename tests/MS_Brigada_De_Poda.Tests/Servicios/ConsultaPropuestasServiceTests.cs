@@ -40,12 +40,12 @@ public class ConsultaPropuestasServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Listar_MuestraTodasLasRespuestasComoNuevasSinGestionar_SinCrearFichasNiEventos()
+    public async Task Listar_MuestraTodasLasRespuestasComoNuevas_SinCrearFichasNiEventos()
     {
         var lista = await _h.CrearConsulta().ListarAsync(Filtro(), paraLider: false);
 
         lista.Total.Should().Be(4);
-        lista.Items.Should().OnlyContain(i => i.SinGestionar && i.Estado == EstadoPropuesta.Nueva);
+        lista.Items.Should().OnlyContain(i => i.Estado == EstadoPropuesta.Nueva);
         lista.Items.Should().OnlyContain(i => i.Responsable == null, "el responsable no se deriva");
         (await _h.Db.Propuesta.CountAsync()).Should().Be(0, "consultar nunca crea la ficha");
         (await _h.Db.EventoPropuesta.CountAsync()).Should().Be(0);
@@ -100,7 +100,6 @@ public class ConsultaPropuestasServiceTests : IDisposable
 
         var item = (await _h.CrearConsulta().ListarAsync(Filtro(), false)).Items.Single(i => i.Id == 1);
 
-        item.SinGestionar.Should().BeFalse();
         item.Estado.Should().Be(EstadoPropuesta.EnProceso);
         item.DecisionUsuario.Should().Be("eliminar");
         item.DecisionBrigada.Should().Be("simplificar");
@@ -111,7 +110,7 @@ public class ConsultaPropuestasServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Filtros_PorEstadoDecisionLiderResponsableYSinGestionar()
+    public async Task Filtros_PorEstadoDecisionLiderYResponsable()
     {
         _h.ComoUsuario("700001");
         await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Eliminar);
@@ -119,8 +118,7 @@ public class ConsultaPropuestasServiceTests : IDisposable
 
         (await consulta.ListarAsync(Filtro(f => f.Estado = new[] { EstadoPropuesta.EnRevision }), false)).Items
             .Select(i => i.Id).Should().Equal(1);
-        (await consulta.ListarAsync(Filtro(f => f.SinGestionar = true), false)).Total.Should().Be(3);
-        (await consulta.ListarAsync(Filtro(f => f.SinGestionar = false), false)).Total.Should().Be(1);
+        (await consulta.ListarAsync(Filtro(f => f.Estado = new[] { EstadoPropuesta.Nueva }), false)).Total.Should().Be(3);
         (await consulta.ListarAsync(Filtro(f => f.DecisionUsuario = new[] { "no_se" }), false)).Items
             .Select(i => i.Id).Should().Equal(3);
         (await consulta.ListarAsync(Filtro(f => f.DecisionBrigada = new[] { "eliminar" }), false)).Items

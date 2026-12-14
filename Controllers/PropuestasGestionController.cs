@@ -232,13 +232,16 @@ public class PropuestasGestionController : ControllerBase
         return await DetalleAsync(id, ct);
     }
 
-    /// <summary>Reemplaza los proyectos asociados (R-PRY-01). Un proyecto organizacional con líder cambia el líder (R-PRY-02).</summary>
-    [HttpPut("{id:long}/proyectos")]
+    /// <summary>
+    /// Asigna el proyecto de la propuesta (uno solo; <c>null</c> lo quita). Un proyecto organizacional con líder
+    /// cambia el líder (R-PRY-02).
+    /// </summary>
+    [HttpPut("{id:long}/proyecto")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionar)]
-    public async Task<ActionResult> Proyectos(long id, [FromBody] ProyectosGestionRequest solicitud, CancellationToken ct = default)
+    public async Task<ActionResult> Proyecto(long id, [FromBody] ProyectoGestionRequest solicitud, CancellationToken ct = default)
     {
-        await _asociacion.ReemplazarAsync(id, solicitud.IdsProyecto, ct);
+        await _asociacion.AsignarAsync(id, solicitud.IdProyecto, ct);
         return await DetalleAsync(id, ct);
     }
 
@@ -255,7 +258,7 @@ public class PropuestasGestionController : ControllerBase
 
     /// <summary>
     /// Acción en bloque: <c>responsable</c> (<c>documento</c>), <c>decision-brigada</c> (<c>camino</c>) o
-    /// <c>proyectos</c> (<c>idsProyecto</c>, se <b>agregan</b> a los existentes). Cada propuesta va en su propia transacción.
+    /// <c>proyecto</c> (<c>idProyecto</c>, reemplaza el que cada propuesta tuviera). Cada propuesta va en su propia transacción.
     /// </summary>
     [HttpPost("bulk/{accion}")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
@@ -266,9 +269,9 @@ public class PropuestasGestionController : ControllerBase
         {
             "responsable" => id => _gestion.AsignarResponsableAsync(id, solicitud.Documento ?? string.Empty, ct),
             "decision-brigada" => id => _gestion.RegistrarDecisionBrigadaAsync(id, solicitud.Camino ?? string.Empty, ct),
-            // En bloque se agrega: nunca se quitan los proyectos que cada propuesta ya tiene.
-            "proyectos" => id => _asociacion.AgregarAsync(id, solicitud.IdsProyecto ?? new List<long>(), ct),
-            _ => throw new ErrorNegocioException("ACCION_INVALIDA", "La acción en bloque debe ser responsable, proyectos o decision-brigada.", 409)
+            // En bloque se asigna el mismo proyecto a todas (reemplaza el que cada una tuviera).
+            "proyecto" => id => _asociacion.AsignarAsync(id, solicitud.IdProyecto, ct),
+            _ => throw new ErrorNegocioException("ACCION_INVALIDA", "La acción en bloque debe ser responsable, proyecto o decision-brigada.", 409)
         };
 
         var resultados = await _gestion.EnBloqueAsync(solicitud.Ids, operacion, ct);

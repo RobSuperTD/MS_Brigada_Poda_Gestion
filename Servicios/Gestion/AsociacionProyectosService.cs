@@ -9,8 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace BrigadaDePoda.Api.Servicios.Gestion;
 
 /// <summary>
-/// Asociación de proyectos a una propuesta (tanda 3 §2.6, R-PRY-01 a R-PRY-04). Es un reemplazo del conjunto
-/// completo: lo que falta se desasocia y lo nuevo se asocia. Al asociar un proyecto <b>organizacional</b> con
+/// Asociación del proyecto de una propuesta (tanda 3 §2.6, R-PRY-01 a R-PRY-04). Una propuesta tiene <b>a lo sumo un
+/// proyecto</b>: al asignar otro, el anterior se desasocia. Al asociar un proyecto <b>organizacional</b> con
 /// líder, ese líder pasa a ser el de la propuesta (R-PRY-02); con cualquier otro tipo el líder no cambia (R-PRY-03).
 /// </summary>
 public class AsociacionProyectosService
@@ -36,23 +36,22 @@ public class AsociacionProyectosService
     }
 
     /// <summary>
-    /// Agrega proyectos a los que la propuesta ya tiene (acción en bloque «asociar proyecto»): nunca desasocia
-    /// los existentes. Las reglas R-PRY-02 a R-PRY-04 son las mismas que al reemplazar.
+    /// Asigna el proyecto de la propuesta (una propuesta tiene a lo sumo uno): reemplaza el anterior, o lo quita si
+    /// <paramref name="idProyecto"/> es <c>null</c>. Un proyecto organizacional con líder cambia el líder (R-PRY-02).
     /// </summary>
-    public async Task AgregarAsync(long id, IReadOnlyCollection<long> idsProyecto, CancellationToken ct = default)
-    {
-        var actuales = await _db.PropuestaProyecto.AsNoTracking()
-            .Where(x => x.PprEstado && x.PprPrePropuesta!.PreIdRespuestaFormulario == id)
-            .Select(x => x.PprPryIdProyecto)
-            .ToListAsync(ct);
+    public Task AsignarAsync(long id, long? idProyecto, CancellationToken ct = default)
+        => ReemplazarAsync(id, idProyecto is null ? Array.Empty<long>() : new[] { idProyecto.Value }, ct);
 
-        await ReemplazarAsync(id, actuales.Concat(idsProyecto ?? Array.Empty<long>()).Distinct().ToList(), ct);
-    }
-
-    public Task ReemplazarAsync(long id, IReadOnlyCollection<long> idsProyecto, CancellationToken ct = default)
+    internal Task ReemplazarAsync(long id, IReadOnlyCollection<long> idsProyecto, CancellationToken ct = default)
         => _gestion.EjecutarAsync(async (op, avisos) =>
         {
             var deseados = (idsProyecto ?? Array.Empty<long>()).Distinct().ToList();
+            if (deseados.Count > 1)
+            {
+                throw new ErrorNegocioException(
+                    "UN_PROYECTO_POR_PROPUESTA", "Una propuesta solo puede tener un proyecto.", 422);
+            }
+
             var proyectos = await _db.Proyecto
                 .Include(p => p.PryTipTipoProyecto)
                 .Where(p => deseados.Contains(p.PryIdProyecto))

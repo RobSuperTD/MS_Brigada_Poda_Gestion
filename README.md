@@ -121,8 +121,8 @@ El flujo heredado (formulario dentro de la app, olas, aprobación del jefe…) *
 | `PATCH` | `/api/propuestas/{id}/decision-brigada` · `/impacto` · `/responsable` · `/lider` · `/clasificacion` | brigada |
 | `PATCH` | `/api/propuestas/{id}/decision-lider` | líder de la propuesta (guardado o derivado por jerarquía) |
 | `POST` | `/api/propuestas/{id}/confirmacion` · `/cerrar` · `/comentarios` | brigada |
-| `PUT` | `/api/propuestas/{id}/proyectos` | brigada (R-PRY-02/03/04) |
-| `POST` | `/api/propuestas/bulk/{responsable\|proyectos\|decision-brigada}` | brigada (cada propuesta en su transacción; un mensaje de Slack por destinatario) |
+| `PUT` | `/api/propuestas/{id}/proyecto` | brigada: un solo proyecto por propuesta, reemplaza el anterior (R-PRY-02/03/04); índice único en la base |
+| `POST` | `/api/propuestas/bulk/{responsable\|proyecto\|decision-brigada}` | brigada (cada propuesta en su transacción; un mensaje de Slack por destinatario) |
 | `GET/POST/PUT/DELETE` | `/api/tipos-proyecto`, `/api/proyectos` | escribe la brigada; `DELETE` inactiva |
 | `GET/POST/PUT`, `PATCH …/estado` | `/api/seguimientos` | brigada; el líder de un proyecto de brigada, los de su proyecto |
 | `GET` | `/api/personas?q=` · `/api/miembros-brigada` | brigada (nunca devuelve correos) |
@@ -131,7 +131,7 @@ El flujo heredado (formulario dentro de la app, olas, aprobación del jefe…) *
 
 Errores nuevos: `FUNCIONALIDAD_DESHABILITADA` (404), `DECISION_FINAL_EXISTENTE` (409), `IMPACTO_REQUERIDO` (422),
 `LIDER_REQUERIDO` (422), `CONFIRMACION_NO_PENDIENTE` (409), `CONFIRMACION_MISMO_DECISOR` (403),
-`PROYECTO_DUPLICADO` (409), `TIPO_PROYECTO_SEMILLA` (409), `PROYECTO_INVALIDO` (422), `SEGUIMIENTO_CERRADO` (409),
+`PROYECTO_DUPLICADO` (409), `TIPO_PROYECTO_SEMILLA` (409), `PROYECTO_INVALIDO` (422), `UN_PROYECTO_POR_PROPUESTA` (422), `SEGUIMIENTO_CERRADO` (409),
 `FUENTE_NO_DISPONIBLE` (503).
 
 ### Autorización

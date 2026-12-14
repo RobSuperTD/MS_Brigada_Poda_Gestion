@@ -37,9 +37,6 @@ public record PropuestaGestionResponse
 
     public string Estado { get; init; } = string.Empty;
 
-    /// <summary><c>true</c> si todavía no tiene ficha de gestión (nadie la ha tocado).</summary>
-    public bool SinGestionar { get; init; }
-
     public string? DecisionUsuario { get; init; }
     public string? DecisionBrigada { get; init; }
     public string? DecisionLider { get; init; }
@@ -55,7 +52,8 @@ public record PropuestaGestionResponse
     /// <summary>Solo para la brigada.</summary>
     public PersonaResponse? Responsable { get; init; }
 
-    public IReadOnlyList<ProyectoResponse> Proyectos { get; init; } = Array.Empty<ProyectoResponse>();
+    /// <summary>El proyecto de la propuesta (una propuesta tiene a lo sumo uno).</summary>
+    public ProyectoResponse? Proyecto { get; init; }
 
     /// <summary>Solo para la brigada.</summary>
     public ImpactoResponse? Impacto { get; init; }
@@ -108,7 +106,6 @@ public sealed class ListaGestionResponse
 public sealed class ResumenGestionResponse
 {
     public int Total { get; init; }
-    public int SinGestionar { get; init; }
 
     /// <summary>Cantidad por estado (<c>nueva</c>, <c>en_revision</c>, <c>en_proceso</c>, <c>cerrada</c>); siempre las cuatro claves.</summary>
     public IReadOnlyDictionary<string, int> PorEstado { get; init; } = new Dictionary<string, int>();

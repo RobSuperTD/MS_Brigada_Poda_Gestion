@@ -50,12 +50,13 @@ public sealed class ClasificacionGestionRequest
     public string? AnalisisInformacion { get; set; }
 }
 
-public sealed class ProyectosGestionRequest
+/// <summary>Proyecto de una propuesta: uno solo; <c>null</c> la deja sin proyecto.</summary>
+public sealed class ProyectoGestionRequest
 {
-    public List<long> IdsProyecto { get; set; } = new();
+    public long? IdProyecto { get; set; }
 }
 
-/// <summary>Acción en bloque: <c>responsable</c> (documento), <c>proyectos</c> (idsProyecto) o <c>decision-brigada</c> (camino).</summary>
+/// <summary>Acción en bloque: <c>responsable</c> (documento), <c>proyecto</c> (idProyecto) o <c>decision-brigada</c> (camino).</summary>
 public sealed class AccionEnBloqueRequest
 {
     [Required]
@@ -64,7 +65,7 @@ public sealed class AccionEnBloqueRequest
 
     public string? Documento { get; set; }
     public string? Camino { get; set; }
-    public List<long>? IdsProyecto { get; set; }
+    public long? IdProyecto { get; set; }
 }
 
 public sealed record ResultadoEnBloque(long Id, bool Ok, string? Codigo, string? Mensaje);

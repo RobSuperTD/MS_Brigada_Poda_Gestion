@@ -29,10 +29,10 @@ public static class SeedDatos
     }
 
     /// <summary>
-    /// Roles de negocio y personas por rol. El Comité de Poda se siembra con miembros
-    /// <b>sintéticos</b> (nunca datos de personas reales: este código se versiona); la tabla alimenta las
-    /// listas desplegables de responsable y el balanceo de carga en desarrollo, **no** la autorización (esa es
-    /// de SuperIdentity). Para probar con personas reales, agréguelas en su base local.
+    /// Roles de negocio. <b>No se siembran personas</b> (este código se versiona y no debe llevar datos de personas
+    /// reales ni inventadas): los miembros de la brigada salen de SuperIdentity (rol «Miembro de brigada») y
+    /// <c>persona_rol</c> solo los refleja. La tabla alimenta las listas de responsable y el balanceo de carga,
+    /// **no** la autorización.
     /// </summary>
     private static async Task RolesAsync(AppDbContext db)
     {
@@ -51,43 +51,6 @@ public static class SeedDatos
 
             await db.SaveChangesAsync();
         }
-
-        var rolComite = await db.Rol.FirstAsync(r => r.RolRol == RolComite.MiembroComite);
-
-        // Miembros sintéticos del Comité de Poda (documento, nombre legible, área y cargo).
-        var miembros = new (string Documento, string Nombre, string? Area, string? Cargo)[]
-        {
-            ("1000000231", "Miembro Sintético 1", "AREA SINTETICA A", "Analista sintético"),
-            ("1000000232", "Miembro Sintético 2", "AREA SINTETICA A", "Jefe sintético"),
-            ("1000000233", "Miembro Sintético 3", "AREA SINTETICA B", "Líder sintético"),
-            ("1000000234", "Miembro Sintético 4", "AREA SINTETICA B", "Analista sintético"),
-            ("1000000235", "Miembro Sintético 5", "AREA SINTETICA C", "Gerente sintético"),
-            ("1000000236", "Miembro Sintético 6", "AREA SINTETICA C", "Planeador sintético")
-        };
-
-        foreach (var miembro in miembros)
-        {
-            var existente = await db.PersonaRol
-                .FirstOrDefaultAsync(p => p.PerIdDocumentoPersona == miembro.Documento && p.PerRolIdRol == rolComite.RolIdRol);
-
-            if (existente is not null)
-            {
-                continue;
-            }
-
-            db.PersonaRol.Add(new PersonaRol
-            {
-                PerRolIdRol = rolComite.RolIdRol,
-                PerIdDocumentoPersona = miembro.Documento,
-                PerNombrePersona = miembro.Nombre,
-                PerAreaPersona = miembro.Area,
-                PerCargoPersona = miembro.Cargo,
-                PerUsuarioCreacion = "seed",
-                PerFechaCreacion = DateTime.UtcNow
-            });
-        }
-
-        await db.SaveChangesAsync();
     }
 
     /// <summary>

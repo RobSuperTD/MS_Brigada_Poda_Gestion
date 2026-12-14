@@ -19,9 +19,6 @@ public sealed class FiltroGestion
     public string[] Responsable { get; set; } = Array.Empty<string>();
     public long[] Proyecto { get; set; } = Array.Empty<long>();
 
-    /// <summary>Solo las que nadie ha gestionado (sin ficha).</summary>
-    public bool? SinGestionar { get; set; }
-
     public DateTime? Desde { get; set; }
     public DateTime? Hasta { get; set; }
     public decimal? HorasMesMin { get; set; }

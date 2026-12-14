@@ -100,7 +100,6 @@ public class ConsultaPropuestasService
         return new ResumenGestionResponse
         {
             Total = filas.Count,
-            SinGestionar = filas.Count(v => v.Ficha is null),
             PorEstado = porEstado,
             ConDecisionFinal = filas.Count(v => v.Ficha?.PreCamCaminoFinal is not null),
             PendientesDeLider = filas.Count(v => v.Ficha?.PreCamCaminoFinal is null
@@ -149,12 +148,12 @@ public class ConsultaPropuestasService
             Id = fila.Id, Fecha = fila.Fecha, Actividad = fila.Actividad, TipoSituacion = fila.TipoSituacion,
             Frecuencia = fila.Frecuencia, HorasMes = fila.HorasMes, HorasAno = fila.HorasAno,
             DatosIncompletos = fila.DatosIncompletos, Autor = fila.Autor, Estado = fila.Estado,
-            SinGestionar = fila.SinGestionar, DecisionUsuario = fila.DecisionUsuario,
+            DecisionUsuario = fila.DecisionUsuario,
             DecisionBrigada = fila.DecisionBrigada, DecisionLider = fila.DecisionLider,
             DecisionFinal = fila.DecisionFinal, ConfirmacionPendiente = fila.ConfirmacionPendiente,
             DocumentoDecisorBrigada = fila.DocumentoDecisorBrigada, Lider = fila.Lider,
             LiderNoDisponible = fila.LiderNoDisponible, Responsable = fila.Responsable,
-            Proyectos = fila.Proyectos, Impacto = fila.Impacto, FechaCierre = fila.FechaCierre,
+            Proyecto = fila.Proyecto, Impacto = fila.Impacto, FechaCierre = fila.FechaCierre,
             QuePasa = c.QuePasa, Veces = c.Veces, EventosAlMes = c.EventosAlMes, MinutosPorVez = c.MinutosPorVez,
             Personas = c.Personas, FactorMensual = c.FactorMensual, Afectacion = c.Afectacion,
             OtrasAreas = c.OtrasAreas, Herramientas = c.Herramientas, Control = c.Control, IdeaMejora = c.IdeaMejora,
@@ -313,7 +312,6 @@ public class ConsultaPropuestasService
             DatosIncompletos = c.DatosIncompletos,
             Autor = paraLider ? null : c.Autor,
             Estado = f?.PreEstadoPropuesta ?? EstadoPropuesta.Nueva,
-            SinGestionar = f is null,
             DecisionUsuario = c.DecisionUsuario,
             // El líder decide sin condicionarse: no ve la decisión de la brigada hasta que hay decisión final.
             DecisionBrigada = paraLider && final is null ? null : brigada,
@@ -328,13 +326,12 @@ public class ConsultaPropuestasService
             Responsable = paraLider || f?.PrePerPersonaRol is null
                 ? null
                 : new PersonaResponse(f.PrePerPersonaRol.PerIdDocumentoPersona, f.PrePerPersonaRol.PerNombrePersona, f.PrePerPersonaRol.PerCargoPersona),
-            Proyectos = f?.PrePropuestaProyectos
+            Proyecto = f?.PrePropuestaProyectos
                 .Where(x => x.PprPryProyecto is not null)
                 .Select(x => new ProyectoResponse(
                     x.PprPryProyecto!.PryIdProyecto, x.PprPryProyecto.PryProyecto,
                     x.PprPryProyecto.PryTipTipoProyecto?.TipTipoProyecto ?? string.Empty))
-                .OrderBy(p => p.Nombre)
-                .ToList() ?? new List<ProyectoResponse>(),
+                .FirstOrDefault(),
             Impacto = paraLider || f?.PreCantidadPersonasImpacto is null && f?.PreValorHorasMesImpacto is null
                 ? null
                 : new ImpactoResponse(f!.PreCantidadPersonasImpacto, f.PreValorHorasMesImpacto),
@@ -416,11 +413,6 @@ public class ConsultaPropuestasService
         {
             consulta = consulta.Where(v => v.Ficha is not null
                 && v.Ficha.PrePropuestaProyectos.Any(x => x.PprEstado && f.Proyecto.Contains(x.PprPryIdProyecto)));
-        }
-
-        if (f.SinGestionar is { } sin)
-        {
-            consulta = consulta.Where(v => (v.Ficha is null) == sin);
         }
 
         if (f.Desde is not null)

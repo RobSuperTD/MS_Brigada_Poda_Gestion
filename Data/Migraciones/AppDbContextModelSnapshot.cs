@@ -1679,9 +1679,9 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.HasKey("PprIdPropuestaProyecto");
 
-                    b.HasIndex("PprPrePropuestaId", "PprPryIdProyecto")
+                    b.HasIndex("PprPrePropuestaId")
                         .IsUnique()
-                        .HasDatabaseName("ux_propuesta_proyecto_activo")
+                        .HasDatabaseName("ux_propuesta_proyecto_unico_activo")
                         .HasFilter("ppr_estado");
 
                     b.HasIndex(new[] { "PprPrePropuestaId" }, "ix_propuesta_proyecto_propuesta");

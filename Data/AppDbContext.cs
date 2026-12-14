@@ -62,11 +62,12 @@ public class AppDbContext : DbContext
             "ck_propuesta_estado_propuesta",
             "pre_estado_propuesta IN ('nueva','revisada','en_progreso','ejecutada','en_revision','en_proceso','cerrada')"));
 
+        // Una propuesta tiene a lo sumo UN proyecto activo (las relaciones desasociadas quedan inactivas).
         modelBuilder.Entity<PropuestaProyecto>()
-            .HasIndex(x => new { x.PprPrePropuestaId, x.PprPryIdProyecto })
+            .HasIndex(x => x.PprPrePropuestaId)
             .IsUnique()
             .HasFilter("ppr_estado")
-            .HasDatabaseName("ux_propuesta_proyecto_activo");
+            .HasDatabaseName("ux_propuesta_proyecto_unico_activo");
 
         // Un seguimiento es de una propuesta o de un proyecto, nunca de ambos ni de ninguno.
         modelBuilder.Entity<Seguimiento>().ToTable(t =>

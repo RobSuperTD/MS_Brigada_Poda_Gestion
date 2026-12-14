@@ -139,7 +139,7 @@ public class GestionEndpointTests : IAsyncLifetime
         => await respuesta.Content.ReadFromJsonAsync<JsonElement>();
 
     [Fact]
-    public async Task Backlog_LaBrigadaVeLasRespuestasComoSinGestionar_ConElLiderDerivado()
+    public async Task Backlog_LaBrigadaVeLasRespuestasComoNuevas_ConElLiderDerivado()
     {
         var respuesta = await Cliente(Brigada).GetAsync("/api/propuestas?alcance=backlog");
 
@@ -147,7 +147,7 @@ public class GestionEndpointTests : IAsyncLifetime
         var cuerpo = await Leer(respuesta);
         cuerpo.GetProperty("total").GetInt32().Should().Be(2);
         var item = cuerpo.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetInt64() == 500);
-        item.GetProperty("sinGestionar").GetBoolean().Should().BeTrue();
+        item.TryGetProperty("sinGestionar", out _).Should().BeFalse("«sin gestionar» no es un estado: el estado por defecto es «nueva»");
         item.GetProperty("estado").GetString().Should().Be("nueva");
         item.GetProperty("autor").GetProperty("documento").GetString().Should().Be("20000002");
         item.GetProperty("lider").GetProperty("documento").GetString().Should().Be(Lider);
@@ -392,14 +392,13 @@ public class GestionEndpointTests : IAsyncLifetime
     {
         var inicial = await Leer(await Cliente(Brigada).GetAsync("/api/propuestas/resumen?alcance=backlog"));
         inicial.GetProperty("total").GetInt32().Should().Be(2);
-        inicial.GetProperty("sinGestionar").GetInt32().Should().Be(2);
         inicial.GetProperty("porEstado").GetProperty("nueva").GetInt32().Should().Be(2);
         inicial.GetProperty("horasMesTotal").GetDecimal().Should().BeGreaterThan(0);
 
         await Cliente(Brigada).PatchAsync("/api/propuestas/500/decision-brigada", Json(new { camino = "eliminar" }));
 
         var tras = await Leer(await Cliente(Brigada).GetAsync("/api/propuestas/resumen?alcance=backlog"));
-        tras.GetProperty("sinGestionar").GetInt32().Should().Be(1);
+        tras.GetProperty("porEstado").GetProperty("nueva").GetInt32().Should().Be(1);
         tras.GetProperty("porEstado").GetProperty("en_revision").GetInt32().Should().Be(1);
 
         var filtrado = await Leer(await Cliente(Brigada).GetAsync("/api/propuestas/resumen?alcance=backlog&estado=en_revision"));
@@ -503,11 +502,11 @@ public class GestionEndpointTests : IAsyncLifetime
             "/api/proyectos", Json(new { nombre = "Macro líder", idTipoProyecto = tipo, documentoLider = "1000000101" })));
         proyecto.TryGetProperty("id", out var id).Should().BeTrue($"se esperaba un proyecto: {proyecto}");
 
-        var respuesta = await Cliente(Brigada).PutAsync("/api/propuestas/500/proyectos", Json(new { idsProyecto = new[] { id.GetInt64() } }));
+        var respuesta = await Cliente(Brigada).PutAsync("/api/propuestas/500/proyecto", Json(new { idProyecto = id.GetInt64() }));
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
         var detalle = await Leer(respuesta);
-        detalle.GetProperty("proyectos").GetArrayLength().Should().Be(1);
+        detalle.GetProperty("proyecto").GetProperty("id").GetInt64().Should().Be(id.GetInt64());
         detalle.GetProperty("lider").GetProperty("documento").GetString().Should().Be("1000000101");
         (await Cliente(Lider).PatchAsync("/api/propuestas/500/decision-lider", Json(new { camino = "eliminar" })))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden, "el líder anterior ya no lo es");

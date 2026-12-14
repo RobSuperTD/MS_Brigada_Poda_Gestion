@@ -163,7 +163,7 @@ public class ProyectosSeguimientosTests : IDisposable
         var proyecto = await Proyecto("Macro A", "organizacional", "800002");
         _h.ComoUsuario("700001");
 
-        await _h.CrearAsociacion().ReemplazarAsync(1, new[] { proyecto.Id });
+        await _h.CrearAsociacion().AsignarAsync(1, proyecto.Id);
 
         var ficha = await FichaAsync();
         ficha.PreIdDocumentoLider.Should().Be("800002", "R-PRY-02 reemplaza al jefe del autor (800001)");
@@ -179,7 +179,7 @@ public class ProyectosSeguimientosTests : IDisposable
     {
         var proyecto = await Proyecto("Macro B", "organizacional", "800002");
         _h.ComoUsuario("700001");
-        await _h.CrearAsociacion().ReemplazarAsync(1, new[] { proyecto.Id });
+        await _h.CrearAsociacion().AsignarAsync(1, proyecto.Id);
 
         var evento = await _h.Db.EventoPropuesta.AsNoTracking()
             .SingleAsync(e => e.EvtTieTipoEvento!.TieTipoEvento == TipoEventoPropuesta.ProyectoAsociado);
@@ -193,7 +193,7 @@ public class ProyectosSeguimientosTests : IDisposable
         var proyecto = await Proyecto("Taller", "brigada", "800002");
         _h.ComoUsuario("700001");
 
-        await _h.CrearAsociacion().ReemplazarAsync(1, new[] { proyecto.Id });
+        await _h.CrearAsociacion().AsignarAsync(1, proyecto.Id);
 
         (await FichaAsync()).PreIdDocumentoLider.Should().Be("800001", "R-PRY-03: solo cuenta el tipo organizacional");
         (await TiposDeEvento()).Should().NotContain(TipoEventoPropuesta.DecisionLiderDescartada);
@@ -205,7 +205,7 @@ public class ProyectosSeguimientosTests : IDisposable
         var id = await ProyectoSinLider("Macro sin líder", "organizacional");
         _h.ComoUsuario("700001");
 
-        await _h.CrearAsociacion().ReemplazarAsync(1, new[] { id });
+        await _h.CrearAsociacion().AsignarAsync(1, id);
 
         (await FichaAsync()).PreIdDocumentoLider.Should().Be("800001");
     }
@@ -218,7 +218,7 @@ public class ProyectosSeguimientosTests : IDisposable
         var proyecto = await Proyecto("Macro C", "organizacional", "800002");
         _h.ComoUsuario("700001");
 
-        await _h.CrearAsociacion().ReemplazarAsync(1, new[] { proyecto.Id });
+        await _h.CrearAsociacion().AsignarAsync(1, proyecto.Id);
 
         var ficha = await FichaAsync();
         ficha.PreIdDocumentoLider.Should().Be("800002");
@@ -238,7 +238,7 @@ public class ProyectosSeguimientosTests : IDisposable
         var proyecto = await Proyecto("Macro D", "organizacional", "800002");
         _h.ComoUsuario("700001");
 
-        var error = await Falla(() => _h.CrearAsociacion().ReemplazarAsync(1, new[] { proyecto.Id }));
+        var error = await Falla(() => _h.CrearAsociacion().AsignarAsync(1, proyecto.Id));
 
         error.Codigo.Should().Be("DECISION_FINAL_EXISTENTE");
         (await FichaAsync()).PreIdDocumentoLider.Should().Be("800001");
@@ -256,36 +256,47 @@ public class ProyectosSeguimientosTests : IDisposable
         var proyecto = await Proyecto("Taller 2", "brigada");
         _h.ComoUsuario("700001");
 
-        await _h.CrearAsociacion().ReemplazarAsync(1, new[] { proyecto.Id });
+        await _h.CrearAsociacion().AsignarAsync(1, proyecto.Id);
 
         (await _h.Db.PropuestaProyecto.CountAsync(x => x.PprEstado)).Should().Be(1);
     }
 
     [Fact]
-    public async Task ReemplazarElConjunto_DesasociaLoQueFalta_YReactivaSinDuplicar()
+    public async Task UnaPropuestaTieneUnSoloProyecto_AlAsignarOtro_ElAnteriorSeDesasocia_YSeReactivaSinDuplicar()
     {
         var a = await Proyecto("A", "brigada");
         var b = await Proyecto("B", "brigada");
         _h.ComoUsuario("700001");
-        var servicio = _h.CrearAsociacion();
 
-        await servicio.ReemplazarAsync(1, new[] { a.Id, b.Id });
-        await _h.CrearAsociacion().ReemplazarAsync(1, new[] { b.Id });
-        await _h.CrearAsociacion().ReemplazarAsync(1, new[] { a.Id, b.Id });
+        await _h.CrearAsociacion().AsignarAsync(1, a.Id);
+        await _h.CrearAsociacion().AsignarAsync(1, b.Id);
+        await _h.CrearAsociacion().AsignarAsync(1, a.Id);
 
         var filas = await _h.Db.PropuestaProyecto.AsNoTracking().ToListAsync();
         filas.Should().HaveCount(2, "la relación desasociada se reactiva, no se duplica");
-        filas.Should().OnlyContain(x => x.PprEstado);
-        (await TiposDeEvento()).Count(t => t == TipoEventoPropuesta.ProyectoDesasociado).Should().Be(1);
+        filas.Where(x => x.PprEstado).Should().ContainSingle().Which.PprPryIdProyecto.Should().Be(a.Id);
+        (await TiposDeEvento()).Count(t => t == TipoEventoPropuesta.ProyectoDesasociado).Should().Be(2);
         (await TiposDeEvento()).Count(t => t == TipoEventoPropuesta.ProyectoAsociado).Should().Be(3);
     }
 
     [Fact]
-    public async Task ElMismoConjunto_NoRegistraNadaNiCreaLaFicha()
+    public async Task AsignarSinProyecto_QuitaElActual()
+    {
+        var a = await Proyecto("A", "brigada");
+        _h.ComoUsuario("700001");
+        await _h.CrearAsociacion().AsignarAsync(1, a.Id);
+
+        await _h.CrearAsociacion().AsignarAsync(1, null);
+
+        (await _h.Db.PropuestaProyecto.CountAsync(x => x.PprEstado)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SinProyectoYSinCambios_NoRegistraNadaNiCreaLaFicha()
     {
         _h.ComoUsuario("700001");
 
-        await _h.CrearAsociacion().ReemplazarAsync(1, Array.Empty<long>());
+        await _h.CrearAsociacion().AsignarAsync(1, null);
 
         (await _h.Db.Propuesta.CountAsync()).Should().Be(0);
         (await _h.Db.EventoPropuesta.CountAsync()).Should().Be(0);
@@ -298,8 +309,8 @@ public class ProyectosSeguimientosTests : IDisposable
         await _h.CrearProyectos().InactivarAsync(p.Id);
         _h.ComoUsuario("700001");
 
-        (await Falla(() => _h.CrearAsociacion().ReemplazarAsync(1, new[] { 9999L }))).Codigo.Should().Be("PROYECTO_INVALIDO");
-        (await Falla(() => _h.CrearAsociacion().ReemplazarAsync(1, new[] { p.Id }))).Codigo.Should().Be("PROYECTO_INVALIDO");
+        (await Falla(() => _h.CrearAsociacion().AsignarAsync(1, 9999L))).Codigo.Should().Be("PROYECTO_INVALIDO");
+        (await Falla(() => _h.CrearAsociacion().AsignarAsync(1, p.Id))).Codigo.Should().Be("PROYECTO_INVALIDO");
     }
 
     [Fact]
@@ -307,12 +318,12 @@ public class ProyectosSeguimientosTests : IDisposable
     {
         var p = await Proyecto("Vigente", "brigada");
         _h.ComoUsuario("700001");
-        await _h.CrearAsociacion().ReemplazarAsync(1, new[] { p.Id });
+        await _h.CrearAsociacion().AsignarAsync(1, p.Id);
 
         await _h.CrearProyectos().InactivarAsync(p.Id);
 
         var detalle = await _h.CrearConsulta().ObtenerAsync(1, paraLider: false);
-        detalle!.Proyectos.Should().ContainSingle(x => x.Id == p.Id);
+        detalle!.Proyecto!.Id.Should().Be(p.Id);
     }
 
     [Fact]
@@ -324,26 +335,11 @@ public class ProyectosSeguimientosTests : IDisposable
         var gestion = _h.CrearServicio();
         var asociacion = _h.CrearAsociacion(gestion);
 
-        var resultados = await gestion.EnBloqueAsync(new long[] { 1, 99, 2 }, id => asociacion.ReemplazarAsync(id, new[] { proyecto.Id }));
+        var resultados = await gestion.EnBloqueAsync(new long[] { 1, 99, 2 }, id => asociacion.AsignarAsync(id, proyecto.Id));
 
         resultados.Select(r => r.Ok).Should().Equal(true, false, true);
         resultados[1].Codigo.Should().Be("NOT_FOUND");
         (await _h.Db.PropuestaProyecto.CountAsync()).Should().Be(2);
-    }
-
-    [Fact]
-    public async Task Agregar_ConservaLosProyectosQueYaTiene()
-    {
-        var a = await Proyecto("Previo", "brigada");
-        var b = await Proyecto("Nuevo", "brigada");
-        _h.ComoUsuario("700001");
-        await _h.CrearAsociacion().ReemplazarAsync(1, new[] { a.Id });
-
-        await _h.CrearAsociacion().AgregarAsync(1, new[] { b.Id });
-        await _h.CrearAsociacion().AgregarAsync(1, new[] { a.Id, b.Id });
-
-        var vigentes = await _h.Db.PropuestaProyecto.AsNoTracking().Where(x => x.PprEstado).Select(x => x.PprPryIdProyecto).ToListAsync();
-        vigentes.Should().BeEquivalentTo(new[] { a.Id, b.Id });
     }
 
     // ================================================================ seguimientos (R-SEG)
