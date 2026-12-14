@@ -215,7 +215,8 @@ nombres; al líder nunca le llega la identidad del autor. Un fallo de Slack nunc
 ### Pruebas
 
 ```bash
-dotnet test tests/MS_Brigada_De_Poda.Tests          # ~570 pruebas; la matriz de decisión (180 casos) sale del anexo
+dotnet test tests/MS_Brigada_De_Poda.Tests          # ~700 pruebas; la matriz de decisión (180 casos) sale del anexo
+dotnet test tests/MS_Brigada_De_Poda.Tests --filter "FullyQualifiedName~.E2E."   # 95 casos e2e de negocio (../docs/casos_de_prueba_e2e.md)
 ```
 
 Hay pruebas **opcionales** contra las fuentes reales, activadas por variables de entorno

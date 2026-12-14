@@ -136,6 +136,11 @@ public class ConsultaPropuestasService
     public async Task<PropuestaDetalleGestionResponse?> ObtenerAsync(long id, bool paraLider, CancellationToken ct = default)
     {
         var (vista, fuente) = await CargarUnaAsync(id, ct);
+        if (paraLider && vista is not null && vista.Lider.NoDisponible)
+        {
+            throw GestionPropuestaService.FuenteNoDisponible("la estructura organizacional");
+        }
+
         if (vista is null || (paraLider && !(vista.Lider.TieneLider && vista.Lider.Documento == _usuario.Documento)))
         {
             return null;
@@ -253,6 +258,13 @@ public class ConsultaPropuestasService
             }
 
             vistas.Add(new Vista { Contenido = contenido, Ficha = ficha, Lider = lider });
+        }
+
+        // Para el líder, sin la estructura no se puede saber de quién es líder: se avisa en lugar de mostrar una lista
+        // vacía que parecería «no tengo pendientes» (§3.3). La brigada sí sigue viendo la lista, con el líder «no disponible».
+        if (derivarLider && estructuraCaida)
+        {
+            throw GestionPropuestaService.FuenteNoDisponible("la estructura organizacional");
         }
 
         return (vistas, new FuenteResponse(instantanea.ActualizadoEnUtc, instantanea.Desactualizada));
