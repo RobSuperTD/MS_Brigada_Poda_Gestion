@@ -15,6 +15,8 @@ using Microsoft.EntityFrameworkCore;
 
 using BrigadaDePoda.Api.Servicios;
 using BrigadaDePoda.Api.Servicios.Externos;
+using BrigadaDePoda.Api.Servicios.Externos.Formulario;
+using BrigadaDePoda.Api.Servicios.Externos.Snowflake;
 
 var builder = WebApplication.CreateBuilder(args);
 var authEnabled = builder.Configuration.GetValue("Auth:Enabled", false);
@@ -184,6 +186,25 @@ builder.Services.AddScoped<CalculadoraHoras>(sp =>
 
     return new CalculadoraHoras(parametros);
 });
+
+// ---------------------------------------------------------------------------
+// Contenido del formulario: se lee de Snowflake (sin sincronizar a PostgreSQL), tanda 3 §3.3.
+// `ExternalServices:RespuestasFormulario` elige `mock` (datos sintéticos) o `snowflake`.
+// ---------------------------------------------------------------------------
+builder.Services.Configure<OpcionesSnowflake>(builder.Configuration.GetSection(OpcionesSnowflake.Seccion));
+builder.Services.Configure<OpcionesPropuestas>(builder.Configuration.GetSection(OpcionesPropuestas.Seccion));
+builder.Services.AddSingleton<ISnowflakeClient, SnowflakeClient>();
+if (string.Equals(builder.Configuration["ExternalServices:RespuestasFormulario"], "snowflake", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddSingleton<IRespuestaFormularioRepository, SnowflakeRespuestaFormularioRepository>();
+}
+else
+{
+    builder.Services.AddSingleton<IRespuestaFormularioRepository, MockRespuestaFormularioRepository>();
+}
+
+builder.Services.AddScoped<ICatalogosFormularioProvider, CatalogosFormularioProvider>();
+builder.Services.AddScoped<MapeadorFormulario>();
 
 builder.Services.AddScoped<ResolutorOla>();
 builder.Services.AddSingleton<CalculadoraCriticidad>();

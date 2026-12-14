@@ -10,4 +10,7 @@ public class OpcionesServiciosExternos
 
     public string Identity { get; set; } = "mock";
     public string Organizacion { get; set; } = "mock";
+
+    /// <summary>Fuente de las respuestas del formulario: <c>mock</c> o <c>snowflake</c> (tanda 3 §3.3).</summary>
+    public string RespuestasFormulario { get; set; } = "mock";
 }
