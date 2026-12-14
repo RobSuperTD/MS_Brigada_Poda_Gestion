@@ -22,13 +22,16 @@ public class PropuestasGestionController : ControllerBase
     private readonly ConsultaPropuestasService _consulta;
     private readonly IAuthorizationService _autorizacion;
     private readonly IFuncionalidades _funcionalidades;
+    private readonly AsociacionProyectosService _asociacion;
 
     public PropuestasGestionController(
         GestionPropuestaService gestion,
         ConsultaPropuestasService consulta,
+        AsociacionProyectosService asociacion,
         IAuthorizationService autorizacion,
         IFuncionalidades funcionalidades)
     {
+        _asociacion = asociacion;
         _funcionalidades = funcionalidades;
         _gestion = gestion;
         _consulta = consulta;
@@ -190,6 +193,16 @@ public class PropuestasGestionController : ControllerBase
         return await DetalleAsync(id, ct);
     }
 
+    /// <summary>Reemplaza los proyectos asociados (R-PRY-01). Un proyecto organizacional con líder cambia el líder (R-PRY-02).</summary>
+    [HttpPut("{id:long}/proyectos")]
+    [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
+    [Authorize(Policy = Permisos.PropuestaGestionar)]
+    public async Task<ActionResult> Proyectos(long id, [FromBody] ProyectosGestionRequest solicitud, CancellationToken ct = default)
+    {
+        await _asociacion.ReemplazarAsync(id, solicitud.IdsProyecto, ct);
+        return await DetalleAsync(id, ct);
+    }
+
     [HttpPost("{id:long}/comentarios")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionar)]
@@ -214,7 +227,8 @@ public class PropuestasGestionController : ControllerBase
         {
             "responsable" => id => _gestion.AsignarResponsableAsync(id, solicitud.Documento ?? string.Empty, ct),
             "decision-brigada" => id => _gestion.RegistrarDecisionBrigadaAsync(id, solicitud.Camino ?? string.Empty, ct),
-            _ => throw new ErrorNegocioException("ACCION_INVALIDA", "La acción en bloque debe ser responsable o decision-brigada.", 409)
+            "proyectos" => id => _asociacion.ReemplazarAsync(id, solicitud.IdsProyecto ?? new List<long>(), ct),
+            _ => throw new ErrorNegocioException("ACCION_INVALIDA", "La acción en bloque debe ser responsable, proyectos o decision-brigada.", 409)
         };
 
         var resultados = await _gestion.EnBloqueAsync(solicitud.Ids, operacion, ct);

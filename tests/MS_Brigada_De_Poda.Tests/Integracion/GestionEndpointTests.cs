@@ -79,6 +79,20 @@ public class GestionEndpointTests : IAsyncLifetime
         var espejo = new PersonaRolEspejo(db, TimeProvider.System);
         await espejo.AsegurarAsync(new MiembroBrigada("700001", "Miembro Uno", "ANALISTA", "AREA", null));
         await espejo.AsegurarAsync(new MiembroBrigada("700002", "Miembro Dos", "JEFE", "AREA", null));
+
+        // Tipos semilla, como los deja la migración (la base en memoria no la ejecuta).
+        foreach (var (codigo, etiqueta) in new[] { ("organizacional", "Organizacional"), ("brigada", "Brigada") })
+        {
+            if (!db.TipoProyecto.Any(t => t.TipTipoProyecto == codigo))
+            {
+                db.TipoProyecto.Add(new BrigadaDePoda.Api.Domain.Entidades.TipoProyecto
+                {
+                    TipTipoProyecto = codigo, TipLabel = etiqueta, TipSemilla = true, TipUsuarioCreacion = "migracion"
+                });
+            }
+        }
+
+        await db.SaveChangesAsync();
     }
 
     public async Task DisposeAsync() => await _factory.DisposeAsync();
@@ -273,6 +287,85 @@ public class GestionEndpointTests : IAsyncLifetime
         var detalle = await Leer(cierre);
         detalle.GetProperty("estado").GetString().Should().Be("cerrada");
         detalle.GetProperty("impacto").GetProperty("personas").GetInt32().Should().Be(3);
+    }
+
+    private async Task<long> IdTipoAsync(string codigo)
+    {
+        var tipos = await Leer(await Cliente(Brigada).GetAsync("/api/tipos-proyecto"));
+        return tipos.GetProperty("items").EnumerateArray().Single(t => t.GetProperty("codigo").GetString() == codigo).GetProperty("id").GetInt64();
+    }
+
+    [Fact]
+    public async Task Proyectos_SoloLaBrigadaEscribe_ElCatalogoLoLeeCualquiera()
+    {
+        var tipo = await IdTipoAsync("organizacional");
+
+        (await Cliente(Lider).GetAsync("/api/proyectos")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Cliente(Lider).PostAsync("/api/proyectos", Json(new { nombre = "X", idTipoProyecto = tipo, documentoLider = "1000000101" })))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Cliente(Lider).PostAsync("/api/tipos-proyecto", Json(new { label = "Nuevo" }))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var creado = await Cliente(Brigada).PostAsync("/api/proyectos", Json(new { nombre = "Macro HTTP", idTipoProyecto = tipo, documentoLider = "1000000101" }));
+        creado.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await Leer(creado)).GetProperty("id").GetInt64();
+
+        var duplicado = await Cliente(Brigada).PostAsync("/api/proyectos", Json(new { nombre = "macro http", idTipoProyecto = tipo, documentoLider = "1000000101" }));
+        duplicado.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        (await Cliente(Brigada).DeleteAsync($"/api/proyectos/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var activos = await Leer(await Cliente(Brigada).GetAsync("/api/proyectos"));
+        activos.GetProperty("items").EnumerateArray().Should().NotContain(p => p.GetProperty("id").GetInt64() == id);
+    }
+
+    [Fact]
+    public async Task TiposSemilla_NoSePuedenInactivarPorHttp()
+    {
+        var id = await IdTipoAsync("brigada");
+
+        var respuesta = await Cliente(Brigada).DeleteAsync($"/api/tipos-proyecto/{id}");
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Leer(respuesta)).GetProperty("error").GetProperty("code").GetString().Should().Be("TIPO_PROYECTO_SEMILLA");
+    }
+
+    [Fact]
+    public async Task AsociarProyectoOrganizacional_CambiaElLiderEnElDetalle()
+    {
+        var tipo = await IdTipoAsync("organizacional");
+        var proyecto = await Leer(await Cliente(Brigada).PostAsync(
+            "/api/proyectos", Json(new { nombre = "Macro líder", idTipoProyecto = tipo, documentoLider = "1000000101" })));
+        proyecto.TryGetProperty("id", out var id).Should().BeTrue($"se esperaba un proyecto: {proyecto}");
+
+        var respuesta = await Cliente(Brigada).PutAsync("/api/propuestas/500/proyectos", Json(new { idsProyecto = new[] { id.GetInt64() } }));
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+        var detalle = await Leer(respuesta);
+        detalle.GetProperty("proyectos").GetArrayLength().Should().Be(1);
+        detalle.GetProperty("lider").GetProperty("documento").GetString().Should().Be("1000000101");
+        (await Cliente(Lider).PatchAsync("/api/propuestas/500/decision-lider", Json(new { camino = "eliminar" })))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden, "el líder anterior ya no lo es");
+    }
+
+    [Fact]
+    public async Task Seguimientos_LaBrigadaProgramaYElLiderNoPuedeSobreUnaPropuesta()
+    {
+        var nuevo = new { idPropuesta = 500, titulo = "Llamar", fechaProgramada = "2026-12-22T15:00:00Z" };
+
+        (await Cliente(Lider).PostAsync("/api/seguimientos", Json(nuevo))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var creado = await Cliente(Brigada).PostAsync("/api/seguimientos", Json(nuevo));
+        creado.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await Leer(creado)).GetProperty("id").GetInt64();
+
+        var lista = await Leer(await Cliente(Brigada).GetAsync("/api/seguimientos?propuesta=500&desde=2026-12-01&hasta=2026-12-31"));
+        lista.GetProperty("total").GetInt32().Should().Be(1);
+        (await Leer(await Cliente(Lider).GetAsync("/api/seguimientos"))).GetProperty("total").GetInt32().Should().Be(0);
+
+        var hecho = await Cliente(Brigada).PatchAsync($"/api/seguimientos/{id}/estado", Json(new { estado = "realizado", resultado = "ok" }));
+        (await Leer(hecho)).GetProperty("estado").GetString().Should().Be("realizado");
+
+        var lineaLider = await Leer(await Cliente(Lider).GetAsync("/api/propuestas/500/eventos"));
+        lineaLider.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("tipo").GetString())
+            .Should().NotContain(t => t!.StartsWith("seguimiento_"));
     }
 
     [Fact]

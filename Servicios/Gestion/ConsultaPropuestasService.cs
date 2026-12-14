@@ -277,7 +277,7 @@ public class ConsultaPropuestasService
                 ? null
                 : new PersonaResponse(f.PrePerPersonaRol.PerIdDocumentoPersona, f.PrePerPersonaRol.PerNombrePersona, f.PrePerPersonaRol.PerCargoPersona),
             Proyectos = f?.PrePropuestaProyectos
-                .Where(x => x.PprPryProyecto is { PryEstado: true })
+                .Where(x => x.PprPryProyecto is not null)
                 .Select(x => new ProyectoResponse(
                     x.PprPryProyecto!.PryIdProyecto, x.PprPryProyecto.PryProyecto,
                     x.PprPryProyecto.PryTipTipoProyecto?.TipTipoProyecto ?? string.Empty))

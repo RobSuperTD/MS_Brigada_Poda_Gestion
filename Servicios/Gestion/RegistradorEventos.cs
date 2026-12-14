@@ -88,7 +88,9 @@ public sealed class RegistradorEventos : IRegistradorEventos
     /// </summary>
     private async Task<TipoEvento> ResolverTipoAsync(string codigo, CancellationToken cancellationToken)
     {
-        if (_tipos.TryGetValue(codigo, out var tipo))
+        // Las acciones en bloque limpian el rastreador tras un fallo: un tipo que ya no está rastreado no se
+        // reutiliza (al agregar el evento se insertaría de nuevo) y se vuelve a leer.
+        if (_tipos.TryGetValue(codigo, out var tipo) && _db.Entry(tipo).State != EntityState.Detached)
         {
             return tipo;
         }

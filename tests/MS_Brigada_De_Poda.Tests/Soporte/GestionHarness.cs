@@ -169,6 +169,29 @@ public sealed class GestionHarness : IDisposable
             Reloj);
     }
 
+    public ProyectoService CrearProyectos() => new(Db, Personas, Usuario, Reloj);
+
+    public AsociacionProyectosService CrearAsociacion(GestionPropuestaService? gestion = null)
+        => new(Db, gestion ?? CrearServicio(), Personas, new RegistradorEventos(Db, Usuario, Reloj), Usuario);
+
+    public SeguimientoService CrearSeguimientos()
+        => new(Db, CrearServicio(), Miembros, Personas, new RegistradorEventos(Db, Usuario, Reloj), Usuario);
+
+    /// <summary>Los dos tipos semilla (organizacional y brigada), como los deja la migración.</summary>
+    public async Task SembrarTiposAsync()
+    {
+        Db.TipoProyecto.AddRange(
+            new BrigadaDePoda.Api.Domain.Entidades.TipoProyecto
+            {
+                TipTipoProyecto = "organizacional", TipLabel = "Organizacional", TipSemilla = true, TipUsuarioCreacion = "migracion"
+            },
+            new BrigadaDePoda.Api.Domain.Entidades.TipoProyecto
+            {
+                TipTipoProyecto = "brigada", TipLabel = "Brigada", TipSemilla = true, TipUsuarioCreacion = "migracion"
+            });
+        await Db.SaveChangesAsync();
+    }
+
     public ConsultaPropuestasService CrearConsulta()
         => new(
             Db,
