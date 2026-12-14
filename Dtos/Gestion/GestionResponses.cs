@@ -101,6 +101,41 @@ public sealed class ListaGestionResponse
     public FuenteResponse? Fuente { get; init; }
 }
 
+/// <summary>
+/// Resumen para las tarjetas de estadísticas de las tablas (mismo corte que el listado: respeta los filtros).
+/// Para el líder cuenta solo sus propuestas.
+/// </summary>
+public sealed class ResumenGestionResponse
+{
+    public int Total { get; init; }
+    public int SinGestionar { get; init; }
+
+    /// <summary>Cantidad por estado (<c>nueva</c>, <c>en_revision</c>, <c>en_proceso</c>, <c>cerrada</c>); siempre las cuatro claves.</summary>
+    public IReadOnlyDictionary<string, int> PorEstado { get; init; } = new Dictionary<string, int>();
+
+    /// <summary>Con decisión final registrada.</summary>
+    public int ConDecisionFinal { get; init; }
+
+    /// <summary>Aún sin decisión del líder y sin decisión final: lo que le falta decidir al líder.</summary>
+    public int PendientesDeLider { get; init; }
+
+    /// <summary>Esperan la confirmación de otro miembro de la brigada.</summary>
+    public int ConfirmacionPendiente { get; init; }
+
+    public int ConProyecto { get; init; }
+    public decimal HorasMesTotal { get; init; }
+    public decimal HorasAnoTotal { get; init; }
+    public FuenteResponse? Fuente { get; init; }
+}
+
+/// <summary>Opción de un filtro de columna que depende de los datos (p. ej. los líderes).</summary>
+public sealed record OpcionFiltroResponse(string Valor, string Etiqueta);
+
+public sealed class OpcionesFiltroGestionResponse
+{
+    public IReadOnlyList<OpcionFiltroResponse> Lideres { get; init; } = Array.Empty<OpcionFiltroResponse>();
+}
+
 /// <summary>Evento de la línea de tiempo (tanda 3 §2.10).</summary>
 public sealed record EventoGestionResponse(
     long Id,

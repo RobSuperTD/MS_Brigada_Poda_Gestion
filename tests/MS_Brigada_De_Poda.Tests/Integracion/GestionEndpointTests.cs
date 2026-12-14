@@ -388,6 +388,46 @@ public class GestionEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Resumen_LasTarjetasUsanElMismoCorteQueElListado()
+    {
+        var inicial = await Leer(await Cliente(Brigada).GetAsync("/api/propuestas/resumen?alcance=backlog"));
+        inicial.GetProperty("total").GetInt32().Should().Be(2);
+        inicial.GetProperty("sinGestionar").GetInt32().Should().Be(2);
+        inicial.GetProperty("porEstado").GetProperty("nueva").GetInt32().Should().Be(2);
+        inicial.GetProperty("horasMesTotal").GetDecimal().Should().BeGreaterThan(0);
+
+        await Cliente(Brigada).PatchAsync("/api/propuestas/500/decision-brigada", Json(new { camino = "eliminar" }));
+
+        var tras = await Leer(await Cliente(Brigada).GetAsync("/api/propuestas/resumen?alcance=backlog"));
+        tras.GetProperty("sinGestionar").GetInt32().Should().Be(1);
+        tras.GetProperty("porEstado").GetProperty("en_revision").GetInt32().Should().Be(1);
+
+        var filtrado = await Leer(await Cliente(Brigada).GetAsync("/api/propuestas/resumen?alcance=backlog&estado=en_revision"));
+        filtrado.GetProperty("total").GetInt32().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Resumen_ElLiderSoloCuentaLasSuyas_YNadieSaltaDeAlcance()
+    {
+        var lider = await Leer(await Cliente(Lider).GetAsync("/api/propuestas/resumen?alcance=lider"));
+        lider.GetProperty("total").GetInt32().Should().Be(2, "el autor de ambas tiene a este líder como jefe");
+        lider.GetProperty("pendientesDeLider").GetInt32().Should().Be(2);
+
+        (await Cliente(Lider).GetAsync("/api/propuestas/resumen?alcance=backlog")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Leer(await Cliente(Ajeno).GetAsync("/api/propuestas/resumen?alcance=lider"))).GetProperty("total").GetInt32().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task OpcionesFiltro_ListanLosLideres_SoloParaLaBrigada_YElOrdenPorAutorFunciona()
+    {
+        var opciones = await Leer(await Cliente(Brigada).GetAsync("/api/propuestas/opciones-filtro"));
+        opciones.GetProperty("lideres").EnumerateArray().Select(l => l.GetProperty("valor").GetString()).Should().Contain(Lider);
+
+        (await Cliente(Lider).GetAsync("/api/propuestas/opciones-filtro")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Cliente(Brigada).GetAsync("/api/propuestas?alcance=backlog&orden=autor&direccion=asc")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Health_ReportaLasFuentes_SinExponerDatosPersonales()
     {
         var cuerpo = await _factory.CreateClient().GetStringAsync("/api/health");

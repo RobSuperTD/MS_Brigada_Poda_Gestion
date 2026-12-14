@@ -98,6 +98,31 @@ public class PropuestasGestionController : ControllerBase
         return Ok(await _consulta.ListarAsync(filtro, paraLider, ct));
     }
 
+    /// <summary>
+    /// Resumen de las tarjetas de estadísticas, con los mismos filtros y el mismo alcance que el listado
+    /// (<c>backlog</c> para la brigada, <c>lider</c> para quien lidera).
+    /// </summary>
+    [HttpGet("resumen")]
+    [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
+    [Authorize]
+    public async Task<ActionResult<ResumenGestionResponse>> Resumen([FromQuery] FiltroGestion filtro, CancellationToken ct = default)
+    {
+        var paraLider = string.Equals(filtro.Alcance, AlcancePropuesta.Lider, StringComparison.OrdinalIgnoreCase);
+        if (paraLider ? !await PuedeVerComoLiderAsync() : !await EsBrigadaAsync())
+        {
+            return Forbid();
+        }
+
+        return Ok(await _consulta.ResumenAsync(filtro, paraLider, ct));
+    }
+
+    /// <summary>Opciones de los filtros de columna que dependen de los datos (líderes). Solo la brigada.</summary>
+    [HttpGet("opciones-filtro")]
+    [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
+    [Authorize(Policy = Permisos.PropuestaGestionar)]
+    public async Task<ActionResult<OpcionesFiltroGestionResponse>> OpcionesFiltro(CancellationToken ct = default)
+        => Ok(await _consulta.OpcionesFiltroAsync(ct));
+
     [HttpGet("{id:long}")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize]

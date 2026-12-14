@@ -121,6 +121,7 @@ public class PropuestasController : ControllerBase
     /// Respeta los mismos filtros combinables del listado.
     /// </summary>
     [HttpGet("resumen")]
+    [SoloSiFuncionalidad(Funcionalidad.FormularioPoda)]
     [Authorize]
     public async Task<ActionResult<ResumenPropuestas>> Resumen(
         [FromQuery] string alcance = AlcancePropuesta.Mio,

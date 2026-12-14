@@ -77,6 +77,58 @@ public class ConsultaPropuestasService
         };
     }
 
+    /// <summary>
+    /// Resumen de las tarjetas de estadísticas: se calcula sobre el mismo conjunto que el listado (incluidos los
+    /// filtros), sin paginar.
+    /// </summary>
+    public async Task<ResumenGestionResponse> ResumenAsync(FiltroGestion filtro, bool paraLider, CancellationToken ct = default)
+    {
+        var (vistas, fuente) = await CargarVistasAsync(paraLider, ct);
+
+        IEnumerable<Vista> consulta = vistas;
+        if (paraLider)
+        {
+            consulta = consulta.Where(v => v.Lider.Documento == _usuario.Documento && v.Lider.TieneLider);
+        }
+
+        var filas = Filtrar(consulta, filtro).ToList();
+        string Estado(Vista v) => v.Ficha?.PreEstadoPropuesta ?? EstadoPropuesta.Nueva;
+
+        var porEstado = new[] { EstadoPropuesta.Nueva, EstadoPropuesta.EnRevision, EstadoPropuesta.EnProceso, EstadoPropuesta.Cerrada }
+            .ToDictionary(e => e, e => filas.Count(v => Estado(v) == e));
+
+        return new ResumenGestionResponse
+        {
+            Total = filas.Count,
+            SinGestionar = filas.Count(v => v.Ficha is null),
+            PorEstado = porEstado,
+            ConDecisionFinal = filas.Count(v => v.Ficha?.PreCamCaminoFinal is not null),
+            PendientesDeLider = filas.Count(v => v.Ficha?.PreCamCaminoFinal is null
+                                                  && v.Ficha?.PreCamCaminoLider is null
+                                                  && Estado(v) != EstadoPropuesta.Cerrada),
+            ConfirmacionPendiente = filas.Count(v => v.Ficha?.PreConfirmacionPendiente == true),
+            ConProyecto = filas.Count(v => v.Ficha?.PrePropuestaProyectos.Any(x => x.PprEstado) == true),
+            HorasMesTotal = filas.Sum(v => v.Contenido.HorasMes),
+            HorasAnoTotal = filas.Sum(v => v.Contenido.HorasAno),
+            Fuente = fuente
+        };
+    }
+
+    /// <summary>Opciones de los filtros de columna que dependen de los datos (solo la brigada: el líder no filtra por líder).</summary>
+    public async Task<OpcionesFiltroGestionResponse> OpcionesFiltroAsync(CancellationToken ct = default)
+    {
+        var (vistas, _) = await CargarVistasAsync(false, ct);
+
+        var lideres = vistas
+            .Where(v => v.Lider.TieneLider && !string.IsNullOrWhiteSpace(v.Lider.Documento))
+            .GroupBy(v => v.Lider.Documento!)
+            .Select(g => new OpcionFiltroResponse(g.Key, g.First().Lider.Nombre ?? g.Key))
+            .OrderBy(o => o.Etiqueta, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        return new OpcionesFiltroGestionResponse { Lideres = lideres };
+    }
+
     // ======================================================================================
     // Detalle y línea de tiempo
     // ======================================================================================
@@ -403,6 +455,7 @@ public class ConsultaPropuestasService
         Func<Vista, IComparable?> selector = clave switch
         {
             "id" => v => v.Contenido.IdRespuestaFormulario,
+            "autor" => v => Clave(v.Contenido.Autor.Nombre),
             "actividad" => v => Clave(v.Contenido.Actividad),
             "estado" => v => v.Ficha?.PreEstadoPropuesta ?? EstadoPropuesta.Nueva,
             "horasmes" => v => v.Contenido.HorasMes,
