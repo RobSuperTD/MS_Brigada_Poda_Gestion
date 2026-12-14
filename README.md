@@ -75,6 +75,14 @@ Al arrancar en `Development` la API ejecuta `MigrateAsync()` y los **seeders**
 "Seed": { "EjecutarAlIniciar": true, "EjecutarDemo": true }
 ```
 
+### Autenticación real con SuperIdentity en desarrollo
+
+Con `Auth:Proveedor = superidentity` (o sin la clave) la API valida el token de SuperIdentity (JWKS) y las rutas
+`/api/auth/*` son el proxy hacia `MS_SuperIdentity`; la cabecera `X-Usuario-Fake` deja de funcionar. Hacen falta
+`SuperIdentity:Url`, `SuperIdentity:AppToken`, `SuperIdentity:JwksUrl`, `Auth:Issuer` y `Auth:Audience` (debe coincidir con
+el `aud` del token). El frontend debe tener `environment.auth.fake = false` (valor por defecto) para usar el login real.
+Para volver al modo simulado: `Auth:Proveedor = fake` en el backend y `fake: true` en `environment.ts` del frontend.
+
 ### Autenticación simulada (solo Development)
 
 `Auth:Proveedor = fake` (en `appsettings.Development.json`) reemplaza a SuperIdentity con usuarios simulados:
@@ -185,7 +193,12 @@ dotnet test tests/MS_Brigada_De_Poda.Tests          # ~570 pruebas; la matriz de
 ```
 
 Hay pruebas **opcionales** contra las fuentes reales, activadas por variables de entorno
-(`BDP_SF_ACCOUNT/USER/ROLE/WAREHOUSE/KEYFILE` para Snowflake y `BDP_SQL_CONN` para SQL Server; solo lecturas).
+(`BDP_SF_ACCOUNT/USER/ROLE/WAREHOUSE/KEYFILE` para Snowflake, `BDP_SQL_CONN` para SQL Server y `BDP_PG_PERSONAS` para la
+base de empleados en PostgreSQL; solo lecturas, imprimen únicamente conteos).
+
+Las pruebas de integración son **herméticas**: la fábrica fija el proveedor `fake` y todas las fuentes en `mock` como
+ajustes del host, de modo que no dependen del `appsettings.Development.json` local (que puede apuntar a SuperIdentity y a
+fuentes reales). Pasan igual sin ningún `appsettings`.
 
 ## API del flujo heredado (solo con `Funcionalidades:FormularioPoda=true`)
 

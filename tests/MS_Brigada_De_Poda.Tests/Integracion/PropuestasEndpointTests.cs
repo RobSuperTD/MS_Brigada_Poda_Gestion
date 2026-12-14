@@ -31,12 +31,21 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseEnvironment("Development");
 
-        // El proyecto de pruebas no tiene el appsettings.Development.json de la API, asi que
-        // se replica aqui la configuracion minima: el proveedor de autenticacion fake y sus
+        // La fabrica corre con la raiz de la API (y por tanto con su appsettings local, que no se
+        // versiona), asi que se replica aqui la configuracion minima: el proveedor de autenticacion fake y sus
         // usuarios simulados (comite y jefe).
         builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
+                // Hermético: nada depende del appsettings.Development.json local (no versionado), que puede apuntar
+                // a fuentes reales. Todas las fuentes externas van en modo simulado.
+                ["ExternalServices:RespuestasFormulario"] = "mock",
+                ["ExternalServices:PersonasActivas"] = "mock",
+                ["ExternalServices:Organizacion"] = "mock",
+                ["ExternalServices:MiembrosBrigada"] = "mock",
+                ["ExternalServices:Slack"] = "mock",
+                ["Slack:CorreoPruebas"] = "",
+                ["Mensajeria:UrlBase"] = "",
                 ["Auth:Enabled"] = "true",
                 ["Auth:Proveedor"] = "fake",
                 ["Auth:Fake:UsuarioPorDefecto"] = "1000000301",
@@ -75,6 +84,23 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 ["Auth:Fake:Usuarios:3:DocumentoJefe"] = "1000000304",
                 ["Seed:EjecutarAlIniciar"] = "false"
             }));
+
+        // Program.cs lee estas claves al arrancar, antes de que se apliquen las fuentes de ConfigureAppConfiguration:
+        // por eso se fijan como ajustes del host (si no, ganaria el appsettings.Development.json local).
+        foreach (var (clave, valor) in new Dictionary<string, string>
+                 {
+                     ["Auth:Proveedor"] = "fake",
+                     ["ExternalServices:RespuestasFormulario"] = "mock",
+                     ["ExternalServices:PersonasActivas"] = "mock",
+                     ["ExternalServices:Organizacion"] = "mock",
+                     ["ExternalServices:MiembrosBrigada"] = "mock",
+                     ["ExternalServices:Slack"] = "mock",
+                     ["Slack:CorreoPruebas"] = "",
+                     ["Mensajeria:UrlBase"] = ""
+                 })
+        {
+            builder.UseSetting(clave, valor);
+        }
 
         // Las pruebas heredadas ejercitan el modo «formulario dentro de la app»: con las funcionalidades
         // encendidas siguen corriendo sin cambios (R-DESH).
