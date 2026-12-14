@@ -3,12 +3,11 @@
 -- Schema: brigada_poda_gestion (prefijo de objetos: bpg_)     Usuario de la aplicación: usr_mantenimiento
 --
 -- Nomenclatura (Gobierno de Datos, PostgreSQL): minúscula y snake_case, sin comillas; las tablas llevan el prefijo del
--- schema (bpg_<tabla>, en singular); los campos, el prefijo de 3 letras de su tabla; funciones: bpg_ft_*; triggers: bpg_tr_*.
+-- schema (bpg_<tabla>, en singular); los campos, el prefijo de 3 letras de su tabla.
 --
 -- Qué hace este script (se ejecuta UNA vez sobre una base sin este schema; no es re-ejecutable):
 --   1. Crea el schema brigada_poda_gestion (propio de esta app: no toca ni usa `public` ni otros schemas).
---   2. Crea 29 tablas con sus llaves, índices y restricciones, el índice único por expresión de proyecto, y la función
---      + trigger que hace la línea de tiempo (bpg_evento_propuesta) de solo anexar.
+--   2. Crea 29 tablas con sus llaves, índices y restricciones, y el índice único por expresión de nombre de proyecto.
 --   3. Crea bpg_migracion (historial de migraciones de EF Core) y registra 20261214212939_Inicial, para que las
 --      herramientas de EF sepan que el schema ya está al día.
 --   4. Crea el rol rol_mantenimiento (si no existe), le otorga lectura y escritura (SELECT, INSERT, UPDATE) sobre todo el
@@ -683,22 +682,6 @@ CREATE UNIQUE INDEX ux_bpg_tipo_proyecto_tip_tipo_proyecto ON brigada_poda_gesti
 CREATE UNIQUE INDEX ux_bpg_tipo_situacion_sit_tipo_situacion ON brigada_poda_gestion.bpg_tipo_situacion (sit_tipo_situacion);
 
 CREATE UNIQUE INDEX ux_bpg_proyecto_nombre_activo ON brigada_poda_gestion.bpg_proyecto (lower(pry_proyecto)) WHERE pry_estado;
-
-
-CREATE OR REPLACE FUNCTION brigada_poda_gestion.bpg_ft_evento_propuesta_inmutable() RETURNS trigger AS $$
-BEGIN
-    IF current_setting('brigada.permitir_borrado_eventos', true) = 'on' THEN
-        IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
-        RETURN NEW;
-    END IF;
-    RAISE EXCEPTION 'bpg_evento_propuesta es de solo anexar: no se permite % (R-EVT-03)', TG_OP;
-END;
-$$ LANGUAGE plpgsql;
-
-
-CREATE TRIGGER bpg_tr_evento_propuesta_inmutable
-BEFORE UPDATE OR DELETE ON brigada_poda_gestion.bpg_evento_propuesta
-FOR EACH ROW EXECUTE FUNCTION brigada_poda_gestion.bpg_ft_evento_propuesta_inmutable();
 
 INSERT INTO brigada_poda_gestion.bpg_migracion (mig_id_migracion, mig_version_producto)
 VALUES ('20261214212939_Inicial', '8.0.11');

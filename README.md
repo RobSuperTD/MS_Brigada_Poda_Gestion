@@ -54,7 +54,7 @@ Esquema conforme al **Gobierno de Datos**. Todas las tablas (y el historial de m
 - Todo en **minúscula y `snake_case`**, sin comillas ni símbolos, en **singular** y sin tildes ni «ñ»; sin preposiciones ni
   conjunciones; sin las palabras `numero`, `clave` ni `codigo`.
 - Las tablas llevan el **prefijo del schema**, `bpg_` (PostgreSQL organiza todo en una sola base): `bpg_propuesta`,
-  `bpg_evento_propuesta`, `bpg_decision_jefe`. Funciones `bpg_ft_*` y triggers `bpg_tr_*`; el historial de migraciones es
+  `bpg_evento_propuesta`, `bpg_decision_jefe`. Si hubiera funciones o triggers, `bpg_ft_*` y `bpg_tr_*`; el historial de migraciones es
   `bpg_migracion` (`mig_id_migracion`, `mig_version_producto`).
 - Campos con prefijo de 3 letras derivado del nombre de la tabla: `pre_id_propuesta`, `evt_id_evento_propuesta`,
   `dec_id_decision_jefe`, `ola_id_ola`.
@@ -86,7 +86,7 @@ Al arrancar en `Development` la API ejecuta `MigrateAsync()` y los **seeders**
 ### Despliegue con DBA (producción)
 
 El usuario de la aplicación (`usr_mantenimiento`) solo **lee y escribe** datos; no crea objetos. El DBA crea el schema, las
-tablas, el trigger de la línea de tiempo y los permisos con **`Database/dba/01_brigada_poda_gestion.sql`** (se ejecuta una
+tablas y los permisos con **`Database/dba/01_brigada_poda_gestion.sql`** (se ejecuta una
 vez, con el rol dueño, sobre la base de la aplicación; también registra la migración en
 `brigada_poda_gestion."__EFMigrationsHistory"`). Permisos: `SELECT, INSERT, UPDATE` (sin `DELETE`: el Gobierno de Datos
 prohíbe el borrado físico). Fuera de `Development` la API no migra; con `Seed:EjecutarAlIniciar=true` y

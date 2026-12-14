@@ -1298,36 +1298,16 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                 column: "sit_tipo_situacion",
                 unique: true);
 
-            // ---- Reglas que EF Core no modela (todo calificado con el schema de la app) ----
+            // ---- Regla que EF Core no modela (calificada con el schema de la app) ----
 
             // Nombre de proyecto único entre los activos, sin distinguir mayúsculas (R-PRY, §2.6).
             migrationBuilder.Sql(
                 "CREATE UNIQUE INDEX ux_bpg_proyecto_nombre_activo ON brigada_poda_gestion.bpg_proyecto (lower(pry_proyecto)) WHERE pry_estado;");
-
-            // R-EVT-03: la línea de tiempo es solo de anexar. `brigada.permitir_borrado_eventos` existe únicamente
-            // para tareas de mantenimiento puntuales y autorizadas.
-            migrationBuilder.Sql(@"
-CREATE OR REPLACE FUNCTION brigada_poda_gestion.bpg_ft_evento_propuesta_inmutable() RETURNS trigger AS $$
-BEGIN
-    IF current_setting('brigada.permitir_borrado_eventos', true) = 'on' THEN
-        IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
-        RETURN NEW;
-    END IF;
-    RAISE EXCEPTION 'bpg_evento_propuesta es de solo anexar: no se permite % (R-EVT-03)', TG_OP;
-END;
-$$ LANGUAGE plpgsql;");
-            migrationBuilder.Sql(@"
-CREATE TRIGGER bpg_tr_evento_propuesta_inmutable
-BEFORE UPDATE OR DELETE ON brigada_poda_gestion.bpg_evento_propuesta
-FOR EACH ROW EXECUTE FUNCTION brigada_poda_gestion.bpg_ft_evento_propuesta_inmutable();");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql("DROP TRIGGER IF EXISTS bpg_tr_evento_propuesta_inmutable ON brigada_poda_gestion.bpg_evento_propuesta;");
-            migrationBuilder.Sql("DROP FUNCTION IF EXISTS brigada_poda_gestion.bpg_ft_evento_propuesta_inmutable();");
-
             migrationBuilder.DropTable(
                 name: "bpg_decision_jefe",
                 schema: "brigada_poda_gestion");
