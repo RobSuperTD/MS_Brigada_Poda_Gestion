@@ -18,7 +18,7 @@ public sealed record ImpactoResponse(int? Personas, decimal? HorasMes);
 public sealed record FuenteResponse(DateTime ActualizadoEnUtc, bool Desactualizada);
 
 /// <summary>
-/// Fila del backlog y de «Mis decisiones». El <c>id</c> público es el ID de respuesta de Forms: existe antes
+/// Fila del backlog y de «Gestionar decisiones». El <c>id</c> público es el ID de respuesta de Forms: existe antes
 /// que la ficha de gestión. Para el líder se omiten el autor, el responsable y el impacto (anonimato).
 /// </summary>
 public record PropuestaGestionResponse

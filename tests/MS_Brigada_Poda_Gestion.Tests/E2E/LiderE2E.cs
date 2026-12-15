@@ -28,7 +28,7 @@ public class LiderE2E : E2EBase
         Item(backlog, 102).GetProperty("liderNoDisponible").GetBoolean().Should().BeFalse();
     }
 
-    [Caso("CP-LID-02", "«Mis decisiones» del líder lista solo sus propuestas, incluidas las derivadas que aún no tienen ficha")]
+    [Caso("CP-LID-02", "«Gestionar decisiones» del líder lista solo sus propuestas, incluidas las derivadas que aún no tienen ficha")]
     public async Task Lid02()
     {
         Respuesta(100, Elenco.Autor1);
@@ -40,7 +40,7 @@ public class LiderE2E : E2EBase
 
         lider1.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetInt64()).Should().BeEquivalentTo(new[] { 100L, 101L });
         lider2.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetInt64()).Should().BeEquivalentTo(new[] { 102L });
-        FichasCreadas().Should().Be(0, "ver «Mis decisiones» no crea fichas");
+        FichasCreadas().Should().Be(0, "ver «Gestionar decisiones» no crea fichas");
     }
 
     [Caso("CP-LID-03", "Si la estructura de jefes no responde, las listas siguen y el líder se marca «no disponible»")]

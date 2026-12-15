@@ -23,7 +23,7 @@ public class AccesoYFichaE2E : E2EBase
         (await Cliente(Elenco.Lider1).GetAsync("/api/propuestas?alcance=backlog")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
-    [Caso("CP-ACC-02", "Un colaborador que no es líder de nada ve «Mis decisiones» vacía y no puede abrir ni decidir")]
+    [Caso("CP-ACC-02", "Un colaborador que no es líder de nada ve «Gestionar decisiones» vacía y no puede abrir ni decidir")]
     public async Task Acc02()
     {
         Respuesta(100, Elenco.Autor1);
