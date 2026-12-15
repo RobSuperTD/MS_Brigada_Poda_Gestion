@@ -1,7 +1,9 @@
 using System.Text.Json;
 using BrigadaDePoda.Api.Data;
-using BrigadaDePoda.Api.Domain.Formulario;
+using BrigadaDePoda.Api.Data.Seeds;
 using BrigadaDePoda.Api.Servicios.Externos.Brigada;
+using BrigadaDePoda.Api.Servicios.Externos.Personas;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
@@ -17,12 +19,12 @@ internal sealed class FiltroE2E : IStartupFilter
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private readonly Mundo _mundo;
+    private readonly EstadoDeArranque _arranque;
     private readonly string? _front;
 
-    public FiltroE2E(Mundo mundo, string? front)
+    public FiltroE2E(EstadoDeArranque arranque, string? front)
     {
-        _mundo = mundo;
+        _arranque = arranque;
         _front = front;
     }
 
@@ -56,12 +58,13 @@ internal sealed class FiltroE2E : IStartupFilter
     {
         var ruta = (contexto.Request.Path.Value ?? "/").TrimEnd('/');
         var metodo = contexto.Request.Method;
-        var servicios = contexto.RequestServices;
+        using var scope = contexto.RequestServices.CreateScope();
+        var servicios = scope.ServiceProvider;
 
         switch ((metodo, ruta))
         {
             case ("GET", "/salud"):
-                if (!_mundo.Listo)
+                if (!_arranque.EstaListo)
                 {
                     contexto.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
                     return;
@@ -70,70 +73,35 @@ internal sealed class FiltroE2E : IStartupFilter
                 await contexto.Response.WriteAsync("ok");
                 return;
 
+            // Deja la base temporal como recién creada: sin fichas, eventos, proyectos ni seguimientos, con los catálogos.
             case ("POST", "/reiniciar"):
-                await _mundo.ReiniciarAsync(servicios);
+                await ReiniciarAsync(servicios);
                 return;
 
-            case ("POST", "/respuestas"):
+            // Los miembros de la brigada reales (con ellos se ingresa como brigada) y algunas personas activas que no lo son.
+            case ("GET", "/elenco"):
             {
-                var lista = await Leer<List<RespuestaE2E>>(contexto) ?? new();
-                _mundo.Respuestas.Reemplazar(lista.Select(Convertir));
-                return;
-            }
-
-            case ("POST", "/organizacion"):
-            {
-                var cuerpo = await Leer<JsonElement>(contexto);
-                if (cuerpo.TryGetProperty("falla", out var falla)) { _mundo.Organizacion.Falla = falla.GetBoolean(); }
-                if (cuerpo.TryGetProperty("jefes", out var jefes))
+                var miembros = await servicios.GetRequiredService<IMiembrosBrigadaService>().ObtenerAsync();
+                var comite = miembros.Select(m => m.Documento).ToHashSet();
+                var personas = await servicios.GetRequiredService<IPersonaActivaService>().ObtenerTodasAsync();
+                await Responder(contexto, new
                 {
-                    foreach (var par in jefes.EnumerateObject()) { _mundo.Organizacion.Jefes[par.Name] = par.Value.GetString()!; }
-                }
-
+                    brigada = miembros.Select(m => new { documento = m.Documento, nombre = m.Nombre }),
+                    personas = personas.Where(p => !comite.Contains(p.Documento)).Take(300)
+                        .Select(p => new { documento = p.Documento, nombre = p.Nombre }),
+                    // Quiénes tienen correo (a los demás los avisos por Slack les salen «fallidos: SIN_CORREO»).
+                    conCorreo = personas.Where(p => p.TieneCorreo).Select(p => p.Documento)
+                });
                 return;
             }
-
-            case ("POST", "/miembros"):
-            {
-                var miembros = await Leer<List<MiembroE2E>>(contexto) ?? new();
-                _mundo.Miembros.Miembros.Clear();
-                _mundo.Miembros.Miembros.AddRange(miembros.Select(m => new MiembroBrigada(m.Documento, m.Nombre, null, null, null)));
-                return;
-            }
-
-            case ("POST", "/fuente"):
-            {
-                var cuerpo = await Leer<JsonElement>(contexto);
-                if (cuerpo.TryGetProperty("caida", out var caida)) { _mundo.Respuestas.Caida = caida.GetBoolean(); }
-                if (cuerpo.TryGetProperty("desactualizada", out var vieja)) { _mundo.Respuestas.Desactualizada = vieja.GetBoolean(); }
-                return;
-            }
-
-            case ("POST", "/slack/fallan"):
-            {
-                var correos = await Leer<List<string>>(contexto) ?? new();
-                _mundo.Slack.Fallan.Clear();
-                foreach (var correo in correos) { _mundo.Slack.Fallan.Add(correo); }
-                return;
-            }
-
-            case ("GET", "/slack"):
-                await Responder(contexto, _mundo.Slack.Mensajes.Select(m => new { correo = m.Correo, texto = m.Texto }));
-                return;
-
-            case ("POST", "/slack/limpiar"):
-                _mundo.Slack.Limpiar();
-                return;
 
             case ("GET", "/estado"):
             {
-                using var scope = servicios.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var db = servicios.GetRequiredService<AppDbContext>();
                 await Responder(contexto, new
                 {
                     fichas = db.Propuesta.Count(p => p.PreIdRespuestaFormulario != null),
-                    eventos = db.EventoPropuesta.Count(),
-                    refrescos = _mundo.Respuestas.Refrescos
+                    eventos = db.EventoPropuesta.Count()
                 });
                 return;
             }
@@ -144,6 +112,21 @@ internal sealed class FiltroE2E : IStartupFilter
         }
     }
 
+    private static async Task ReiniciarAsync(IServiceProvider servicios)
+    {
+        var db = servicios.GetRequiredService<AppDbContext>();
+        await db.Database.ExecuteSqlRawAsync(
+            @"DO $$
+              DECLARE t record;
+              BEGIN
+                FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = {0} AND tablename <> {1} LOOP
+                  EXECUTE format('TRUNCATE TABLE %I.%I RESTART IDENTITY CASCADE', {0}, t.tablename);
+                END LOOP;
+              END $$;".Replace("{0}", $"'{AppDbContext.Esquema}'").Replace("{1}", $"'{HistorialMigracionBpg.Tabla}'"));
+        db.ChangeTracker.Clear();
+        await SeedDatos.AplicarAsync(db, incluirDemo: false);
+    }
+
     private static async Task<T?> Leer<T>(HttpContext contexto)
         => await JsonSerializer.DeserializeAsync<T>(contexto.Request.Body, Json);
 
@@ -152,22 +135,4 @@ internal sealed class FiltroE2E : IStartupFilter
         contexto.Response.ContentType = "application/json";
         return JsonSerializer.SerializeAsync(contexto.Response.Body, cuerpo, Json);
     }
-
-    private static RespuestaFormulario Convertir(RespuestaE2E r) => new()
-    {
-        Id = r.Id,
-        FechaFinalizacion = r.Fecha ?? new DateTime(2026, 11, 20, 9, 30, 0),
-        Colaborador = r.NombreAutor ?? Elenco.Personas.FirstOrDefault(x => x.Documento == r.Autor).Nombre ?? $"Autor {r.Autor}",
-        IdColaborador = r.Autor,
-        Actividad = r.Actividad ?? $"Actividad {r.Id}",
-        Frecuencia = "Cada mes",
-        VecesMes = 2,
-        MinutosVez = 60,
-        Personas = 2,
-        CaminoSugerido = r.Camino ?? "Eliminar"
-    };
-
-    private sealed record RespuestaE2E(long Id, string Autor, string? Camino, string? Actividad, string? NombreAutor, DateTime? Fecha);
-
-    private sealed record MiembroE2E(string Documento, string Nombre);
 }
