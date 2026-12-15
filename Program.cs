@@ -362,27 +362,47 @@ if (autenticacionActiva)
 app.MapControllers();
 
 // ---------------------------------------------------------------------------
-// Migraciones y seeders (ver más abajo qué corre en cada ambiente).
+// Migraciones y seeders: NUNCA corren solos al arrancar el servicio (en ningún ambiente).
 // ---------------------------------------------------------------------------
-// Las semillas (catálogos y parámetros) son idempotentes y solo escriben datos: se ejecutan por defecto en desarrollo y,
-// fuera de él, solo si `Seed:EjecutarAlIniciar=true` (el esquema lo crea el DBA con Database/dba/01_brigada_poda_gestion.sql,
-// de modo que el usuario de la aplicación solo necesita leer y escribir). Las migraciones se aplican solo en desarrollo.
-if (app.Configuration.GetValue("Seed:EjecutarAlIniciar", app.Environment.IsDevelopment()))
+// Son tareas puntuales, no parte del arranque. Se piden de forma explícita:
+//   dotnet run --project BrigadaDePoda.Api.csproj -- --migrar            aplica las migraciones pendientes y termina
+//   dotnet run --project BrigadaDePoda.Api.csproj -- --seed              carga catálogos y parámetros (idempotente) y termina
+//   dotnet run --project BrigadaDePoda.Api.csproj -- --migrar --seed     ambas, en ese orden
+//   ... -- --seed-demo                                                   además, los datos de demostración
+// También existen los interruptores `Database:MigrarAlIniciar` y `Seed:EjecutarAlIniciar` (por defecto, apagados) para quien
+// de verdad necesite que corran al arrancar; con ellos el servicio sigue funcionando después de aplicarlos.
+// En producción el esquema lo crea el DBA con Database/dba/01_brigada_poda_gestion.sql (el usuario de la aplicación solo lee y escribe).
+var soloMigrar = args.Contains("--migrar");
+var soloSeed = args.Contains("--seed") || args.Contains("--seed-demo");
+var tareaPuntual = soloMigrar || soloSeed;
+
+var migrarAlIniciar = soloMigrar || app.Configuration.GetValue("Database:MigrarAlIniciar", false);
+var sembrarAlIniciar = soloSeed || app.Configuration.GetValue("Seed:EjecutarAlIniciar", false);
+
+if (migrarAlIniciar || sembrarAlIniciar)
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
 
     // Las pruebas de integracion usan el proveedor en memoria, que no admite migraciones.
-    if (app.Environment.IsDevelopment() && db.Database.IsRelational())
+    if (migrarAlIniciar && db.Database.IsRelational())
     {
         await db.Database.MigrateAsync();
+        logger.LogInformation("Migraciones aplicadas.");
     }
 
-    var incluirDemo = app.Configuration.GetValue("Seed:EjecutarDemo", app.Environment.IsDevelopment());
-    await SeedDatos.AplicarAsync(db, incluirDemo);
+    if (sembrarAlIniciar)
+    {
+        var incluirDemo = args.Contains("--seed-demo") || app.Configuration.GetValue("Seed:EjecutarDemo", false);
+        await SeedDatos.AplicarAsync(db, incluirDemo);
+        logger.LogInformation("Seeders aplicados. Demo: {Demo}", incluirDemo);
+    }
+}
 
-    logger.LogInformation("Base de datos migrada y seeders aplicados. Demo: {Demo}", incluirDemo);
+if (tareaPuntual)
+{
+    return;   // tarea puntual: no se levanta el servicio
 }
 
 app.Run();

@@ -71,17 +71,22 @@ Esquema conforme al **Gobierno de Datos**. Todas las tablas (y el historial de m
 ## Desarrollo local
 
 ```bash
-docker compose up -d                      # PostgreSQL 18.6 (base brigada_de_poda)
-dotnet ef database update                 # aplica migraciones
-dotnet run --project BrigadaDePoda.Api.csproj
+docker compose up -d                                                          # PostgreSQL 18.6 (base brigada_de_poda)
+dotnet run --project BrigadaDePoda.Api.csproj -- --migrar --seed               # una sola vez (o al cambiar el modelo): migra, siembra y termina
+dotnet run --project BrigadaDePoda.Api.csproj                                  # el servicio: no migra, no siembra, no consulta nada al arrancar
 ```
 
-Al arrancar en `Development` la API ejecuta `MigrateAsync()` y los **seeders**
-(catálogos, parámetros y datos demo). Se controlan con:
+**Migraciones y seeders no corren al iniciar el servicio**, en ningún ambiente: son tareas puntuales que se piden de forma explícita.
 
-```jsonc
-"Seed": { "EjecutarAlIniciar": true, "EjecutarDemo": true }   // por defecto: true solo en Development
-```
+| Comando | Qué hace (y termina) |
+|---|---|
+| `dotnet run … -- --migrar` | aplica las migraciones pendientes (también sirve `dotnet ef database update`) |
+| `dotnet run … -- --seed` | carga catálogos y parámetros (idempotente) |
+| `dotnet run … -- --seed-demo` | lo anterior más los datos de demostración |
+
+Existen los interruptores `"Database": { "MigrarAlIniciar": false }` y `"Seed": { "EjecutarAlIniciar": false, "EjecutarDemo": false }` (apagados por
+defecto) para quien de verdad los necesite al arrancar. Para que el log no se llene de SQL, `Microsoft.EntityFrameworkCore.Database.Command` va en
+`Warning` en `appsettings*.json` (ponerlo en `Information` muestra cada consulta).
 
 ### Despliegue con DBA (producción)
 
@@ -89,8 +94,7 @@ El usuario de la aplicación (`usr_mantenimiento`) solo **lee y escribe** datos;
 tablas y los permisos con **`Database/dba/01_brigada_poda_gestion.sql`** (se ejecuta una
 vez, con el rol dueño, sobre la base de la aplicación; también registra la migración en
 `brigada_poda_gestion."__EFMigrationsHistory"`). Permisos: `SELECT, INSERT, UPDATE` (sin `DELETE`: el Gobierno de Datos
-prohíbe el borrado físico). Fuera de `Development` la API no migra; con `Seed:EjecutarAlIniciar=true` y
-`Seed:EjecutarDemo=false` carga los catálogos (idempotente) con ese mismo usuario.
+prohíbe el borrado físico). La API no migra ni siembra al arrancar; los catálogos se cargan una vez con `-- --seed` (idempotente) usando ese mismo usuario.
 
 `Database/dba/02_verificar_nomenclatura.sql` (solo lectura) lista los objetos que incumplan estas reglas; debe devolver cero filas.
 Permisos: el script crea el rol `rol_mantenimiento` (Gobierno de Datos: `rol_<usuario>`), le da los permisos y se lo asigna a
