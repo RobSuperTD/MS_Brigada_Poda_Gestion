@@ -107,7 +107,7 @@ public class AccesoYFichaE2E : E2EBase
         (await Eventos(Elenco.Brigada1, 150)).Should().BeEmpty();
     }
 
-    [Caso("CP-FIC-04", "La primera actualización crea la ficha y dispara responsable y líder, en ese orden")]
+    [Caso("CP-FIC-04", "La primera actualización crea la ficha y asigna el líder por jerarquía; el responsable no se asigna solo")]
     public async Task Fic04()
     {
         Respuesta(150, Elenco.Autor1);
@@ -116,10 +116,10 @@ public class AccesoYFichaE2E : E2EBase
 
         FichasCreadas().Should().Be(1);
         (await TiposDeEventos(Elenco.Brigada1, 150)).Should().Equal(
-            "ingresada_formulario", "responsable_asignado", "lider_asignado", "decision_brigada");
+            "ingresada_formulario", "lider_asignado", "decision_brigada");
 
         var detalle = await Detalle(Elenco.Brigada1, 150);
-        detalle.GetProperty("responsable").GetProperty("documento").GetString().Should().NotBeNullOrEmpty();
+        detalle.GetProperty("responsable").ValueKind.Should().Be(JsonValueKind.Null);
         detalle.GetProperty("lider").GetProperty("documento").GetString().Should().Be(Elenco.Lider1);
         detalle.GetProperty("lider").GetProperty("confirmado").GetBoolean().Should().BeTrue("tras guardarse deja de ser «por jerarquía»");
 

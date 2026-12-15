@@ -169,8 +169,7 @@ public class ProyectosSeguimientosTests : IDisposable
         ficha.PreIdDocumentoLider.Should().Be("800002", "R-PRY-02 reemplaza al jefe del autor (800001)");
         ficha.PreOrigenLider.Should().Be("proyecto");
         (await TiposDeEvento()).Should().Equal(
-            TipoEventoPropuesta.IngresadaFormulario, TipoEventoPropuesta.ResponsableAsignado,
-            TipoEventoPropuesta.ProyectoAsociado, TipoEventoPropuesta.LiderAsignado);
+            TipoEventoPropuesta.IngresadaFormulario, TipoEventoPropuesta.ProyectoAsociado, TipoEventoPropuesta.LiderAsignado);
         _h.Notificador.Avisos.Should().ContainSingle(a => a.Tipo == "lider_asignado" && a.DocumentoLider == "800002");
     }
 

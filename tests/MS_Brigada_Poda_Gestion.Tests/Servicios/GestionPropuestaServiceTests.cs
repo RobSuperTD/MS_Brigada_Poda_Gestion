@@ -54,20 +54,20 @@ public class GestionPropuestaServiceTests : IDisposable
     // ---------------- ficha perezosa y reglas de la primera actualización ----------------
 
     [Fact]
-    public async Task LaPrimeraActualizacion_CreaLaFicha_Balancea_AsignaLider_YRegistraLosEventosEnOrden()
+    public async Task LaPrimeraActualizacion_CreaLaFicha_SinResponsable_AsignaLider_YRegistraLosEventosEnOrden()
     {
         await Brigada(CaminoCodigo.Eliminar);
 
         var p = await Ficha();
         p.F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.EnRevision);
-        p.F.PreDocumentoResponsable.Should().Be("700001", "empatados en carga, gana el documento menor");
+        p.F.PreDocumentoResponsable.Should().BeNull("el responsable nunca se asigna solo: solo la brigada lo asigna, de forma explícita");
         p.F.PreIdDocumentoLider.Should().Be("800001");
         p.F.PreOrigenLider.Should().Be("jerarquia");
         p.F.PreIdDocumentoDecisorBrigada.Should().Be("700001");
         p.Tipos.Should().Equal(
-            TipoEventoPropuesta.IngresadaFormulario, TipoEventoPropuesta.ResponsableAsignado,
-            TipoEventoPropuesta.LiderAsignado, TipoEventoPropuesta.DecisionBrigada);
+            TipoEventoPropuesta.IngresadaFormulario, TipoEventoPropuesta.LiderAsignado, TipoEventoPropuesta.DecisionBrigada);
         p.Eventos.Select(e => e.EvtIdOperacion).Distinct().Should().ContainSingle("comparten la operación (R-EVT-09)");
+        _h.Notificador.Avisos.Should().NotContain(a => a.Tipo == TipoAviso.ResponsableAsignado, "sin responsable no hay a quién avisarle");
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class GestionPropuestaServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ElBalanceo_ReparteALaPersonaConMenosPropuestasActivas()
+    public async Task NingunaAccion_AsignaResponsableSola()
     {
         _h.Agregar(GestionHarness.Respuesta(2));
         _h.Agregar(GestionHarness.Respuesta(3));
@@ -102,28 +102,29 @@ public class GestionPropuestaServiceTests : IDisposable
 
         await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Eliminar);
         await _h.CrearServicio().RegistrarDecisionBrigadaAsync(2, CaminoCodigo.Eliminar);
-        await _h.CrearServicio().RegistrarDecisionBrigadaAsync(3, CaminoCodigo.Eliminar);
+        await _h.CrearServicio().ComentarAsync(3, "Una nota interna.");
 
-        (await Ficha(1)).F.PreDocumentoResponsable.Should().Be("700001");
-        (await Ficha(2)).F.PreDocumentoResponsable.Should().Be("700002");
-        (await Ficha(3)).F.PreDocumentoResponsable.Should().Be("700001", "vuelven a empatar: gana el documento menor");
+        foreach (var id in new long[] { 1, 2, 3 })
+        {
+            (await Ficha(id)).F.PreDocumentoResponsable.Should().BeNull($"la propuesta {id} no tiene responsable hasta que la brigada lo asigne");
+        }
+
+        _h.Notificador.Avisos.Should().NotContain(a => a.Tipo == TipoAviso.ResponsableAsignado);
     }
 
     [Fact]
-    public async Task SinMiembrosEnLaBrigada_LaPropuestaQuedaSinResponsable_YSeReintentaEnLaSiguienteActualizacion()
+    public async Task LaDecisionDeLaBrigadaNoCambiaAlResponsableYaAsignado()
     {
-        _h.Miembros.Miembros.Clear();
-        await Brigada(CaminoCodigo.Eliminar);
-        (await Ficha()).F.PreDocumentoResponsable.Should().BeNull();
+        _h.ComoUsuario("700001");
+        await _h.CrearServicio().AsignarResponsableAsync(1, "700002");
 
-        _h.Miembros.Miembros.Add(new BrigadaDePoda.Api.Servicios.Externos.Brigada.MiembroBrigada("700002", "Miembro Dos", null, null, null));
-        await Brigada(CaminoCodigo.Simplificar);
+        await Brigada(CaminoCodigo.Eliminar);
 
         (await Ficha()).F.PreDocumentoResponsable.Should().Be("700002");
     }
 
     [Fact]
-    public async Task SiLaPrimeraAccionFijaElResponsable_NoHayBalanceo()
+    public async Task LaPrimeraAsignacionExplicita_CreaLaFichaConEseResponsable_YAvisaAlResponsableYAlLider()
     {
         _h.ComoUsuario("700001");
 
@@ -133,7 +134,45 @@ public class GestionPropuestaServiceTests : IDisposable
         p.F.PreDocumentoResponsable.Should().Be("700002");
         p.Eventos.Count(e => e.EvtTieTipoEvento!.TieTipoEvento == TipoEventoPropuesta.ResponsableAsignado).Should().Be(1);
         p.Eventos.Single(e => e.EvtTieTipoEvento!.TieTipoEvento == TipoEventoPropuesta.ResponsableAsignado)
+            .EvtDatos.Should().Contain("asignacion").And.NotContain("reasignacion");
+        _h.Notificador.Avisos.Should().Contain(a => a.Tipo == TipoAviso.ResponsableAsignado && a.DocumentoResponsable == "700002");
+        _h.Notificador.Avisos.Should().Contain(a => a.Tipo == TipoAviso.LiderAsignado && a.DocumentoLider == "800001",
+            "en la misma operación se asignó el líder por jerarquía: también se le avisa");
+    }
+
+    [Fact]
+    public async Task CambiarElResponsable_EsUnaReasignacion_YAvisaAlNuevo()
+    {
+        _h.ComoUsuario("700001");
+        await _h.CrearServicio().AsignarResponsableAsync(1, "700002");
+        _h.Notificador.Avisos.Clear();
+
+        await _h.CrearServicio().AsignarResponsableAsync(1, "700001");
+
+        (await Ficha()).Eventos.Last(e => e.EvtTieTipoEvento!.TieTipoEvento == TipoEventoPropuesta.ResponsableAsignado)
             .EvtDatos.Should().Contain("reasignacion");
+        _h.Notificador.Avisos.Should().ContainSingle(a => a.Tipo == TipoAviso.ResponsableAsignado && a.DocumentoResponsable == "700001");
+    }
+
+    [Fact]
+    public async Task PedirAclararElProcedimiento_GeneraUnAvisoParaElLiderYElResponsable()
+    {
+        _h.ComoUsuario("700001");
+        await _h.CrearServicio().AsignarResponsableAsync(1, "700002");
+        _h.Notificador.Avisos.Clear();
+
+        await Brigada(CaminoCodigo.AclararProcedimiento);
+
+        _h.Notificador.Avisos.Should().ContainSingle(a => a.Tipo == TipoAviso.AclararProcedimiento
+            && a.DocumentoLider == "800001" && a.DocumentoResponsable == "700002");
+    }
+
+    [Fact]
+    public async Task LasDemasDecisionesDeLaBrigada_NoGeneranElAvisoDeAclarar()
+    {
+        await Brigada(CaminoCodigo.Eliminar);
+
+        _h.Notificador.Avisos.Should().NotContain(a => a.Tipo == TipoAviso.AclararProcedimiento);
     }
 
     [Fact]
@@ -261,19 +300,18 @@ public class GestionPropuestaServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ElLiderDerivadoQueActuaAntesDeLaFicha_LaCreaConEseLider_YNoSeLeAvisaASiMismo()
+    public async Task ElLiderDerivadoQueActuaAntesDeLaFicha_LaCreaConEseLider_SinResponsable_YSeLeAvisa()
     {
         await Lider(CaminoCodigo.Simplificar);
 
         var p = await Ficha();
         p.F.PreIdDocumentoLider.Should().Be("800001");
         p.F.PreOrigenLider.Should().Be("jerarquia");
-        p.F.PreDocumentoResponsable.Should().NotBeNull("el responsable se asigna por balanceo");
+        p.F.PreDocumentoResponsable.Should().BeNull("el responsable nunca se asigna solo");
         p.Tipos.Should().Equal(
-            TipoEventoPropuesta.IngresadaFormulario, TipoEventoPropuesta.ResponsableAsignado,
-            TipoEventoPropuesta.LiderAsignado, TipoEventoPropuesta.DecisionLider);
+            TipoEventoPropuesta.IngresadaFormulario, TipoEventoPropuesta.LiderAsignado, TipoEventoPropuesta.DecisionLider);
         _h.Notificador.Avisos.Where(a => a.Tipo == TipoAviso.LiderAsignado)
-            .Should().OnlyContain(a => a.DocumentoActor == a.DocumentoLider, "el notificador omite al actor");
+            .Should().ContainSingle(a => a.DocumentoLider == "800001", "al asignar un líder se le avisa, incluso si es quien actúa");
     }
 
     [Fact]
@@ -530,14 +568,14 @@ public class GestionPropuestaServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ElNuevoLider_NoRecibeAvisoDeSuPropiaAsignacionSiEsQuienActua_PeroElResponsableSi()
+    public async Task AlAsignarUnLider_SeAvisaAlLider_YSinResponsableNoHayAvisoDeResponsable()
     {
         _h.ComoUsuario("700001");
 
         await _h.CrearServicio().AsignarLiderAsync(1, "800002");
 
         _h.Notificador.Avisos.Should().Contain(a => a.Tipo == TipoAviso.LiderAsignado && a.DocumentoLider == "800002");
-        _h.Notificador.Avisos.Should().Contain(a => a.Tipo == TipoAviso.ResponsableAsignado && a.DocumentoResponsable == "700001");
+        _h.Notificador.Avisos.Should().NotContain(a => a.Tipo == TipoAviso.ResponsableAsignado, "el responsable no se asigna solo");
     }
 
     // ---------------- contenido modificado ----------------

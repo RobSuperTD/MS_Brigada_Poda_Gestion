@@ -61,7 +61,12 @@ public class ConsultaPropuestasService
             consulta = consulta.Where(v => v.Lider.Documento == _usuario.Documento && v.Lider.TieneLider);
         }
 
-        consulta = Filtrar(consulta, filtro);
+        if (paraLider)
+        {
+            filtro = SaneadoParaLider(filtro);
+        }
+
+        consulta = Filtrar(consulta, filtro, paraLider);
         var ordenada = Ordenar(consulta, filtro).ToList();
 
         var pageSize = filtro.PageSize is <= 0 or > 500 ? 25 : filtro.PageSize;
@@ -91,7 +96,7 @@ public class ConsultaPropuestasService
             consulta = consulta.Where(v => v.Lider.Documento == _usuario.Documento && v.Lider.TieneLider);
         }
 
-        var filas = Filtrar(consulta, filtro).ToList();
+        var filas = Filtrar(consulta, paraLider ? SaneadoParaLider(filtro) : filtro, paraLider).ToList();
         string Estado(Vista v) => v.Ficha?.PreEstadoPropuesta ?? EstadoPropuesta.Nueva;
 
         var porEstado = new[] { EstadoPropuesta.Nueva, EstadoPropuesta.EnRevision, EstadoPropuesta.EnProceso, EstadoPropuesta.Cerrada }
@@ -392,19 +397,45 @@ public class ConsultaPropuestasService
     // Filtros y orden (en memoria)
     // ======================================================================================
 
-    private static IEnumerable<Vista> Filtrar(IEnumerable<Vista> consulta, FiltroGestion f)
+    /// <summary>
+    /// El líder no puede deducir lo que no ve: ni filtrar ni ordenar por el autor, el responsable o la decisión de la brigada (el orden
+    /// o un filtro revelarían esos datos aunque la respuesta no los incluya).
+    /// </summary>
+    private static FiltroGestion SaneadoParaLider(FiltroGestion f)
+    {
+        f.DecisionBrigada = Array.Empty<string>();
+        f.Responsable = Array.Empty<string>();
+        if (f.Orden is not null && OrdenesOcultosParaLider.Contains(f.Orden.Trim(), StringComparer.OrdinalIgnoreCase))
+        {
+            f.Orden = null;
+        }
+
+        return f;
+    }
+
+    private static readonly string[] OrdenesOcultosParaLider = { "autor", "responsable", "decisionbrigada" };
+
+    private static IEnumerable<Vista> Filtrar(IEnumerable<Vista> consulta, FiltroGestion f, bool paraLider)
     {
         static bool Coincide(string[] valores, string? valor)
             => valores.Length == 0 || (valor is not null && valores.Contains(valor, StringComparer.OrdinalIgnoreCase));
 
+        // Búsqueda tipo «ilike %xxx%» (sin distinguir mayúsculas ni tildes) por ID de Forms, actividad, proyecto y, solo para la
+        // brigada, también por autor, líder y responsable. El líder nunca encuentra una propuesta por su autor ni por su responsable.
         if (!string.IsNullOrWhiteSpace(f.Busqueda))
         {
             var texto = NormalizadorTexto.Normalizar(f.Busqueda);
-            var esNumero = long.TryParse(f.Busqueda.Trim(), out var numero);
+            var crudo = f.Busqueda.Trim();
+            bool Contiene(string? campo) => NormalizadorTexto.Normalizar(campo).Contains(texto, StringComparison.Ordinal);
+
             consulta = consulta.Where(v =>
-                (esNumero && v.Contenido.IdRespuestaFormulario == numero)
-                || NormalizadorTexto.Normalizar(v.Contenido.Actividad).Contains(texto, StringComparison.Ordinal)
-                || NormalizadorTexto.Normalizar(v.Contenido.QuePasa).Contains(texto, StringComparison.Ordinal));
+                v.Contenido.IdRespuestaFormulario.ToString().Contains(crudo, StringComparison.Ordinal)
+                || Contiene(v.Contenido.Actividad)
+                || (v.Ficha?.PrePropuestaProyectos.Any(x => x.PprEstado && Contiene(x.PprPryProyecto?.PryProyecto)) ?? false)
+                || (!paraLider
+                    && (Contiene(v.Contenido.Autor.Nombre)
+                        || (v.Lider.TieneLider && Contiene(v.Lider.Nombre))
+                        || Contiene(v.Ficha?.PreResponsable))));
         }
 
         if (f.Estado.Length > 0)

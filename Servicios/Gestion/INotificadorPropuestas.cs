@@ -5,6 +5,7 @@ public static class TipoAviso
 {
     public const string LiderAsignado = "lider_asignado";
     public const string ResponsableAsignado = "responsable_asignado";
+    public const string AclararProcedimiento = "aclarar_procedimiento";
     public const string DecisionFinal = "decision_final";
     public const string Cierre = "cierre";
 }
@@ -31,9 +32,6 @@ public sealed record AvisoPropuesta
     public string? NombreLider { get; init; }
     public string? DocumentoResponsable { get; init; }
     public string? NombreResponsable { get; init; }
-
-    /// <summary>Documento de quien ejecutó la acción (no se le avisa de su propia actuación).</summary>
-    public string? DocumentoActor { get; init; }
 
     /// <summary>Cédula del autor, leída de Snowflake: solo para resolver su correo; no se guarda.</summary>
     public string? DocumentoAutor { get; init; }

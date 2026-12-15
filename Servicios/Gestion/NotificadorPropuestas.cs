@@ -109,13 +109,26 @@ public sealed class NotificadorPropuestas : INotificadorPropuestas
         return mensajes;
     }
 
-    /// <summary>Destinatarios de cada aviso (§2.8). Quien ejecutó la acción no se avisa a sí mismo.</summary>
+    /// <summary>
+    /// Destinatarios de cada aviso (§2.8): las partes involucradas, incluso quien ejecutó la acción. Solo se avisa a quien existe
+    /// (por ejemplo, una propuesta sin responsable no avisa a ninguno); una persona con dos papeles recibe un solo mensaje.
+    /// <list type="bullet">
+    /// <item>Responsable asignado: el responsable. Líder asignado: el líder.</item>
+    /// <item>Pidieron aclarar el procedimiento: el líder y el responsable (no el autor).</item>
+    /// <item>Decisión final (y cierre): el autor, el líder y el responsable.</item>
+    /// </list>
+    /// </summary>
     private static IEnumerable<(string Documento, string Destinatario)> Destinatarios(AvisoPropuesta a)
     {
         var candidatos = a.Tipo switch
         {
             TipoAviso.LiderAsignado => new[] { (a.DocumentoLider, TipoDestinatario.Lider) },
             TipoAviso.ResponsableAsignado => new[] { (a.DocumentoResponsable, TipoDestinatario.Brigada) },
+            TipoAviso.AclararProcedimiento => new[]
+            {
+                (a.DocumentoLider, TipoDestinatario.Lider),
+                (a.DocumentoResponsable, TipoDestinatario.Brigada)
+            },
             _ => new[]
             {
                 (a.DocumentoAutor, TipoDestinatario.Autor),
@@ -128,7 +141,7 @@ public sealed class NotificadorPropuestas : INotificadorPropuestas
         foreach (var (documento, destinatario) in candidatos)
         {
             var doc = documento?.Trim();
-            if (string.IsNullOrEmpty(doc) || doc == a.DocumentoActor?.Trim() || !vistos.Add(doc))
+            if (string.IsNullOrEmpty(doc) || !vistos.Add(doc))
             {
                 continue;
             }

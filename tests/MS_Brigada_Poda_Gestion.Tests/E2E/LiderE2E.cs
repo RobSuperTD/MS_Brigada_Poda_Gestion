@@ -58,7 +58,7 @@ public class LiderE2E : E2EBase
         await Error(await DecidirLider(Elenco.Lider1, 100, "eliminar"), HttpStatusCode.ServiceUnavailable, "FUENTE_NO_DISPONIBLE");
     }
 
-    [Caso("CP-LID-04", "El líder derivado decide una propuesta sin ficha: se crea con él y no se le avisa de su propia acción")]
+        [Caso("CP-LID-04", "El líder derivado decide una propuesta sin ficha: se crea con él y le llega un solo aviso, el de la decisión final")]
     public async Task Lid04()
     {
         Respuesta(150, Elenco.Autor1, "Eliminar");
@@ -67,9 +67,10 @@ public class LiderE2E : E2EBase
 
         detalle.GetProperty("lider").GetProperty("confirmado").GetBoolean().Should().BeTrue();
         (await TiposDeEventos(Elenco.Brigada1, 150)).Should().Equal(
-            "ingresada_formulario", "responsable_asignado", "lider_asignado", "decision_lider", "decision_final");
-        SlackPara(CorreoLider1).Should().BeEmpty("nadie se avisa de lo que hizo él mismo");
-        SlackPara(CorreoAutor1).Should().HaveCount(1, "el autor sí se entera de la decisión final");
+            "ingresada_formulario", "lider_asignado", "decision_lider", "decision_final");
+        SlackPara(CorreoLider1).Should().HaveCount(1, "el aviso de líder asignado y el de decisión final se funden en uno");
+        SlackPara(CorreoLider1)[0].Texto.Should().Contain("decisión final");
+        SlackPara(CorreoAutor1).Should().HaveCount(1, "el autor también se entera de la decisión final");
     }
 
     [Caso("CP-LID-05", "Anonimato: el líder no ve al autor en listas, detalle, línea de tiempo ni avisos; los eventos nunca lo guardan")]
@@ -95,6 +96,41 @@ public class LiderE2E : E2EBase
         (await Detalle(Elenco.Brigada1, 150)).GetProperty("autor").GetProperty("documento").GetString().Should().Be(Elenco.Autor1);
         var todos = await (await Cliente(Elenco.Brigada1).GetAsync("/api/propuestas/150/eventos")).Content.ReadAsStringAsync();
         todos.Should().NotContain(Elenco.Autor1).And.NotContain(Elenco.NombreAutor1).And.NotContain("autor1@");
+    }
+
+    [Caso("CP-LID-11", "El líder no puede encontrar, ordenar ni filtrar por el autor, el responsable ni la decisión de la brigada")]
+    public async Task Lid11()
+    {
+        Respuesta(300, Elenco.Autor1, "Eliminar", "Revisar turnos");        // «Autora Reservada Uno»
+        Respuesta(301, Elenco.Autor2, "Eliminar", "Conteo semanal");        // «Autor Reservado 9000002»: va antes por nombre
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 300, Elenco.Brigada2));
+        await Exito(await DecidirBrigada(Elenco.Brigada1, 301, "simplificar"));
+
+        // La brigada sí: ordena por autor y filtra por responsable y por su decisión.
+        Ids(await Lista(Elenco.Brigada1, "alcance=backlog&orden=autor&direccion=asc")).Should().Equal(301L, 300L);
+        Ids(await Lista(Elenco.Brigada1, $"alcance=backlog&responsable={Elenco.Brigada2}")).Should().Equal(300L);
+        Ids(await Lista(Elenco.Brigada1, "alcance=backlog&decisionBrigada=simplificar")).Should().Equal(301L);
+
+        // El líder no: ni encuentra por autor o responsable, ni el orden o un filtro le delatan lo que no ve.
+        var predeterminado = Ids(await Lista(Elenco.Lider1, "alcance=lider"));
+        predeterminado.Should().BeEquivalentTo(new[] { 300L, 301L });
+        Ids(await Lista(Elenco.Lider1, "alcance=lider&orden=autor&direccion=asc")).Should().Equal(predeterminado, "el orden por autor no existe para el líder");
+        Ids(await Lista(Elenco.Lider1, "alcance=lider&orden=responsable&direccion=asc")).Should().Equal(predeterminado);
+        Ids(await Lista(Elenco.Lider1, "alcance=lider&orden=decisionBrigada&direccion=asc")).Should().Equal(predeterminado);
+        Ids(await Lista(Elenco.Lider1, $"alcance=lider&responsable={Elenco.Brigada2}")).Should().BeEquivalentTo(predeterminado, "el filtro por responsable se ignora");
+        Ids(await Lista(Elenco.Lider1, "alcance=lider&decisionBrigada=simplificar")).Should().BeEquivalentTo(predeterminado, "el filtro por decisión de la brigada se ignora");
+        foreach (var busqueda in new[] { "reservada", "Reservado 9000002", "Autora", Elenco.NombreAutor1, "brigada dos", "Brigada" })
+        {
+            Ids(await Lista(Elenco.Lider1, $"alcance=lider&busqueda={Uri.EscapeDataString(busqueda)}")).Should().BeEmpty($"«{busqueda}» no es de lo que ve el líder");
+        }
+
+        // Lo que sí ve, lo encuentra: ID y actividad.
+        Ids(await Lista(Elenco.Lider1, "alcance=lider&busqueda=turnos")).Should().Equal(300L);
+        Ids(await Lista(Elenco.Lider1, "alcance=lider&busqueda=301")).Should().Equal(301L);
+
+        // Y ni el resumen ni el detalle ni la línea de tiempo lo delatan.
+        var resumen = await (await Cliente(Elenco.Lider1).GetAsync("/api/propuestas/resumen?alcance=lider&busqueda=reservada")).Content.ReadAsStringAsync();
+        JsonDocument.Parse(resumen).RootElement.GetProperty("total").GetInt32().Should().Be(0);
     }
 
     [Caso("CP-LID-06", "La brigada asigna un líder a mano: reemplaza al anterior, descarta su decisión y avisa al nuevo")]

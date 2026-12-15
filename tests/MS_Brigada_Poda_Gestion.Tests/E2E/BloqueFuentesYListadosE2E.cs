@@ -7,12 +7,6 @@ namespace MS_Brigada_Poda_Gestion.Tests.E2E;
 /// <summary>CP-BLQ (acciones en bloque), CP-LST (listados, filtros y tarjetas) y CP-FUE (fuentes externas).</summary>
 public class BloqueFuentesYListadosE2E : E2EBase
 {
-    private async Task<JsonElement> Lista(string quien, string consulta)
-        => await Exito(await Cliente(quien).GetAsync($"/api/propuestas?{consulta}"));
-
-    private static IReadOnlyList<long> Ids(JsonElement lista)
-        => lista.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetInt64()).ToList();
-
     // ================================================================ CP-BLQ
 
     [Caso("CP-BLQ-01", "Responsable en bloque: cada propuesta reporta su resultado y el responsable recibe un solo mensaje resumen")]
@@ -122,6 +116,8 @@ public class BloqueFuentesYListadosE2E : E2EBase
         await Exito(await DecidirBrigada(Elenco.Brigada2, 151, "eliminar"));
         var proyecto = await CrearProyecto("Taller semanal", "brigada", Elenco.Lider3);
         await Exito(await AsignarProyecto(Elenco.Brigada1, 151, proyecto));
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Brigada1));   // el responsable solo se asigna de forma explícita
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 151, Elenco.Brigada2));
 
         Ids(await Lista(Elenco.Brigada1, "alcance=backlog&estado=nueva")).Should().BeEquivalentTo(new[] { 152L });
         Ids(await Lista(Elenco.Brigada1, "alcance=backlog&estado=en_revision&estado=en_proceso")).Should().BeEquivalentTo(new[] { 150L, 151L });
@@ -153,6 +149,31 @@ public class BloqueFuentesYListadosE2E : E2EBase
         primera.GetProperty("total").GetInt32().Should().Be(5);
         Ids(primera).Should().HaveCount(2);
         Ids(segunda).Should().HaveCount(2).And.NotIntersectWith(Ids(primera));
+    }
+
+    [Caso("CP-LST-05", "La búsqueda es «contiene», sin distinguir mayúsculas ni tildes, por ID, actividad, proyecto y —solo la brigada— autor, líder y responsable")]
+    public async Task Lst05()
+    {
+        Respuesta(150, Elenco.Autor1, "Eliminar", "Conciliación de Inventario");
+        Respuesta(151, Elenco.Autor3, "Eliminar", "Otra tarea");
+        var proyecto = await CrearProyecto("Taller Semanal", "brigada", Elenco.Lider3);
+        await Exito(await AsignarProyecto(Elenco.Brigada1, 150, proyecto));
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Brigada2));
+
+        async Task<IReadOnlyList<long>> Busca(string texto)
+            => Ids(await Lista(Elenco.Brigada1, $"alcance=backlog&busqueda={Uri.EscapeDataString(texto)}"));
+
+        (await Busca("CONCILIACION")).Should().Equal(150L);              // sin mayúsculas ni tildes
+        (await Busca("inventar")).Should().Equal(150L);                  // contiene, no solo empieza por
+        (await Busca("15")).Should().BeEquivalentTo(new[] { 150L, 151L }); // ID: contiene
+        (await Busca("1 50")).Should().BeEmpty();
+        (await Busca("reservada")).Should().Equal(150L);                 // autor (A1: «Autora Reservada Uno»)
+        (await Busca("reservado 9000003")).Should().Equal(151L);         // autor (A3)
+        (await Busca("lider uno")).Should().Equal(150L);                 // líder derivado de la 150
+        (await Busca("LIDER DOS")).Should().Equal(151L);                 // líder derivado de la 151
+        (await Busca("brigada dos")).Should().Equal(150L);               // responsable
+        (await Busca("taller")).Should().Equal(150L);                    // proyecto
+        (await Busca("zzz")).Should().BeEmpty();
     }
 
     [Caso("CP-LST-03", "Las tarjetas (resumen) cuentan el mismo conjunto que el listado, también con filtros y para el líder")]

@@ -129,68 +129,62 @@ public class CierreYResponsableE2E : E2EBase
 
     // ================================================================ CP-RES
 
-    [Caso("CP-RES-01", "El responsable se asigna por balanceo: quien tenga menos propuestas activas; desempate por documento")]
+        [Caso("CP-RES-01", "El responsable nunca se asigna solo: ninguna acción de la brigada ni del líder lo fija, ni se avisa a nadie como responsable")]
     public async Task Res01()
     {
-        foreach (var id in new long[] { 150, 151, 152, 153 })
+        foreach (var id in new long[] { 150, 151, 152 })
         {
             Respuesta(id, Elenco.Autor1);
             await Exito(await DecidirBrigada(Elenco.Brigada1, id, "eliminar"));
         }
 
-        var responsables = new List<string?>();
-        foreach (var id in new long[] { 150, 151, 152, 153 })
+        await Exito(await DecidirLider(Elenco.Lider1, 150, "eliminar"));   // decisión final: tampoco asigna responsable
+
+        foreach (var id in new long[] { 150, 151, 152 })
         {
-            responsables.Add((await Detalle(Elenco.Brigada1, id)).GetProperty("responsable").GetProperty("documento").GetString());
+            (await Detalle(Elenco.Brigada1, id)).GetProperty("responsable").ValueKind.Should().Be(JsonValueKind.Null);
+            (await Eventos(Elenco.Brigada1, id, "responsable_asignado")).Should().BeEmpty();
         }
 
-        responsables.Should().Equal(Elenco.Brigada1, Elenco.Brigada2, Elenco.Brigada3, Elenco.Brigada1);
-        var evento = (await Eventos(Elenco.Brigada1, 150, "responsable_asignado")).Single();
-        evento.GetProperty("origen").GetString().Should().Be("sistema");
-        Datos(evento)!.Value.GetProperty("motivo").GetString().Should().Be("balanceo");
+        SlackPara(CorreoBrigada1).Should().BeEmpty();
+        SlackPara(CorreoBrigada2).Should().BeEmpty();
+        SlackPara(CorreoBrigada3).Should().BeEmpty();
     }
 
-    [Caso("CP-RES-02", "Las propuestas cerradas no cuentan para el balanceo")]
+        [Caso("CP-RES-02", "Ni el impacto, ni el cierre, ni un comentario asignan responsable: sigue sin responsable hasta que la brigada lo asigne")]
     public async Task Res02()
     {
-        Respuesta(150, Elenco.Autor1);
-        await Exito(await DecidirBrigada(Elenco.Brigada1, 150, "mantener"));
-        await Exito(await DecidirLider(Elenco.Lider1, 150, "mantener"));   // se cierra sola: el responsable era la brigada 1
-
+        await EnProceso(150);
+        await Exito(await RegistrarImpacto(Elenco.Brigada1, 150, 3, 12m));
+        await Exito(await Cerrar(Elenco.Brigada1, 150));
         Respuesta(151, Elenco.Autor1);
-        await Exito(await DecidirBrigada(Elenco.Brigada1, 151, "eliminar"));
-        Respuesta(152, Elenco.Autor1);
-        await Exito(await DecidirBrigada(Elenco.Brigada1, 152, "eliminar"));
+        await Exito(await Cliente(Elenco.Brigada1).PostAsync("/api/propuestas/151/comentarios", Json(new { comentario = "Una nota interna." })));
 
-        (await Detalle(Elenco.Brigada1, 150)).GetProperty("responsable").GetProperty("documento").GetString().Should().Be(Elenco.Brigada1);
-        (await Detalle(Elenco.Brigada1, 151)).GetProperty("responsable").GetProperty("documento").GetString().Should().Be(Elenco.Brigada1,
-            "la 150 ya está cerrada: la brigada 1 vuelve a tener cero activas");
-        (await Detalle(Elenco.Brigada1, 152)).GetProperty("responsable").GetProperty("documento").GetString().Should().Be(Elenco.Brigada2);
+        foreach (var id in new long[] { 150, 151 })
+        {
+            (await Detalle(Elenco.Brigada1, id)).GetProperty("responsable").ValueKind.Should().Be(JsonValueKind.Null);
+            (await Eventos(Elenco.Brigada1, id, "responsable_asignado")).Should().BeEmpty();
+        }
     }
 
-    [Caso("CP-RES-03", "Si no hay miembros en el catálogo, queda sin responsable y se reintenta en la siguiente actualización")]
+        [Caso("CP-RES-03", "Sin responsable la propuesta se ve «sin responsable» y el filtro por responsable no la incluye")]
     public async Task Res03()
     {
         Respuesta(150, Elenco.Autor1);
-        var catalogo = App.Miembros.Miembros.ToList();
-        App.Miembros.Miembros.Clear();
-
+        Respuesta(151, Elenco.Autor1);
         await Exito(await DecidirBrigada(Elenco.Brigada1, 150, "eliminar"));
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 151, Elenco.Brigada2));
+
+        Ids(await Lista(Elenco.Brigada1, $"alcance=backlog&responsable={Elenco.Brigada1}")).Should().BeEmpty();
+        Ids(await Lista(Elenco.Brigada1, $"alcance=backlog&responsable={Elenco.Brigada2}")).Should().BeEquivalentTo(new[] { 151L });
         (await Detalle(Elenco.Brigada1, 150)).GetProperty("responsable").ValueKind.Should().Be(JsonValueKind.Null);
-        (await Eventos(Elenco.Brigada1, 150, "responsable_asignado")).Should().BeEmpty();
-
-        App.Miembros.Miembros.AddRange(catalogo);
-        await Exito(await DecidirBrigada(Elenco.Brigada1, 150, "simplificar"));
-
-        (await Detalle(Elenco.Brigada1, 150)).GetProperty("responsable").GetProperty("documento").GetString().Should().NotBeNullOrEmpty();
-        (await Eventos(Elenco.Brigada1, 150, "responsable_asignado")).Should().HaveCount(1);
     }
 
-    [Caso("CP-RES-04", "Cualquier miembro reasigna a otro miembro: queda el evento y se avisa al nuevo responsable")]
+        [Caso("CP-RES-04", "Cualquier miembro reasigna a otro miembro: queda el evento y se avisa al nuevo responsable")]
     public async Task Res04()
     {
         Respuesta(150, Elenco.Autor1);
-        await Exito(await DecidirBrigada(Elenco.Brigada1, 150, "eliminar"));   // responsable: Brigada1
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Brigada1));   // asignación explícita: Brigada1
         Slack.Limpiar();
 
         await Exito(await AsignarResponsable(Elenco.Brigada2, 150, Elenco.Brigada3));   // otro miembro reasigna
@@ -209,7 +203,7 @@ public class CierreYResponsableE2E : E2EBase
     public async Task Res05()
     {
         Respuesta(150, Elenco.Autor1);
-        await Exito(await DecidirBrigada(Elenco.Brigada1, 150, "eliminar"));
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Brigada1));
 
         await Error(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Lider1), HttpStatusCode.UnprocessableEntity, "RESPONSABLE_INVALIDO");
         await Error(await AsignarResponsable(Elenco.Brigada1, 150, "1234567"), HttpStatusCode.UnprocessableEntity, "RESPONSABLE_INVALIDO");
@@ -218,7 +212,7 @@ public class CierreYResponsableE2E : E2EBase
         (await Detalle(Elenco.Brigada1, 150)).GetProperty("responsable").GetProperty("documento").GetString().Should().Be(Elenco.Brigada1);
     }
 
-    [Caso("CP-RES-06", "Si la primera acción es asignar responsable, se respeta: no hay balanceo")]
+        [Caso("CP-RES-06", "Si la primera acción es asignar responsable, se crea la ficha con él: motivo «asignacion» y se avisa al responsable y al líder")]
     public async Task Res06()
     {
         Respuesta(150, Elenco.Autor1);
@@ -228,13 +222,16 @@ public class CierreYResponsableE2E : E2EBase
         (await Detalle(Elenco.Brigada1, 150)).GetProperty("responsable").GetProperty("documento").GetString().Should().Be(Elenco.Brigada3);
         var eventos = await Eventos(Elenco.Brigada1, 150, "responsable_asignado");
         eventos.Should().HaveCount(1);
-        Datos(eventos[0])!.Value.GetProperty("motivo").GetString().Should().Be("reasignacion");
+        Datos(eventos[0])!.Value.GetProperty("motivo").GetString().Should().Be("asignacion");
+        SlackPara(CorreoBrigada3).Should().HaveCount(1);
+        SlackPara(CorreoLider1).Should().HaveCount(1, "en la misma operación se asignó el líder por jerarquía");
     }
 
     [Caso("CP-RES-07", "El líder no ve quién es el responsable de la brigada")]
     public async Task Res07()
     {
         Respuesta(150, Elenco.Autor1);
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Brigada1));
         await Exito(await DecidirBrigada(Elenco.Brigada1, 150, "eliminar"));
 
         var detalle = await Detalle(Elenco.Lider1, 150);

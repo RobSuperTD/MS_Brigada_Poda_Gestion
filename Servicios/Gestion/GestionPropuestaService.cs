@@ -21,15 +21,12 @@ public sealed class ContextoGestion
 
 /// <summary>
 /// Operaciones de gestión de una propuesta (tanda 3 §2.3 a §2.6 y §3.3). La <b>ficha</b> se crea con la
-/// primera actualización; cada operación dispara sus reglas automáticas (responsable por balanceo, líder por
-/// jerarquía, decisión final…) y registra sus eventos en la misma transacción (R-EVT-02). Los avisos de Slack
-/// se envían después de confirmar el cambio.
+/// primera actualización; cada operación dispara sus reglas automáticas (líder por jerarquía, decisión final…) y
+/// registra sus eventos en la misma transacción (R-EVT-02). El responsable <b>nunca</b> se asigna solo: solo la brigada
+/// lo asigna, de forma explícita. Los avisos de Slack se envían después de confirmar el cambio.
 /// </summary>
 public class GestionPropuestaService
 {
-    private static readonly string[] EstadosActivos =
-        { EstadoPropuesta.Nueva, EstadoPropuesta.EnRevision, EstadoPropuesta.EnProceso };
-
     private readonly AppDbContext _db;
     private readonly IRespuestaFormularioRepository _formulario;
     private readonly MapeadorFormulario _mapeador;
@@ -95,6 +92,13 @@ public class GestionPropuestaService
             await AplicarMotorAsync(
                 ctx, ficha, op, avisos, TipoEventoPropuesta.DecisionBrigada,
                 $"La brigada decidió «{camino}».", anterior, camino, ct);
+
+            // Al pedir aclarar el procedimiento se avisa al líder y al responsable. Queda una confirmación pendiente que
+            // bloquea cambiar la decisión, así que el aviso sale una sola vez.
+            if (camino == CaminoCodigo.AclararProcedimiento)
+            {
+                avisos.Add(ConstruirAviso(TipoAviso.AclararProcedimiento, ctx, ficha, op, null, null, false));
+            }
         }, ct);
     }
 
@@ -277,13 +281,13 @@ public class GestionPropuestaService
             }
 
             var ctx = await CargarContextoAsync(id, ct);
-            var ficha = await AsegurarFichaAsync(ctx, op, avisos, new OpcionesFicha { ResponsableFijo = true }, ct);
+            var ficha = await AsegurarFichaAsync(ctx, op, avisos, new OpcionesFicha(), ct);
             if (DocumentoResponsable(ficha) == miembro.Documento)
             {
                 return;
             }
 
-            await FijarResponsableAsync(ctx, ficha, miembro, "reasignacion", op, avisos, ct);
+            await FijarResponsableAsync(ctx, ficha, miembro, op, avisos, ct);
         }, ct);
 
     /// <summary>La brigada asigna directamente un líder, elegido de todo el personal activo (R-LID-02).</summary>
@@ -490,10 +494,9 @@ public class GestionPropuestaService
     // Ficha de gestión y reglas que se disparan con la primera actualización (§3.3)
     // ======================================================================================
 
-    /// <summary>Qué fija ya la propia acción, para no aplicar encima la regla automática.</summary>
+    /// <summary>Qué fija ya la propia acción, para no aplicar encima la regla automática (solo el líder: el responsable nunca es automático).</summary>
     internal sealed class OpcionesFicha
     {
-        public bool ResponsableFijo { get; init; }
         public bool LiderFijo { get; init; }
 
         /// <summary>Líder ya resuelto (el derivado que está actuando), para guardarlo tal cual.</summary>
@@ -548,16 +551,6 @@ public class GestionPropuestaService
             ficha.PreHashContenido = contenido.HashContenido;
         }
 
-        // R-RESP-01: responsable por balanceo, si falta y la acción no lo fija.
-        if (string.IsNullOrEmpty(ficha.PreDocumentoResponsable) && !opciones.ResponsableFijo)
-        {
-            var elegido = await ElegirResponsablePorBalanceoAsync(ct);
-            if (elegido is not null)
-            {
-                await FijarResponsableAsync(ctx, ficha, elegido, "balanceo", op, avisos, ct, sistema: true);
-            }
-        }
-
         // R-LID-01: líder por jerarquía, si falta y la acción no lo fija. Se reintenta en cada actualización.
         if (string.IsNullOrWhiteSpace(ficha.PreIdDocumentoLider) && !opciones.LiderFijo)
         {
@@ -582,40 +575,17 @@ public class GestionPropuestaService
         return ficha;
     }
 
-    private async Task<MiembroBrigada?> ElegirResponsablePorBalanceoAsync(CancellationToken ct)
-    {
-        var miembros = await _brigada.ObtenerAsync(ct);
-        if (miembros.Count == 0)
-        {
-            return null;
-        }
-
-        var cargas = await _db.Propuesta
-            .Where(p => p.PreEstado && p.PreIdRespuestaFormulario != null
-                        && p.PreDocumentoResponsable != null && EstadosActivos.Contains(p.PreEstadoPropuesta))
-            .GroupBy(p => p.PreDocumentoResponsable!)
-            .Select(g => new { Documento = g.Key, Cantidad = g.Count() })
-            .ToDictionaryAsync(x => x.Documento, x => x.Cantidad, ct);
-
-        // Menos propuestas activas; desempate por documento ascendente (R-RESP-01).
-        return miembros
-            .OrderBy(m => cargas.GetValueOrDefault(m.Documento))
-            .ThenBy(m => m.Documento, StringComparer.Ordinal)
-            .First();
-    }
-
     private async Task FijarResponsableAsync(
         ContextoGestion ctx,
         Propuesta ficha,
         MiembroBrigada miembro,
-        string motivo,
         Guid op,
         List<AvisoPropuesta> avisos,
-        CancellationToken ct,
-        bool sistema = false)
+        CancellationToken ct)
     {
         var anteriorDocumento = DocumentoResponsable(ficha);
         var anteriorNombre = ficha.PreResponsable;
+        var motivo = anteriorDocumento is null ? "asignacion" : "reasignacion";
 
         ficha.PreDocumentoResponsable = miembro.Documento;
         ficha.PreResponsable = miembro.Nombre;
@@ -632,7 +602,7 @@ public class GestionPropuestaService
                 nombreNuevo = miembro.Nombre,
                 motivo
             },
-            op, Sistema: sistema), ct);
+            op), ct);
 
         avisos.Add(ConstruirAviso(TipoAviso.ResponsableAsignado, ctx, ficha, op, null, null, false));
     }
@@ -835,7 +805,6 @@ public class GestionPropuestaService
             NombreLider = ficha.PreNombreLider,
             DocumentoResponsable = DocumentoResponsable(ficha),
             NombreResponsable = ficha.PreResponsable,
-            DocumentoActor = NuloSiVacio(_usuario.Documento),
             DocumentoAutor = ctx.Contenido.Autor.Documento
         };
 

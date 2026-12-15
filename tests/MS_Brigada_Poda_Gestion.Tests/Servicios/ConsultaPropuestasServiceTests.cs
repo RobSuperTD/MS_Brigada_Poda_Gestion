@@ -105,7 +105,7 @@ public class ConsultaPropuestasServiceTests : IDisposable
         item.DecisionBrigada.Should().Be("simplificar");
         item.DecisionLider.Should().Be("simplificar");
         item.DecisionFinal.Should().Be("simplificar");
-        item.Responsable!.Documento.Should().Be("700001");
+        item.Responsable.Should().BeNull("el responsable no se asigna solo");
         item.Autor!.Documento.Should().Be("900001", "la brigada sí ve al autor");
     }
 
@@ -113,6 +113,7 @@ public class ConsultaPropuestasServiceTests : IDisposable
     public async Task Filtros_PorEstadoDecisionLiderYResponsable()
     {
         _h.ComoUsuario("700001");
+        await _h.CrearServicio().AsignarResponsableAsync(1, "700001");          // el responsable solo se asigna de forma explícita
         await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Eliminar);
         var consulta = _h.CrearConsulta();
 
@@ -252,14 +253,13 @@ public class ConsultaPropuestasServiceTests : IDisposable
         var eventos = (await _h.CrearConsulta().ObtenerEventosAsync(1, false, null, null, null))!;
 
         eventos.Select(e => e.Tipo).Should().Equal(
-            TipoEventoPropuesta.IngresadaFormulario, TipoEventoPropuesta.ResponsableAsignado,
-            TipoEventoPropuesta.LiderAsignado, TipoEventoPropuesta.DecisionBrigada);
+            TipoEventoPropuesta.IngresadaFormulario, TipoEventoPropuesta.LiderAsignado, TipoEventoPropuesta.DecisionBrigada);
         eventos[0].FechaEvento.Should().Be(new DateTime(2026, 11, 20, 9, 30, 0));
         eventos[0].Actor.Nombre.Should().Be("Sistema");
-        eventos[3].Actor.Documento.Should().Be("700001");
-        eventos[3].EstadoAnterior.Should().Be(EstadoPropuesta.Nueva);
-        eventos[3].EstadoResultante.Should().Be(EstadoPropuesta.EnRevision);
-        eventos[3].Datos!.Value.GetProperty("nueva").GetString().Should().Be("eliminar");
+        eventos[2].Actor.Documento.Should().Be("700001");
+        eventos[2].EstadoAnterior.Should().Be(EstadoPropuesta.Nueva);
+        eventos[2].EstadoResultante.Should().Be(EstadoPropuesta.EnRevision);
+        eventos[2].Datos!.Value.GetProperty("nueva").GetString().Should().Be("eliminar");
     }
 
     [Fact]

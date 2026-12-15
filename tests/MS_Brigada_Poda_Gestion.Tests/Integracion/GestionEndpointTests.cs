@@ -216,7 +216,7 @@ public class GestionEndpointTests : IAsyncLifetime
         // Los avisos por Slack (simulados aquí) también quedan en la línea de tiempo de la brigada.
         var tiposBrigada = brigada.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("tipo").GetString())
             .Where(t => t != "notificacion_slack").ToList();
-        tiposBrigada.Should().Equal("ingresada_formulario", "responsable_asignado", "lider_asignado", "decision_lider", "decision_final");
+        tiposBrigada.Should().Equal("ingresada_formulario", "lider_asignado", "decision_lider", "decision_final");
 
         var lider = await Leer(await Cliente(Lider).GetAsync("/api/propuestas/500/eventos"));
         var tiposLider = lider.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("tipo").GetString()).ToList();

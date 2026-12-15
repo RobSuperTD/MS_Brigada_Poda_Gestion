@@ -21,14 +21,28 @@ public static class ConstructorMensajesSlack
 {
     private const int MaximoEnResumen = 10;
 
+    /// <summary>Todo mensaje abre con la marca de la aplicación, para que quien lo recibe sepa de dónde viene.</summary>
+    public const string Marca = "Brigada de Poda";
+
+    /// <summary>Encabezado de todo mensaje: la marca y de qué trata el aviso (<c>:scissors: *Brigada de Poda* · Decisión final</c>).</summary>
+    public static string Encabezado(string tipoAviso) => $":scissors: *{Marca}* · " + tipoAviso switch
+    {
+        TipoAviso.LiderAsignado => "Te asignaron como líder",
+        TipoAviso.ResponsableAsignado => "Te asignaron como responsable",
+        TipoAviso.AclararProcedimiento => "Aclarar procedimiento",
+        TipoAviso.Cierre => "Propuesta cerrada",
+        _ => "Decisión final"
+    };
+
     public static string Escapar(string? texto)
         => (texto ?? string.Empty).Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
     /// <summary>Prioridad cuando una misma persona recibiría varios avisos de la misma operación: gana el más completo.</summary>
     public static int Prioridad(string tipoAviso) => tipoAviso switch
     {
-        TipoAviso.Cierre => 4,
-        TipoAviso.DecisionFinal => 3,
+        TipoAviso.Cierre => 5,
+        TipoAviso.DecisionFinal => 4,
+        TipoAviso.AclararProcedimiento => 3,
         TipoAviso.LiderAsignado => 2,
         _ => 1
     };
@@ -37,7 +51,7 @@ public static class ConstructorMensajesSlack
     {
         var actividad = Escapar(a.Actividad);
         var enlace = destinatario == TipoDestinatario.Autor ? null : EnlacePropuesta(urlApp, a.IdRespuestaFormulario);
-        var texto = new StringBuilder();
+        var texto = new StringBuilder(Encabezado(tipoAviso)).Append('\n');
 
         switch (tipoAviso)
         {
@@ -48,6 +62,11 @@ public static class ConstructorMensajesSlack
 
             case TipoAviso.ResponsableAsignado:
                 texto.Append($":clipboard: Quedaste como *responsable* de la propuesta *#{a.IdRespuestaFormulario}*: _{actividad}_.");
+                break;
+
+            case TipoAviso.AclararProcedimiento:
+                texto.Append($":question: La brigada pidió *aclarar el procedimiento* de la propuesta *#{a.IdRespuestaFormulario}*: _{actividad}_.\n")
+                     .Append("Queda pendiente la confirmación de otro miembro de la brigada.");
                 break;
 
             default:
@@ -88,10 +107,11 @@ public static class ConstructorMensajesSlack
         }
 
         var n = ids.Count;
-        var texto = new StringBuilder(tipoAviso switch
+        var texto = new StringBuilder(Encabezado(tipoAviso)).Append('\n').Append(tipoAviso switch
         {
             TipoAviso.LiderAsignado => $":bust_in_silhouette: Eres el *líder* de *{n}* propuestas nuevas y te toca registrar tu decisión: {lista}.",
             TipoAviso.ResponsableAsignado => $":clipboard: Quedaste como *responsable* de *{n}* propuestas: {lista}.",
+            TipoAviso.AclararProcedimiento => $":question: La brigada pidió *aclarar el procedimiento* de *{n}* propuestas y queda pendiente su confirmación: {lista}.",
             TipoAviso.Cierre => destinatario == TipoDestinatario.Autor
                 ? $":white_check_mark: *{n}* de tus propuestas quedaron cerradas."
                 : $":white_check_mark: Se cerraron *{n}* propuestas: {lista}.",

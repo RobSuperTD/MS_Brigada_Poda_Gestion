@@ -9,11 +9,13 @@ public class AvisosSlackE2E : E2EBase
 {
     /// <summary>
     /// Deja la propuesta con decisión final «eliminar» por brigada + líder: el usuario sugiere simplificar, el líder decide
-    /// eliminar y la brigada 2 coincide con él. Responsable (balanceo): brigada 1. Quien actúa al final: brigada 2.
+    /// eliminar y la brigada 2 coincide con él. Responsable (asignado de forma explícita): brigada 1. Quien actúa al final: brigada 2,
+    /// que no es parte de la propuesta (ni autor, ni líder, ni responsable).
     /// </summary>
     private async Task ConDecisionFinal(long id, string actividad = "Pegar datos a mano")
     {
         Respuesta(id, Elenco.Autor1, "Simplificar - Optimizar", actividad);
+        await Exito(await AsignarResponsable(Elenco.Brigada1, id, Elenco.Brigada1));
         await Exito(await DecidirLider(Elenco.Lider1, id, "eliminar"));
         Slack.Limpiar();
         await Exito(await DecidirBrigada(Elenco.Brigada2, id, "eliminar"));
@@ -37,16 +39,17 @@ public class AvisosSlackE2E : E2EBase
         texto.Should().NotContain(Elenco.NombreAutor1).And.NotContain(Elenco.Autor1);
     }
 
-    [Caso("CP-SLK-02", "Responsable asignado: el responsable recibe un DM con el ID de Forms, la actividad y el enlace")]
+        [Caso("CP-SLK-02", "Responsable asignado: el responsable recibe un DM con el ID de Forms, la actividad y el enlace; el líder también si se le asignó en la misma operación")]
     public async Task Slk02()
     {
         Respuesta(150, Elenco.Autor1, "Eliminar", "Pegar datos a mano");
 
-        await Exito(await DecidirBrigada(Elenco.Brigada2, 150, "eliminar"));   // el balanceo elige a la brigada 1
+        await Exito(await AsignarResponsable(Elenco.Brigada2, 150, Elenco.Brigada1));
 
         var texto = Unico(SlackPara(CorreoBrigada1));
         texto.Should().Contain("responsable").And.Contain("#150").And.Contain("Pegar datos a mano").And.Contain("/propuesta/150");
-        SlackPara(CorreoBrigada2).Should().BeEmpty("quien ejecuta la acción no se avisa a sí mismo");
+        Unico(SlackPara(CorreoLider1)).Should().Contain("líder");
+        SlackPara(CorreoBrigada2).Should().BeEmpty("quien asigna no es parte de la propuesta");
     }
 
     [Caso("CP-SLK-03", "Decisión final: avisa al autor (sin enlace ni nombres), al líder y al responsable (con quién concordó y enlace)")]
@@ -63,13 +66,15 @@ public class AvisosSlackE2E : E2EBase
         lider.Should().Contain("decisión final").And.Contain("Concordaron: brigada y líder").And.Contain("/propuesta/150");
         var responsable = Unico(SlackPara(CorreoBrigada1));
         responsable.Should().Contain("decisión final").And.Contain("/propuesta/150");
-        SlackPara(CorreoBrigada2).Should().BeEmpty("es quien registró la decisión");
+        SlackPara(CorreoBrigada2).Should().BeEmpty("no es parte de la propuesta: ni autor, ni líder, ni responsable");
     }
 
-    [Caso("CP-SLK-04", "Si el líder y el autor coinciden la decisión final concordó con el formulario, sin avisarle al líder de su acción")]
+        [Caso("CP-SLK-04", "Si el líder y el autor coinciden la decisión final concordó con el formulario y se avisa a los tres, también al líder que la tomó")]
     public async Task Slk04()
     {
         Respuesta(150, Elenco.Autor1, "Eliminar");
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Brigada1));
+        Slack.Limpiar();
 
         await Exito(await DecidirLider(Elenco.Lider1, 150, "eliminar"));
 
@@ -77,13 +82,14 @@ public class AvisosSlackE2E : E2EBase
         autor.Should().Contain("decisión final");
         var responsable = Unico(SlackPara(CorreoBrigada1));
         responsable.Should().Contain("decisión final").And.Contain("Concordaron: líder y la decisión sugerida en el formulario");
-        SlackPara(CorreoLider1).Should().BeEmpty();
+        Unico(SlackPara(CorreoLider1)).Should().Contain("decisión final").And.Contain("/propuesta/150");
     }
 
-    [Caso("CP-SLK-05", "«Mantener» por brigada y líder: el aviso dice que la propuesta se cerró")]
+        [Caso("CP-SLK-05", "«Mantener» por brigada y líder: el aviso dice que la propuesta se cerró")]
     public async Task Slk05()
     {
         Respuesta(150, Elenco.Autor1, "Eliminar");
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Brigada1));
         await Exito(await DecidirBrigada(Elenco.Brigada2, 150, "mantener"));
         Slack.Limpiar();
 
@@ -91,6 +97,7 @@ public class AvisosSlackE2E : E2EBase
 
         Unico(SlackPara(CorreoAutor1)).Should().Contain("cerrada").And.Contain("mantener");
         Unico(SlackPara(CorreoBrigada1)).Should().Contain("cerrada");
+        Unico(SlackPara(CorreoLider1)).Should().Contain("cerrada");
     }
 
     [Caso("CP-SLK-06", "Cierre manual: el aviso incluye las personas y las horas/mes registradas")]
@@ -108,15 +115,15 @@ public class AvisosSlackE2E : E2EBase
         Unico(SlackPara(CorreoBrigada1)).Should().Contain("3 persona(s)");
     }
 
-    [Caso("CP-SLK-07", "Un solo mensaje por persona y operación: gana el más completo")]
+        [Caso("CP-SLK-07", "Un solo mensaje por persona y operación: gana el más completo")]
     public async Task Slk07()
     {
         Respuesta(150, Elenco.Autor1, "Eliminar");
 
-        await Exito(await DecidirLider(Elenco.Lider1, 150, "eliminar"));   // asigna responsable y deja decisión final en la misma operación
+        await Exito(await DecidirLider(Elenco.Lider1, 150, "eliminar"));   // asigna al líder y deja decisión final en la misma operación
 
-        SlackPara(CorreoBrigada1).Should().HaveCount(1, "el aviso de responsable y el de decisión final se funden en uno");
-        SlackPara(CorreoBrigada1)[0].Texto.Should().Contain("decisión final");
+        SlackPara(CorreoLider1).Should().HaveCount(1, "el aviso de líder asignado y el de decisión final se funden en uno");
+        SlackPara(CorreoLider1)[0].Texto.Should().Contain("decisión final");
     }
 
     [Caso("CP-SLK-08", "Sin correo no se envía: queda un evento «fallida» con el motivo SIN_CORREO")]
@@ -185,5 +192,31 @@ public class AvisosSlackE2E : E2EBase
         await ConDecisionFinal(150);
 
         Slack.Mensajes.Select(m => m.Correo).Should().BeEquivalentTo(new[] { CorreoAutor1, CorreoLider1, CorreoBrigada1 });
+    }
+
+    [Caso("CP-SLK-13", "Al pedir aclarar el procedimiento se avisa al líder y al responsable, no al autor")]
+    public async Task Slk13()
+    {
+        Respuesta(150, Elenco.Autor1, "Eliminar", "Pegar datos a mano");
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Brigada1));
+        Slack.Limpiar();
+
+        await Exito(await DecidirBrigada(Elenco.Brigada2, 150, "aclarar_procedimiento"));
+
+        var lider = Unico(SlackPara(CorreoLider1));
+        lider.Should().Contain("aclarar el procedimiento").And.Contain("#150").And.Contain("Pegar datos a mano").And.Contain("/propuesta/150");
+        Unico(SlackPara(CorreoBrigada1)).Should().Contain("aclarar el procedimiento").And.Contain("/propuesta/150");
+        SlackPara(CorreoAutor1).Should().BeEmpty("el autor no se entera de la deliberación de la brigada");
+        SlackPara(CorreoBrigada2).Should().BeEmpty("no es parte de la propuesta");
+    }
+
+    [Caso("CP-SLK-14", "Quien se asigna a sí mismo como responsable también recibe el aviso: es una parte involucrada")]
+    public async Task Slk14()
+    {
+        Respuesta(150, Elenco.Autor1, "Eliminar");
+
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Brigada1));
+
+        Unico(SlackPara(CorreoBrigada1)).Should().Contain("responsable").And.Contain("#150");
     }
 }

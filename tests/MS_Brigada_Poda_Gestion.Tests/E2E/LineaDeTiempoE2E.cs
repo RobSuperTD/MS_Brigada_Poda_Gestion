@@ -14,6 +14,7 @@ public class LineaDeTiempoE2E : E2EBase
     private async Task VidaCompleta(long id)
     {
         Respuesta(id, Elenco.Autor1, "Eliminar");
+        await Exito(await AsignarResponsable(Elenco.Brigada1, id, Elenco.Brigada1));   // el responsable solo se asigna de forma explícita
         await Exito(await DecidirLider(Elenco.Lider1, id, "simplificar"));
         await Exito(await DecidirBrigada(Elenco.Brigada1, id, "eliminar"));
         await Exito(await DecidirBrigada(Elenco.Brigada2, id, "simplificar"));
@@ -28,7 +29,7 @@ public class LineaDeTiempoE2E : E2EBase
 
         var eventos = await Eventos(Elenco.Brigada1, 150);
         eventos.Where(e => e.GetProperty("tipo").GetString() != "notificacion_slack").Select(e => e.GetProperty("tipo").GetString()).Should().Equal(
-            "ingresada_formulario", "responsable_asignado", "lider_asignado", "decision_lider",
+            "ingresada_formulario", "lider_asignado", "responsable_asignado", "decision_lider",
             "decision_brigada", "decision_brigada", "decision_final", "impacto_registrado", "cerrada");
 
         var fechas = eventos.Select(e => e.GetProperty("fechaEvento").GetDateTime()).ToList();

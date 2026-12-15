@@ -125,6 +125,12 @@ public abstract class E2EBase : IAsyncLifetime
     protected Task<HttpResponseMessage> AsignarLider(string quien, long id, string documentoLider)
         => Cliente(quien).PatchAsync($"/api/propuestas/{id}/lider", Json(new { documento = documentoLider }));
 
+    protected async Task<JsonElement> Lista(string quien, string consulta)
+        => await Exito(await Cliente(quien).GetAsync($"/api/propuestas?{consulta}"));
+
+    protected static IReadOnlyList<long> Ids(JsonElement lista)
+        => lista.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetInt64()).ToList();
+
     protected Task<HttpResponseMessage> AsignarResponsable(string quien, long id, string documentoResponsable)
         => Cliente(quien).PatchAsync($"/api/propuestas/{id}/responsable", Json(new { documento = documentoResponsable }));
 

@@ -212,11 +212,23 @@ confirmar el cambio**: sin cola, outbox ni reintentos. El correo sale siempre de
 sin correo no se llama al servicio y queda `notificacion_slack` `fallida` (`SIN_CORREO`). El autor no recibe enlace ni
 nombres; al líder nunca le llega la identidad del autor. Un fallo de Slack nunca revierte ni falla la operación.
 
+Se avisa a **las partes involucradas**, incluso a quien ejecutó la acción:
+
+| Evento | Recibe aviso |
+|---|---|
+| Responsable asignado o reasignado | el responsable (y el líder, si en la misma operación se le asignó por jerarquía) |
+| Líder asignado o cambiado | el líder |
+| La brigada pide **aclarar el procedimiento** | el líder y el responsable (no el autor) |
+| Decisión final (y cierre) | el autor, el líder y el responsable |
+
+El **responsable nunca se asigna solo**: queda vacío hasta que la brigada lo asigna, y mientras no exista no recibe avisos.
+Una persona con varios avisos en la misma operación recibe un solo mensaje (el más completo).
+
 ### Pruebas
 
 ```bash
 dotnet test tests/MS_Brigada_Poda_Gestion.Tests          # ~700 pruebas; la matriz de decisión (180 casos) sale del anexo
-dotnet test tests/MS_Brigada_Poda_Gestion.Tests --filter "FullyQualifiedName~.E2E."   # 95 casos e2e de negocio (../docs/casos_de_prueba_e2e.md)
+dotnet test tests/MS_Brigada_Poda_Gestion.Tests --filter "FullyQualifiedName~.E2E."   # 99 casos e2e de negocio (../docs/casos_de_prueba_e2e.md)
 ```
 
 Hay pruebas **opcionales** contra las fuentes reales, activadas por variables de entorno
