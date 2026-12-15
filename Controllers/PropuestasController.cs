@@ -658,7 +658,7 @@ public class PropuestasController : ControllerBase
     /// Determina el alcance con el que el usuario puede ver la propuesta:
     /// mio (autor), backlog (Comité) o equipo (jefe inmediato, respuesta anonimizada).
     /// </summary>
-    private async Task<string> DeterminarAlcanceAsync(string documentoCreador, CancellationToken cancellationToken)
+    private async Task<string> DeterminarAlcanceAsync(string? documentoCreador, CancellationToken cancellationToken)
     {
         if (documentoCreador == _currentUser.Documento)
         {
@@ -672,7 +672,7 @@ public class PropuestasController : ControllerBase
         }
 
         var colaboradores = await _organizacionService.ObtenerDocumentosColaboradoresAsync(_currentUser.Documento, cancellationToken);
-        return colaboradores.Contains(documentoCreador, StringComparer.OrdinalIgnoreCase)
+        return colaboradores.Contains(documentoCreador ?? string.Empty, StringComparer.OrdinalIgnoreCase)
             ? AlcancePropuesta.Equipo
             : AlcancePropuesta.Mio;
     }
@@ -680,12 +680,12 @@ public class PropuestasController : ControllerBase
     public static PropuestaResponse Mapear(Domain.Entidades.Propuesta p) => new()
     {
         IdPropuesta = p.PreIdPropuesta,
-        IdDocumentoCreador = p.PreIdDocumentoCreador,
+        IdDocumentoCreador = p.PreIdDocumentoCreador ?? string.Empty,
         NombreCreador = p.PreNombreCreador,
-        ActividadProceso = p.PreActividadProceso,
+        ActividadProceso = p.PreActividadProceso ?? string.Empty,
         TipoSituacion = p.PreSitTipoSituacion?.SitTipoSituacion,
         TipoSituacionLabel = p.PreSitTipoSituacion?.SitLabel,
-        QuePasa = p.PreQuePasa,
+        QuePasa = p.PreQuePasa ?? string.Empty,
         Frecuencia = p.PreFreFrecuencia?.FreFrecuencia,
         FrecuenciaLabel = p.PreFreFrecuencia?.FreLabel,
         Veces = p.PreCantidadVeces,
@@ -744,10 +744,10 @@ public class PropuestasController : ControllerBase
     public static PropuestaJefeResponse MapearParaJefe(Domain.Entidades.Propuesta p) => new()
     {
         IdPropuesta = p.PreIdPropuesta,
-        ActividadProceso = p.PreActividadProceso,
+        ActividadProceso = p.PreActividadProceso ?? string.Empty,
         TipoSituacion = p.PreSitTipoSituacion?.SitTipoSituacion,
         TipoSituacionLabel = p.PreSitTipoSituacion?.SitLabel,
-        QuePasa = p.PreQuePasa,
+        QuePasa = p.PreQuePasa ?? string.Empty,
         Frecuencia = p.PreFreFrecuencia?.FreFrecuencia,
         FrecuenciaLabel = p.PreFreFrecuencia?.FreLabel,
         Veces = p.PreCantidadVeces,

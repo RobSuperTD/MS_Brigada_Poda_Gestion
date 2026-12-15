@@ -510,7 +510,7 @@ public class PropuestaService
                     return query.Where(p => false);
                 }
 
-                query = query.Where(p => documentos.Contains(p.PreIdDocumentoCreador));
+                query = query.Where(p => documentos.Contains(p.PreIdDocumentoCreador!));
                 break;
             default:
                 query = query.Where(p => p.PreIdDocumentoCreador == _currentUser.Documento);
@@ -598,10 +598,10 @@ public class PropuestaService
             // actividad, descripcion, autor, documento, responsable e idea de mejora.
             var busqueda = filtro.Busqueda.Trim();
 
-            query = query.Where(p => p.PreActividadProceso.Contains(busqueda)
-                                     || p.PreQuePasa.Contains(busqueda)
+            query = query.Where(p => (p.PreActividadProceso != null && p.PreActividadProceso.Contains(busqueda))
+                                     || (p.PreQuePasa != null && p.PreQuePasa.Contains(busqueda))
                                      || (p.PreNombreCreador != null && p.PreNombreCreador.Contains(busqueda))
-                                     || p.PreIdDocumentoCreador.Contains(busqueda)
+                                     || (p.PreIdDocumentoCreador != null && p.PreIdDocumentoCreador.Contains(busqueda))
                                      || (p.PreResponsable != null && p.PreResponsable.Contains(busqueda))
                                      || (p.PreIdeaMejora != null && p.PreIdeaMejora.Contains(busqueda)));
         }
@@ -1056,7 +1056,7 @@ public class PropuestaService
             return;
         }
 
-        var jefe = await _organizacionService.ResolverJefeInmediatoAsync(propuesta.PreIdDocumentoCreador, cancellationToken);
+        var jefe = await _organizacionService.ResolverJefeInmediatoAsync(propuesta.PreIdDocumentoCreador ?? string.Empty, cancellationToken);
 
         if (string.IsNullOrWhiteSpace(jefe))
         {
@@ -1851,7 +1851,7 @@ public class PropuestaService
 
         // El área del autor vive en la fuente organizacional externa: se resuelve por documento.
         var areasPorDocumento = await ResolverAreasAsync(
-            propuestas.Select(p => p.PreIdDocumentoCreador).Distinct().ToList(),
+            propuestas.Select(p => p.PreIdDocumentoCreador).OfType<string>().Distinct().ToList(),
             cancellationToken);
 
         var porEstado = Agrupar(propuestas, p => p.PreEstadoPropuesta, p => 1m);
@@ -1862,7 +1862,7 @@ public class PropuestaService
         var porOla = Agrupar(propuestas, p => EtiquetaDe(olas, p.PreOlaIdOla), p => 1m);
         var porArea = Agrupar(
             propuestas,
-            p => areasPorDocumento.TryGetValue(p.PreIdDocumentoCreador, out var area) && !string.IsNullOrWhiteSpace(area)
+            p => p.PreIdDocumentoCreador is { } documentoCreador && areasPorDocumento.TryGetValue(documentoCreador, out var area) && !string.IsNullOrWhiteSpace(area)
                 ? area
                 : null,
             p => 1m);
@@ -1872,7 +1872,7 @@ public class PropuestaService
 
         var topActividades = propuestas
             .GroupBy(p => p.PreActividadProceso)
-            .Select(g => new SerieAnalitica { Etiqueta = g.Key, Valor = g.Count() })
+            .Select(g => new SerieAnalitica { Etiqueta = g.Key ?? string.Empty, Valor = g.Count() })
             .OrderByDescending(item => item.Valor)
             .ThenBy(item => item.Etiqueta)
             .Take(10)
@@ -1965,7 +1965,7 @@ public class PropuestaService
     }
 
     /// <summary>Etiqueta legible de un catálogo por identificador (o null si no está). </summary>
-    private static string? EtiquetaDe(IReadOnlyDictionary<long, string?> catalogo, long? id)
+    private static string? EtiquetaDe(IReadOnlyDictionary<long, string> catalogo, long? id)
     {
         if (id is null || !catalogo.TryGetValue(id.Value, out var valor))
         {
