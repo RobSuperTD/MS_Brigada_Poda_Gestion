@@ -745,7 +745,7 @@ END $$;
 
 GRANT USAGE ON SCHEMA brigada_poda_gestion TO rol_mantenimiento;
 
-GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA brigada_poda_gestion TO rol_mantenimiento;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA brigada_poda_gestion TO rol_mantenimiento;
 
 -- Las columnas de identidad no lo exigen, pero se deja explícito por si alguna tabla futura usa secuencias propias.
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA brigada_poda_gestion TO rol_mantenimiento;

@@ -60,12 +60,11 @@ jobs:
               \"mkdir -p /home/ec2-user/nginx/services\",
               \"mkdir -p /home/ec2-user/apps-config/$CONTAINER_NAME\",
 
-              \"rm -rf /home/ec2-user/apps-config/$CONTAINER_NAME/appsettings.json\",
-
               \"aws s3 cp s3://pdn-artifacts-super/$S3_REPO/appsettings.json /home/ec2-user/apps-config/$CONTAINER_NAME/appsettings.json --region ${{ secrets.AWS_REGION }} || { echo 'ERROR: fallo al descargar appsettings.json desde S3'; exit 1; }\",
-              \"test -f /home/ec2-user/apps-config/$CONTAINER_NAME/appsettings.json || { echo 'ERROR: appsettings.json no existe'; exit 1; }\",
 
-              \"docker run -d --name $CONTAINER_NAME --restart always --network ms-network -v /home/ec2-user/apps-config/$CONTAINER_NAME/appsettings.json:/app/appsettings.json:ro $IMAGE_TAG\",
+              \"if [ -n '${{ secrets.PRIVATE_KEY_P8 }}' ]; then printf '%s' '${{ secrets.PRIVATE_KEY_P8 }}' > /home/ec2-user/apps-config/$CONTAINER_NAME/${CONTAINER_NAME}.p8 && chmod 600 /home/ec2-user/apps-config/$CONTAINER_NAME/${CONTAINER_NAME}.p8; fi\",
+
+              \"if [ -f /home/ec2-user/apps-config/$CONTAINER_NAME/${CONTAINER_NAME}.p8 ]; then docker run -d --name $CONTAINER_NAME --restart always --network ms-network -v /home/ec2-user/apps-config/$CONTAINER_NAME/${CONTAINER_NAME}.p8:/app/${CONTAINER_NAME}.p8:ro -v /home/ec2-user/apps-config/$CONTAINER_NAME/appsettings.json:/app/appsettings.json:ro $IMAGE_TAG; else docker run -d --name $CONTAINER_NAME --restart always --network ms-network -v /home/ec2-user/apps-config/$CONTAINER_NAME/appsettings.json:/app/appsettings.json:ro $IMAGE_TAG; fi\",
 
               \"cat > $NGINX_CONF_PATH <<'NGINX_EOF'\",
               \"location /$CONTAINER_NAME/ {\",
