@@ -40,7 +40,7 @@ public sealed class OpcionesSlack
     public string? CorreoPruebas { get; set; }
 
     /// <summary>Dirección de la aplicación, para el enlace de los mensajes a líder y brigada.</summary>
-    public string UrlApp { get; set; } = "https://app.administracionsuper.com/Brigada_De_Poda/";
+    public string UrlApp { get; set; } = "https://app.administracionsuper.com/Brigada_Poda_Gestion/";
 }
 
 /// <summary>Registra el mensaje en el log en lugar de enviarlo (desarrollo y pruebas).</summary>

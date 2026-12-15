@@ -12,7 +12,7 @@ API .NET 8 de la aplicación **Brigada de Poda**.
 ## Estructura
 
 ```
-MS_Brigada_De_Poda/
+MS_Brigada_Poda_Gestion/
 ├── Authentication/                 # SuperIdentity (login, OTP, refresh, silent, JWKS)
 │   ├── DTOs/
 │   ├── ISuperIdentityClient.cs
@@ -195,7 +195,7 @@ políticas aceptan el nombre interno, el código o el id (923/924); `/api/me` lo
 
   "SuperIdentity": { "IdAplicacion": 58, "Roles": { "MiembroBrigada": 303 }, "AppToken": "" },
   "Mensajeria": { "UrlBase": "https://…/MS_Mensajeria/Api", "TimeoutSegundos": 10 },
-  "Slack": { "CorreoPruebas": "", "UrlApp": "https://…/Brigada_De_Poda/" }
+  "Slack": { "CorreoPruebas": "", "UrlApp": "https://…/Brigada_Poda_Gestion/" }
 }
 ```
 
@@ -215,8 +215,8 @@ nombres; al líder nunca le llega la identidad del autor. Un fallo de Slack nunc
 ### Pruebas
 
 ```bash
-dotnet test tests/MS_Brigada_De_Poda.Tests          # ~700 pruebas; la matriz de decisión (180 casos) sale del anexo
-dotnet test tests/MS_Brigada_De_Poda.Tests --filter "FullyQualifiedName~.E2E."   # 95 casos e2e de negocio (../docs/casos_de_prueba_e2e.md)
+dotnet test tests/MS_Brigada_Poda_Gestion.Tests          # ~700 pruebas; la matriz de decisión (180 casos) sale del anexo
+dotnet test tests/MS_Brigada_Poda_Gestion.Tests --filter "FullyQualifiedName~.E2E."   # 95 casos e2e de negocio (../docs/casos_de_prueba_e2e.md)
 ```
 
 Hay pruebas **opcionales** contra las fuentes reales, activadas por variables de entorno

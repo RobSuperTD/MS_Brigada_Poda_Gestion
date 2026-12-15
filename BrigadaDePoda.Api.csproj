@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <!--
-    Las pruebas viven en tests/MS_Brigada_De_Poda.Tests. Se excluyen del proyecto principal
+    Las pruebas viven en tests/MS_Brigada_Poda_Gestion.Tests. Se excluyen del proyecto principal
     para que el SDK web no las compile (no referencia xunit).
   -->
   <ItemGroup>

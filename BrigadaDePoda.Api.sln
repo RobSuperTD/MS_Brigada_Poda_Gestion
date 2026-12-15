@@ -7,7 +7,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BrigadaDePoda.Api", "Brigad
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MS_Brigada_De_Poda.Tests", "tests\MS_Brigada_De_Poda.Tests\MS_Brigada_De_Poda.Tests.csproj", "{F15B7C1D-F424-43DA-9CB3-A7453296DC2A}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MS_Brigada_Poda_Gestion.Tests", "tests\MS_Brigada_Poda_Gestion.Tests\MS_Brigada_Poda_Gestion.Tests.csproj", "{F15B7C1D-F424-43DA-9CB3-A7453296DC2A}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

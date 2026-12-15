@@ -25,7 +25,7 @@ public class EmisorTokenFake
     {
         _opciones = opciones.Value;
         _issuer = configuracion["Auth:Issuer"] ?? "superidentity";
-        _audience = configuracion["Auth:Audience"] ?? "Brigada_De_Poda";
+        _audience = configuracion["Auth:Audience"] ?? "Brigada_Poda_Gestion";
     }
 
     /// <summary>Emite el token de sesión del usuario simulado.</summary>

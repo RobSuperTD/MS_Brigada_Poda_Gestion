@@ -1,0 +1,15 @@
+# Contexto de la imagen Docker (CI/CD): solo lo necesario para compilar y publicar la API.
+#
+# `tests/` es imprescindible: el Dockerfile elige el primer .csproj con Program.cs y el servidor de pruebas e2e
+# (tests/MS_Brigada_Poda_Gestion.E2EHost) también lo tiene; sin esta exclusión podría publicarse ese en lugar de la API.
+tests/
+**/bin/
+**/obj/
+.git/
+.github/
+.vs/
+
+# Secretos y configuración local: en producción se montan desde afuera (appsettings.json y la llave .p8 de Snowflake).
+*.p8
+appsettings.json
+appsettings.Development.json
