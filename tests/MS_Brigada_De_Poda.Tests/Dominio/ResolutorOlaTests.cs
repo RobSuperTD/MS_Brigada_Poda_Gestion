@@ -16,10 +16,10 @@ public class ResolutorOlaTests
 {
     private static OlaPoblacion Poblacion(string tipo, string valor) => new()
     {
-        OlaTipoFiltro = tipo,
-        OlaValorFiltro = valor,
-        OlaUsuarioCreacion = "test",
-        OlaFechaCreacion = DateTime.UtcNow
+        OpoTipoFiltro = tipo,
+        OpoValorFiltro = valor,
+        OpoUsuarioCreacion = "test",
+        OpoFechaCreacion = DateTime.UtcNow
     };
 
     [Fact]

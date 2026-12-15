@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace BrigadaDePoda.Api.Data.Migraciones
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261214212939_Inicial")]
+    [Migration("20261215033145_Inicial")]
     partial class Inicial
     {
         /// <inheritdoc />
@@ -940,61 +940,61 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.OlaPoblacion", b =>
                 {
-                    b.Property<long>("OlaIdOlaPoblacion")
+                    b.Property<long>("OpoIdOlaPoblacion")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
-                        .HasColumnName("ola_id_ola_poblacion");
+                        .HasColumnName("opo_id_ola_poblacion");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("OlaIdOlaPoblacion"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("OpoIdOlaPoblacion"));
 
-                    b.Property<bool>("OlaEstado")
+                    b.Property<bool>("OpoEstado")
                         .HasColumnType("boolean")
-                        .HasColumnName("ola_estado");
+                        .HasColumnName("opo_estado");
 
-                    b.Property<DateTime>("OlaFechaCreacion")
+                    b.Property<DateTime>("OpoFechaCreacion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("ola_fecha_creacion");
+                        .HasColumnName("opo_fecha_creacion");
 
-                    b.Property<DateTime>("OlaFechaInsercion")
+                    b.Property<DateTime>("OpoFechaInsercion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("ola_fecha_insercion");
+                        .HasColumnName("opo_fecha_insercion");
 
-                    b.Property<DateTime?>("OlaFechaModificacion")
+                    b.Property<DateTime?>("OpoFechaModificacion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("ola_fecha_modificacion");
+                        .HasColumnName("opo_fecha_modificacion");
 
-                    b.Property<long>("OlaOlaIdOla")
+                    b.Property<long>("OpoOlaIdOla")
                         .HasColumnType("bigint")
-                        .HasColumnName("ola_ola_id_ola");
+                        .HasColumnName("opo_ola_id_ola");
 
-                    b.Property<string>("OlaTipoFiltro")
+                    b.Property<string>("OpoTipoFiltro")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
-                        .HasColumnName("ola_tipo_filtro");
+                        .HasColumnName("opo_tipo_filtro");
 
-                    b.Property<string>("OlaUsuarioCreacion")
+                    b.Property<string>("OpoUsuarioCreacion")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
-                        .HasColumnName("ola_usuario_creacion");
+                        .HasColumnName("opo_usuario_creacion");
 
-                    b.Property<string>("OlaUsuarioModificacion")
+                    b.Property<string>("OpoUsuarioModificacion")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
-                        .HasColumnName("ola_usuario_modificacion");
+                        .HasColumnName("opo_usuario_modificacion");
 
-                    b.Property<string>("OlaValorFiltro")
+                    b.Property<string>("OpoValorFiltro")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
-                        .HasColumnName("ola_valor_filtro");
+                        .HasColumnName("opo_valor_filtro");
 
-                    b.HasKey("OlaIdOlaPoblacion")
+                    b.HasKey("OpoIdOlaPoblacion")
                         .HasName("pk_bpg_ola_poblacion");
 
-                    b.HasIndex(new[] { "OlaOlaIdOla" }, "ix_ola_poblacion_ola")
-                        .HasDatabaseName("ix_bpg_ola_poblacion_ola_ola_id_ola");
+                    b.HasIndex(new[] { "OpoOlaIdOla" }, "ix_ola_poblacion_ola")
+                        .HasDatabaseName("ix_bpg_ola_poblacion_opo_ola_id_ola");
 
                     b.ToTable("bpg_ola_poblacion", "brigada_poda_gestion");
                 });
@@ -1456,173 +1456,173 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.PropuestaAfectacion", b =>
                 {
-                    b.Property<long>("PreIdPropuestaAfectacion")
+                    b.Property<long>("PafIdPropuestaAfectacion")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
-                        .HasColumnName("pre_id_propuesta_afectacion");
+                        .HasColumnName("paf_id_propuesta_afectacion");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PreIdPropuestaAfectacion"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PafIdPropuestaAfectacion"));
 
-                    b.Property<long>("PreAfeIdAfectacion")
+                    b.Property<long>("PafAfeIdAfectacion")
                         .HasColumnType("bigint")
-                        .HasColumnName("pre_afe_id_afectacion");
+                        .HasColumnName("paf_afe_id_afectacion");
 
-                    b.Property<bool>("PreEstado")
+                    b.Property<bool>("PafEstado")
                         .HasColumnType("boolean")
-                        .HasColumnName("pre_estado");
+                        .HasColumnName("paf_estado");
 
-                    b.Property<DateTime>("PreFechaCreacion")
+                    b.Property<DateTime>("PafFechaCreacion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("pre_fecha_creacion");
+                        .HasColumnName("paf_fecha_creacion");
 
-                    b.Property<DateTime>("PreFechaInsercion")
+                    b.Property<DateTime>("PafFechaInsercion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("pre_fecha_insercion");
+                        .HasColumnName("paf_fecha_insercion");
 
-                    b.Property<DateTime?>("PreFechaModificacion")
+                    b.Property<DateTime?>("PafFechaModificacion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("pre_fecha_modificacion");
+                        .HasColumnName("paf_fecha_modificacion");
 
-                    b.Property<string>("PreOtraArea")
+                    b.Property<string>("PafOtraArea")
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
-                        .HasColumnName("pre_otra_area");
+                        .HasColumnName("paf_otra_area");
 
-                    b.Property<long>("PrePreIdPropuesta")
+                    b.Property<long>("PafPreIdPropuesta")
                         .HasColumnType("bigint")
-                        .HasColumnName("pre_pre_id_propuesta");
+                        .HasColumnName("paf_pre_id_propuesta");
 
-                    b.Property<string>("PreUsuarioCreacion")
+                    b.Property<string>("PafUsuarioCreacion")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
-                        .HasColumnName("pre_usuario_creacion");
+                        .HasColumnName("paf_usuario_creacion");
 
-                    b.Property<string>("PreUsuarioModificacion")
+                    b.Property<string>("PafUsuarioModificacion")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
-                        .HasColumnName("pre_usuario_modificacion");
+                        .HasColumnName("paf_usuario_modificacion");
 
-                    b.HasKey("PreIdPropuestaAfectacion")
+                    b.HasKey("PafIdPropuestaAfectacion")
                         .HasName("pk_bpg_propuesta_afectacion");
 
-                    b.HasIndex("PreAfeIdAfectacion")
-                        .HasDatabaseName("ix_bpg_propuesta_afectacion_pre_afe_id_afectacion");
+                    b.HasIndex("PafAfeIdAfectacion")
+                        .HasDatabaseName("ix_bpg_propuesta_afectacion_paf_afe_id_afectacion");
 
-                    b.HasIndex(new[] { "PrePreIdPropuesta" }, "ix_propuesta_afectacion_propuesta")
-                        .HasDatabaseName("ix_bpg_propuesta_afectacion_pre_pre_id_propuesta");
+                    b.HasIndex(new[] { "PafPreIdPropuesta" }, "ix_propuesta_afectacion_propuesta")
+                        .HasDatabaseName("ix_bpg_propuesta_afectacion_paf_pre_id_propuesta");
 
                     b.ToTable("bpg_propuesta_afectacion", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.PropuestaCategoria", b =>
                 {
-                    b.Property<long>("PreIdPropuestaCategoria")
+                    b.Property<long>("PcaIdPropuestaCategoria")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
-                        .HasColumnName("pre_id_propuesta_categoria");
+                        .HasColumnName("pca_id_propuesta_categoria");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PreIdPropuestaCategoria"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PcaIdPropuestaCategoria"));
 
-                    b.Property<long>("PreCatIdCategoria")
+                    b.Property<long>("PcaCatIdCategoria")
                         .HasColumnType("bigint")
-                        .HasColumnName("pre_cat_id_categoria");
+                        .HasColumnName("pca_cat_id_categoria");
 
-                    b.Property<bool>("PreEstado")
+                    b.Property<bool>("PcaEstado")
                         .HasColumnType("boolean")
-                        .HasColumnName("pre_estado");
+                        .HasColumnName("pca_estado");
 
-                    b.Property<DateTime>("PreFechaCreacion")
+                    b.Property<DateTime>("PcaFechaCreacion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("pre_fecha_creacion");
+                        .HasColumnName("pca_fecha_creacion");
 
-                    b.Property<DateTime>("PreFechaInsercion")
+                    b.Property<DateTime>("PcaFechaInsercion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("pre_fecha_insercion");
+                        .HasColumnName("pca_fecha_insercion");
 
-                    b.Property<DateTime?>("PreFechaModificacion")
+                    b.Property<DateTime?>("PcaFechaModificacion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("pre_fecha_modificacion");
+                        .HasColumnName("pca_fecha_modificacion");
 
-                    b.Property<long>("PrePreIdPropuesta")
+                    b.Property<long>("PcaPreIdPropuesta")
                         .HasColumnType("bigint")
-                        .HasColumnName("pre_pre_id_propuesta");
+                        .HasColumnName("pca_pre_id_propuesta");
 
-                    b.Property<string>("PreUsuarioCreacion")
+                    b.Property<string>("PcaUsuarioCreacion")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
-                        .HasColumnName("pre_usuario_creacion");
+                        .HasColumnName("pca_usuario_creacion");
 
-                    b.Property<string>("PreUsuarioModificacion")
+                    b.Property<string>("PcaUsuarioModificacion")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
-                        .HasColumnName("pre_usuario_modificacion");
+                        .HasColumnName("pca_usuario_modificacion");
 
-                    b.HasKey("PreIdPropuestaCategoria")
+                    b.HasKey("PcaIdPropuestaCategoria")
                         .HasName("pk_bpg_propuesta_categoria");
 
-                    b.HasIndex("PreCatIdCategoria")
-                        .HasDatabaseName("ix_bpg_propuesta_categoria_pre_cat_id_categoria");
+                    b.HasIndex("PcaCatIdCategoria")
+                        .HasDatabaseName("ix_bpg_propuesta_categoria_pca_cat_id_categoria");
 
-                    b.HasIndex(new[] { "PrePreIdPropuesta" }, "ix_propuesta_categoria_propuesta")
-                        .HasDatabaseName("ix_bpg_propuesta_categoria_pre_pre_id_propuesta");
+                    b.HasIndex(new[] { "PcaPreIdPropuesta" }, "ix_propuesta_categoria_propuesta")
+                        .HasDatabaseName("ix_bpg_propuesta_categoria_pca_pre_id_propuesta");
 
                     b.ToTable("bpg_propuesta_categoria", "brigada_poda_gestion");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.PropuestaHerramienta", b =>
                 {
-                    b.Property<long>("PreIdPropuestaHerramienta")
+                    b.Property<long>("PheIdPropuestaHerramienta")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
-                        .HasColumnName("pre_id_propuesta_herramienta");
+                        .HasColumnName("phe_id_propuesta_herramienta");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PreIdPropuestaHerramienta"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PheIdPropuestaHerramienta"));
 
-                    b.Property<bool>("PreEstado")
+                    b.Property<bool>("PheEstado")
                         .HasColumnType("boolean")
-                        .HasColumnName("pre_estado");
+                        .HasColumnName("phe_estado");
 
-                    b.Property<DateTime>("PreFechaCreacion")
+                    b.Property<DateTime>("PheFechaCreacion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("pre_fecha_creacion");
+                        .HasColumnName("phe_fecha_creacion");
 
-                    b.Property<DateTime>("PreFechaInsercion")
+                    b.Property<DateTime>("PheFechaInsercion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("pre_fecha_insercion");
+                        .HasColumnName("phe_fecha_insercion");
 
-                    b.Property<DateTime?>("PreFechaModificacion")
+                    b.Property<DateTime?>("PheFechaModificacion")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("pre_fecha_modificacion");
+                        .HasColumnName("phe_fecha_modificacion");
 
-                    b.Property<long>("PreHerIdHerramienta")
+                    b.Property<long>("PheHerIdHerramienta")
                         .HasColumnType("bigint")
-                        .HasColumnName("pre_her_id_herramienta");
+                        .HasColumnName("phe_her_id_herramienta");
 
-                    b.Property<long>("PrePreIdPropuesta")
+                    b.Property<long>("PhePreIdPropuesta")
                         .HasColumnType("bigint")
-                        .HasColumnName("pre_pre_id_propuesta");
+                        .HasColumnName("phe_pre_id_propuesta");
 
-                    b.Property<string>("PreUsuarioCreacion")
+                    b.Property<string>("PheUsuarioCreacion")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
-                        .HasColumnName("pre_usuario_creacion");
+                        .HasColumnName("phe_usuario_creacion");
 
-                    b.Property<string>("PreUsuarioModificacion")
+                    b.Property<string>("PheUsuarioModificacion")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
-                        .HasColumnName("pre_usuario_modificacion");
+                        .HasColumnName("phe_usuario_modificacion");
 
-                    b.HasKey("PreIdPropuestaHerramienta")
+                    b.HasKey("PheIdPropuestaHerramienta")
                         .HasName("pk_bpg_propuesta_herramienta");
 
-                    b.HasIndex("PreHerIdHerramienta")
-                        .HasDatabaseName("ix_bpg_propuesta_herramienta_pre_her_id_herramienta");
+                    b.HasIndex("PheHerIdHerramienta")
+                        .HasDatabaseName("ix_bpg_propuesta_herramienta_phe_her_id_herramienta");
 
-                    b.HasIndex(new[] { "PrePreIdPropuesta" }, "ix_propuesta_herramienta_propuesta")
-                        .HasDatabaseName("ix_bpg_propuesta_herramienta_pre_pre_id_propuesta");
+                    b.HasIndex(new[] { "PhePreIdPropuesta" }, "ix_propuesta_herramienta_propuesta")
+                        .HasDatabaseName("ix_bpg_propuesta_herramienta_phe_pre_id_propuesta");
 
                     b.ToTable("bpg_propuesta_herramienta", "brigada_poda_gestion");
                 });
@@ -2256,6 +2256,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.TipoCategoria", "CatTicTipoCategoria")
                         .WithMany()
                         .HasForeignKey("CatTicIdTipoCategoria")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_categoria_cat_tic_id_tipo_categoria");
 
                     b.Navigation("CatTicTipoCategoria");
@@ -2266,13 +2267,14 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Propuesta", "DecPrePropuesta")
                         .WithMany()
                         .HasForeignKey("DecPreIdPropuesta")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_bpg_decision_jefe_dec_pre_id_propuesta");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.SolicitudAprobacion", "DecSolSolicitudAprobacion")
                         .WithMany()
                         .HasForeignKey("DecSolIdSolicitudAprobacion")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_decision_jefe_dec_sol_id_solicitud_aprobacion");
 
                     b.Navigation("DecPrePropuesta");
@@ -2285,13 +2287,14 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Propuesta", "EvtPrePropuesta")
                         .WithMany("PreEventos")
                         .HasForeignKey("EvtPreIdPropuesta")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_bpg_evento_propuesta_evt_pre_id_propuesta");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.TipoEvento", "EvtTieTipoEvento")
                         .WithMany()
                         .HasForeignKey("EvtTieIdTipoEvento")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_evento_propuesta_evt_tie_id_tipo_evento");
 
                     b.Navigation("EvtPrePropuesta");
@@ -2301,14 +2304,14 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.OlaPoblacion", b =>
                 {
-                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Ola", "OlaOlaOla")
+                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Ola", "OpoOlaOla")
                         .WithMany("OlaPoblaciones")
-                        .HasForeignKey("OlaOlaIdOla")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("OpoOlaIdOla")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_bpg_ola_poblacion_ola_ola_id_ola");
+                        .HasConstraintName("fk_bpg_ola_poblacion_opo_ola_id_ola");
 
-                    b.Navigation("OlaOlaOla");
+                    b.Navigation("OpoOlaOla");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.Propuesta", b =>
@@ -2316,61 +2319,73 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Camino", "PreCamCaminoBrigada")
                         .WithMany()
                         .HasForeignKey("PreCamIdCaminoBrigada")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_propuesta_pre_cam_id_camino_brigada");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Camino", "PreCamCaminoDecidido")
                         .WithMany()
                         .HasForeignKey("PreCamIdCaminoDecidido")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_propuesta_pre_cam_id_camino_decidido");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Camino", "PreCamCaminoFinal")
                         .WithMany()
                         .HasForeignKey("PreCamIdCaminoFinal")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_propuesta_pre_cam_id_camino_final");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Camino", "PreCamCaminoLider")
                         .WithMany()
                         .HasForeignKey("PreCamIdCaminoLider")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_propuesta_pre_cam_id_camino_lider");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Camino", "PreCamCaminoSugerido")
                         .WithMany()
                         .HasForeignKey("PreCamIdCaminoSugerido")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_propuesta_pre_cam_id_camino_sugerido");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Control", "PreConControl")
                         .WithMany()
                         .HasForeignKey("PreConIdControl")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_propuesta_pre_con_id_control");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Criticidad", "PreCriCriticidad")
                         .WithMany()
                         .HasForeignKey("PreCriIdCriticidad")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_propuesta_pre_cri_id_criticidad");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Frecuencia", "PreFreFrecuencia")
                         .WithMany()
                         .HasForeignKey("PreFreIdFrecuencia")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_propuesta_pre_fre_id_frecuencia");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.GrupoDuplicado", "PreGruGrupoDuplicado")
                         .WithMany()
                         .HasForeignKey("PreGruIdGrupoDuplicado")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_propuesta_pre_gru_id_grupo_duplicado");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Ola", "PreOla")
                         .WithMany()
                         .HasForeignKey("PreOlaIdOla")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_propuesta_pre_ola_id_ola");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Proceso", "PreProProceso")
                         .WithMany()
                         .HasForeignKey("PreProIdProceso")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_propuesta_pre_pro_id_proceso");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.TipoSituacion", "PreSitTipoSituacion")
                         .WithMany()
                         .HasForeignKey("PreSitIdTipoSituacion")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_propuesta_pre_sit_id_tipo_situacion");
 
                     b.Navigation("PreCamCaminoBrigada");
@@ -2400,65 +2415,65 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.PropuestaAfectacion", b =>
                 {
-                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Afectacion", "PreAfeAfectacion")
+                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Afectacion", "PafAfeAfectacion")
                         .WithMany()
-                        .HasForeignKey("PreAfeIdAfectacion")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("PafAfeIdAfectacion")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_bpg_propuesta_afectacion_pre_afe_id_afectacion");
+                        .HasConstraintName("fk_bpg_propuesta_afectacion_paf_afe_id_afectacion");
 
-                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Propuesta", "PrePrePropuesta")
+                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Propuesta", "PafPrePropuesta")
                         .WithMany("PrePropuestaAfectaciones")
-                        .HasForeignKey("PrePreIdPropuesta")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("PafPreIdPropuesta")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_bpg_propuesta_afectacion_pre_pre_id_propuesta");
+                        .HasConstraintName("fk_bpg_propuesta_afectacion_paf_pre_id_propuesta");
 
-                    b.Navigation("PreAfeAfectacion");
+                    b.Navigation("PafAfeAfectacion");
 
-                    b.Navigation("PrePrePropuesta");
+                    b.Navigation("PafPrePropuesta");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.PropuestaCategoria", b =>
                 {
-                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Categoria", "PreCatCategoria")
+                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Categoria", "PcaCatCategoria")
                         .WithMany()
-                        .HasForeignKey("PreCatIdCategoria")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("PcaCatIdCategoria")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_bpg_propuesta_categoria_pre_cat_id_categoria");
+                        .HasConstraintName("fk_bpg_propuesta_categoria_pca_cat_id_categoria");
 
-                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Propuesta", "PrePrePropuesta")
+                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Propuesta", "PcaPrePropuesta")
                         .WithMany("PrePropuestaCategorias")
-                        .HasForeignKey("PrePreIdPropuesta")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("PcaPreIdPropuesta")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_bpg_propuesta_categoria_pre_pre_id_propuesta");
+                        .HasConstraintName("fk_bpg_propuesta_categoria_pca_pre_id_propuesta");
 
-                    b.Navigation("PreCatCategoria");
+                    b.Navigation("PcaCatCategoria");
 
-                    b.Navigation("PrePrePropuesta");
+                    b.Navigation("PcaPrePropuesta");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.PropuestaHerramienta", b =>
                 {
-                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Herramienta", "PreHerHerramienta")
+                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Herramienta", "PheHerHerramienta")
                         .WithMany()
-                        .HasForeignKey("PreHerIdHerramienta")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("PheHerIdHerramienta")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_bpg_propuesta_herramienta_pre_her_id_herramienta");
+                        .HasConstraintName("fk_bpg_propuesta_herramienta_phe_her_id_herramienta");
 
-                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Propuesta", "PrePrePropuesta")
+                    b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Propuesta", "PhePrePropuesta")
                         .WithMany("PrePropuestaHerramientas")
-                        .HasForeignKey("PrePreIdPropuesta")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("PhePreIdPropuesta")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_bpg_propuesta_herramienta_pre_pre_id_propuesta");
+                        .HasConstraintName("fk_bpg_propuesta_herramienta_phe_pre_id_propuesta");
 
-                    b.Navigation("PreHerHerramienta");
+                    b.Navigation("PheHerHerramienta");
 
-                    b.Navigation("PrePrePropuesta");
+                    b.Navigation("PhePrePropuesta");
                 });
 
             modelBuilder.Entity("BrigadaDePoda.Api.Domain.Entidades.PropuestaProyecto", b =>
@@ -2466,14 +2481,14 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Propuesta", "PprPrePropuesta")
                         .WithMany("PrePropuestaProyectos")
                         .HasForeignKey("PprPrePropuestaId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_bpg_propuesta_proyecto_ppr_pre_id_propuesta");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Proyecto", "PprPryProyecto")
                         .WithMany()
                         .HasForeignKey("PprPryIdProyecto")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_bpg_propuesta_proyecto_ppr_pry_id_proyecto");
 
@@ -2487,7 +2502,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.TipoProyecto", "PryTipTipoProyecto")
                         .WithMany()
                         .HasForeignKey("PryTipIdTipoProyecto")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_bpg_proyecto_pry_tip_id_tipo_proyecto");
 
@@ -2499,11 +2514,13 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Propuesta", "SegPrePropuesta")
                         .WithMany()
                         .HasForeignKey("SegPrePropuestaId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_seguimiento_seg_pre_id_propuesta");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Proyecto", "SegPryProyecto")
                         .WithMany()
                         .HasForeignKey("SegPryProyectoId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_seguimiento_seg_pry_id_proyecto");
 
                     b.Navigation("SegPrePropuesta");
@@ -2516,12 +2533,13 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.EstadoSolicitudAprobacion", "SolEstEstadoSolicitudAprobacion")
                         .WithMany()
                         .HasForeignKey("SolEstIdEstadoSolicitudAprobacion")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bpg_solicitud_aprobacion_sol_est_id_estado_solicitu_c41db40b");
 
                     b.HasOne("BrigadaDePoda.Api.Domain.Entidades.Propuesta", "SolPrePropuesta")
                         .WithMany()
                         .HasForeignKey("SolPreIdPropuesta")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_bpg_solicitud_aprobacion_sol_pre_id_propuesta");
 

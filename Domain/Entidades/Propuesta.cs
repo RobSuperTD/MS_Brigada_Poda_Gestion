@@ -291,133 +291,133 @@ public class Propuesta
 
 /// <summary>Herramienta utilizada en una propuesta (relación muchos a muchos).</summary>
 [Table("bpg_propuesta_herramienta")]
-[Index(nameof(PrePreIdPropuesta), Name = "ix_propuesta_herramienta_propuesta")]
+[Index(nameof(PhePreIdPropuesta), Name = "ix_propuesta_herramienta_propuesta")]
 public class PropuestaHerramienta
 {
     [Key]
-    [Column("pre_id_propuesta_herramienta")]
-    public long PreIdPropuestaHerramienta { get; set; }
+    [Column("phe_id_propuesta_herramienta")]
+    public long PheIdPropuestaHerramienta { get; set; }
 
-    [Column("pre_pre_id_propuesta")]
-    public long PrePreIdPropuesta { get; set; }
+    [Column("phe_pre_id_propuesta")]
+    public long PhePreIdPropuesta { get; set; }
 
-    [ForeignKey("PrePreIdPropuesta")]
-    public Propuesta? PrePrePropuesta { get; set; }
+    [ForeignKey("PhePreIdPropuesta")]
+    public Propuesta? PhePrePropuesta { get; set; }
 
-    [Column("pre_her_id_herramienta")]
-    public long PreHerIdHerramienta { get; set; }
+    [Column("phe_her_id_herramienta")]
+    public long PheHerIdHerramienta { get; set; }
 
-    [ForeignKey("PreHerIdHerramienta")]
-    public Herramienta? PreHerHerramienta { get; set; }
+    [ForeignKey("PheHerIdHerramienta")]
+    public Herramienta? PheHerHerramienta { get; set; }
 
     [Required]
     [MaxLength(200)]
-    [Column("pre_usuario_creacion")]
-    public string PreUsuarioCreacion { get; set; } = string.Empty;
+    [Column("phe_usuario_creacion")]
+    public string PheUsuarioCreacion { get; set; } = string.Empty;
 
-    [Column("pre_fecha_creacion")]
-    public DateTime PreFechaCreacion { get; set; }
+    [Column("phe_fecha_creacion")]
+    public DateTime PheFechaCreacion { get; set; }
 
     [MaxLength(200)]
-    [Column("pre_usuario_modificacion")]
-    public string? PreUsuarioModificacion { get; set; }
+    [Column("phe_usuario_modificacion")]
+    public string? PheUsuarioModificacion { get; set; }
 
-    [Column("pre_fecha_modificacion")]
-    public DateTime? PreFechaModificacion { get; set; }
+    [Column("phe_fecha_modificacion")]
+    public DateTime? PheFechaModificacion { get; set; }
 
-    [Column("pre_estado")]
-    public bool PreEstado { get; set; } = true;
+    [Column("phe_estado")]
+    public bool PheEstado { get; set; } = true;
 
-    [Column("pre_fecha_insercion")]
-    public DateTime PreFechaInsercion { get; set; } = DateTime.UtcNow;
+    [Column("phe_fecha_insercion")]
+    public DateTime PheFechaInsercion { get; set; } = DateTime.UtcNow;
 }
 
 /// <summary>A quién afecta la propuesta (relación muchos a muchos).</summary>
 [Table("bpg_propuesta_afectacion")]
-[Index(nameof(PrePreIdPropuesta), Name = "ix_propuesta_afectacion_propuesta")]
+[Index(nameof(PafPreIdPropuesta), Name = "ix_propuesta_afectacion_propuesta")]
 public class PropuestaAfectacion
 {
     [Key]
-    [Column("pre_id_propuesta_afectacion")]
-    public long PreIdPropuestaAfectacion { get; set; }
+    [Column("paf_id_propuesta_afectacion")]
+    public long PafIdPropuestaAfectacion { get; set; }
 
-    [Column("pre_pre_id_propuesta")]
-    public long PrePreIdPropuesta { get; set; }
+    [Column("paf_pre_id_propuesta")]
+    public long PafPreIdPropuesta { get; set; }
 
-    [ForeignKey("PrePreIdPropuesta")]
-    public Propuesta? PrePrePropuesta { get; set; }
+    [ForeignKey("PafPreIdPropuesta")]
+    public Propuesta? PafPrePropuesta { get; set; }
 
-    [Column("pre_afe_id_afectacion")]
-    public long PreAfeIdAfectacion { get; set; }
+    [Column("paf_afe_id_afectacion")]
+    public long PafAfeIdAfectacion { get; set; }
 
-    [ForeignKey("PreAfeIdAfectacion")]
-    public Afectacion? PreAfeAfectacion { get; set; }
+    [ForeignKey("PafAfeIdAfectacion")]
+    public Afectacion? PafAfeAfectacion { get; set; }
 
     [MaxLength(150)]
-    [Column("pre_otra_area")]
-    public string? PreOtraArea { get; set; }
+    [Column("paf_otra_area")]
+    public string? PafOtraArea { get; set; }
 
     [Required]
     [MaxLength(200)]
-    [Column("pre_usuario_creacion")]
-    public string PreUsuarioCreacion { get; set; } = string.Empty;
+    [Column("paf_usuario_creacion")]
+    public string PafUsuarioCreacion { get; set; } = string.Empty;
 
-    [Column("pre_fecha_creacion")]
-    public DateTime PreFechaCreacion { get; set; }
+    [Column("paf_fecha_creacion")]
+    public DateTime PafFechaCreacion { get; set; }
 
     [MaxLength(200)]
-    [Column("pre_usuario_modificacion")]
-    public string? PreUsuarioModificacion { get; set; }
+    [Column("paf_usuario_modificacion")]
+    public string? PafUsuarioModificacion { get; set; }
 
-    [Column("pre_fecha_modificacion")]
-    public DateTime? PreFechaModificacion { get; set; }
+    [Column("paf_fecha_modificacion")]
+    public DateTime? PafFechaModificacion { get; set; }
 
-    [Column("pre_estado")]
-    public bool PreEstado { get; set; } = true;
+    [Column("paf_estado")]
+    public bool PafEstado { get; set; } = true;
 
-    [Column("pre_fecha_insercion")]
-    public DateTime PreFechaInsercion { get; set; } = DateTime.UtcNow;
+    [Column("paf_fecha_insercion")]
+    public DateTime PafFechaInsercion { get; set; } = DateTime.UtcNow;
 }
 
 /// <summary>Clasificación adicional de la propuesta (macroproyecto, proyecto, grupo).</summary>
 [Table("bpg_propuesta_categoria")]
-[Index(nameof(PrePreIdPropuesta), Name = "ix_propuesta_categoria_propuesta")]
+[Index(nameof(PcaPreIdPropuesta), Name = "ix_propuesta_categoria_propuesta")]
 public class PropuestaCategoria
 {
     [Key]
-    [Column("pre_id_propuesta_categoria")]
-    public long PreIdPropuestaCategoria { get; set; }
+    [Column("pca_id_propuesta_categoria")]
+    public long PcaIdPropuestaCategoria { get; set; }
 
-    [Column("pre_pre_id_propuesta")]
-    public long PrePreIdPropuesta { get; set; }
+    [Column("pca_pre_id_propuesta")]
+    public long PcaPreIdPropuesta { get; set; }
 
-    [ForeignKey("PrePreIdPropuesta")]
-    public Propuesta? PrePrePropuesta { get; set; }
+    [ForeignKey("PcaPreIdPropuesta")]
+    public Propuesta? PcaPrePropuesta { get; set; }
 
-    [Column("pre_cat_id_categoria")]
-    public long PreCatIdCategoria { get; set; }
+    [Column("pca_cat_id_categoria")]
+    public long PcaCatIdCategoria { get; set; }
 
-    [ForeignKey("PreCatIdCategoria")]
-    public Categoria? PreCatCategoria { get; set; }
+    [ForeignKey("PcaCatIdCategoria")]
+    public Categoria? PcaCatCategoria { get; set; }
 
     [Required]
     [MaxLength(200)]
-    [Column("pre_usuario_creacion")]
-    public string PreUsuarioCreacion { get; set; } = string.Empty;
+    [Column("pca_usuario_creacion")]
+    public string PcaUsuarioCreacion { get; set; } = string.Empty;
 
-    [Column("pre_fecha_creacion")]
-    public DateTime PreFechaCreacion { get; set; }
+    [Column("pca_fecha_creacion")]
+    public DateTime PcaFechaCreacion { get; set; }
 
     [MaxLength(200)]
-    [Column("pre_usuario_modificacion")]
-    public string? PreUsuarioModificacion { get; set; }
+    [Column("pca_usuario_modificacion")]
+    public string? PcaUsuarioModificacion { get; set; }
 
-    [Column("pre_fecha_modificacion")]
-    public DateTime? PreFechaModificacion { get; set; }
+    [Column("pca_fecha_modificacion")]
+    public DateTime? PcaFechaModificacion { get; set; }
 
-    [Column("pre_estado")]
-    public bool PreEstado { get; set; } = true;
+    [Column("pca_estado")]
+    public bool PcaEstado { get; set; } = true;
 
-    [Column("pre_fecha_insercion")]
-    public DateTime PreFechaInsercion { get; set; } = DateTime.UtcNow;
+    [Column("pca_fecha_insercion")]
+    public DateTime PcaFechaInsercion { get; set; } = DateTime.UtcNow;
 }

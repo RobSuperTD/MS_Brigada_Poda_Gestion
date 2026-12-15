@@ -198,11 +198,11 @@ public class OlaService
 
             ola.OlaPoblaciones.Add(new OlaPoblacion
             {
-                OlaTipoFiltro = filtro.Tipo.Trim().ToLowerInvariant(),
-                OlaValorFiltro = filtro.Valor.Trim(),
-                OlaUsuarioCreacion = documento,
-                OlaFechaCreacion = ahora,
-                OlaFechaInsercion = ahora
+                OpoTipoFiltro = filtro.Tipo.Trim().ToLowerInvariant(),
+                OpoValorFiltro = filtro.Valor.Trim(),
+                OpoUsuarioCreacion = documento,
+                OpoFechaCreacion = ahora,
+                OpoFechaInsercion = ahora
             });
         }
 
@@ -255,7 +255,7 @@ public class OlaService
         {
             foreach (var actual in ola.OlaPoblaciones)
             {
-                actual.OlaEstado = false;
+                actual.OpoEstado = false;
             }
 
             foreach (var filtro in request.PoblacionFoco)
@@ -267,12 +267,12 @@ public class OlaService
 
                 _db.OlaPoblacion.Add(new OlaPoblacion
                 {
-                    OlaOlaIdOla = ola.OlaIdOla,
-                    OlaTipoFiltro = filtro.Tipo.Trim().ToLowerInvariant(),
-                    OlaValorFiltro = filtro.Valor.Trim(),
-                    OlaUsuarioCreacion = documento,
-                    OlaFechaCreacion = ahora,
-                    OlaFechaInsercion = ahora
+                    OpoOlaIdOla = ola.OlaIdOla,
+                    OpoTipoFiltro = filtro.Tipo.Trim().ToLowerInvariant(),
+                    OpoValorFiltro = filtro.Valor.Trim(),
+                    OpoUsuarioCreacion = documento,
+                    OpoFechaCreacion = ahora,
+                    OpoFechaInsercion = ahora
                 });
             }
         }
@@ -381,14 +381,14 @@ public class OlaService
     {
         var resultado = new List<PoblacionFocoResponse>();
 
-        foreach (var poblacion in ola.OlaPoblaciones.Where(p => p.OlaEstado))
+        foreach (var poblacion in ola.OlaPoblaciones.Where(p => p.OpoEstado))
         {
             resultado.Add(new PoblacionFocoResponse
             {
-                Tipo = poblacion.OlaTipoFiltro,
-                TipoLabel = Etiquetas.De(Etiquetas.TipoPoblacion, poblacion.OlaTipoFiltro),
-                Valor = poblacion.OlaValorFiltro,
-                ValorLabel = await resolverValorPoblacionAsync(poblacion.OlaTipoFiltro, poblacion.OlaValorFiltro, cancellationToken)
+                Tipo = poblacion.OpoTipoFiltro,
+                TipoLabel = Etiquetas.De(Etiquetas.TipoPoblacion, poblacion.OpoTipoFiltro),
+                Valor = poblacion.OpoValorFiltro,
+                ValorLabel = await resolverValorPoblacionAsync(poblacion.OpoTipoFiltro, poblacion.OpoValorFiltro, cancellationToken)
             });
         }
 

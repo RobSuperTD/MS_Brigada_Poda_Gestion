@@ -66,47 +66,47 @@ public class Ola
 
 /// <summary>Filtro de población foco de una ola.</summary>
 [Table("bpg_ola_poblacion")]
-[Index(nameof(OlaOlaIdOla), Name = "ix_ola_poblacion_ola")]
+[Index(nameof(OpoOlaIdOla), Name = "ix_ola_poblacion_ola")]
 public class OlaPoblacion
 {
     [Key]
-    [Column("ola_id_ola_poblacion")]
-    public long OlaIdOlaPoblacion { get; set; }
+    [Column("opo_id_ola_poblacion")]
+    public long OpoIdOlaPoblacion { get; set; }
 
-    [Column("ola_ola_id_ola")]
-    public long OlaOlaIdOla { get; set; }
+    [Column("opo_ola_id_ola")]
+    public long OpoOlaIdOla { get; set; }
 
-    [ForeignKey("OlaOlaIdOla")]
-    public Ola? OlaOlaOla { get; set; }
+    [ForeignKey("OpoOlaIdOla")]
+    public Ola? OpoOlaOla { get; set; }
 
     [Required]
     [MaxLength(20)]
-    [Column("ola_tipo_filtro")]
-    public string OlaTipoFiltro { get; set; } = string.Empty;
+    [Column("opo_tipo_filtro")]
+    public string OpoTipoFiltro { get; set; } = string.Empty;
 
     [Required]
     [MaxLength(150)]
-    [Column("ola_valor_filtro")]
-    public string OlaValorFiltro { get; set; } = string.Empty;
+    [Column("opo_valor_filtro")]
+    public string OpoValorFiltro { get; set; } = string.Empty;
 
     [Required]
     [MaxLength(200)]
-    [Column("ola_usuario_creacion")]
-    public string OlaUsuarioCreacion { get; set; } = string.Empty;
+    [Column("opo_usuario_creacion")]
+    public string OpoUsuarioCreacion { get; set; } = string.Empty;
 
-    [Column("ola_fecha_creacion")]
-    public DateTime OlaFechaCreacion { get; set; }
+    [Column("opo_fecha_creacion")]
+    public DateTime OpoFechaCreacion { get; set; }
 
     [MaxLength(200)]
-    [Column("ola_usuario_modificacion")]
-    public string? OlaUsuarioModificacion { get; set; }
+    [Column("opo_usuario_modificacion")]
+    public string? OpoUsuarioModificacion { get; set; }
 
-    [Column("ola_fecha_modificacion")]
-    public DateTime? OlaFechaModificacion { get; set; }
+    [Column("opo_fecha_modificacion")]
+    public DateTime? OpoFechaModificacion { get; set; }
 
-    [Column("ola_estado")]
-    public bool OlaEstado { get; set; } = true;
+    [Column("opo_estado")]
+    public bool OpoEstado { get; set; } = true;
 
-    [Column("ola_fecha_insercion")]
-    public DateTime OlaFechaInsercion { get; set; } = DateTime.UtcNow;
+    [Column("opo_fecha_insercion")]
+    public DateTime OpoFechaInsercion { get; set; } = DateTime.UtcNow;
 }

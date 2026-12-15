@@ -88,6 +88,20 @@ public class AppDbContext : DbContext
         // migración con SQL, porque EF Core no modela índices de expresión.
 
         AplicarNomenclaturaDeObjetos(modelBuilder);
+        NoBorrarEnCascada(modelBuilder);
+    }
+
+    /// <summary>
+    /// Sin borrado físico, tampoco en cascada: EF Core crea las llaves foráneas obligatorias con <c>ON DELETE CASCADE</c>, y con ello borrar una
+    /// propuesta se llevaría su línea de tiempo (de solo anexar), sus decisiones y solicitudes; borrar un tipo de proyecto, sus proyectos.
+    /// Todas quedan en <c>RESTRICT</c>: la base rechaza el borrado mientras haya filas que dependan de la fila.
+    /// </summary>
+    private static void NoBorrarEnCascada(ModelBuilder modelBuilder)
+    {
+        foreach (var fk in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
+        {
+            fk.DeleteBehavior = DeleteBehavior.Restrict;
+        }
     }
 
     /// <summary>

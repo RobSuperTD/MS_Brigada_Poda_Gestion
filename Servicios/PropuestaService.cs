@@ -254,10 +254,10 @@ public class PropuestaService
             {
                 propuesta.PrePropuestaHerramientas.Add(new PropuestaHerramienta
                 {
-                    PreHerIdHerramienta = id,
-                    PreUsuarioCreacion = documento,
-                    PreFechaCreacion = ahora,
-                    PreFechaInsercion = ahora
+                    PheHerIdHerramienta = id,
+                    PheUsuarioCreacion = documento,
+                    PheFechaCreacion = ahora,
+                    PheFechaInsercion = ahora
                 });
             }
         }
@@ -272,10 +272,10 @@ public class PropuestaService
             {
                 propuesta.PrePropuestaAfectaciones.Add(new PropuestaAfectacion
                 {
-                    PreAfeIdAfectacion = afectacion.AfeIdAfectacion,
-                    PreUsuarioCreacion = documento,
-                    PreFechaCreacion = ahora,
-                    PreFechaInsercion = ahora
+                    PafAfeIdAfectacion = afectacion.AfeIdAfectacion,
+                    PafUsuarioCreacion = documento,
+                    PafFechaCreacion = ahora,
+                    PafFechaInsercion = ahora
                 });
             }
         }
@@ -388,9 +388,9 @@ public class PropuestaService
             .Include(p => p.PreGruGrupoDuplicado)
             .Include(p => p.PreProProceso)
             .Include(p => p.PreOla)
-            .Include(p => p.PrePropuestaHerramientas).ThenInclude(h => h.PreHerHerramienta)
-            .Include(p => p.PrePropuestaAfectaciones).ThenInclude(a => a.PreAfeAfectacion)
-            .Include(p => p.PrePropuestaCategorias).ThenInclude(c => c.PreCatCategoria)
+            .Include(p => p.PrePropuestaHerramientas).ThenInclude(h => h.PheHerHerramienta)
+            .Include(p => p.PrePropuestaAfectaciones).ThenInclude(a => a.PafAfeAfectacion)
+            .Include(p => p.PrePropuestaCategorias).ThenInclude(c => c.PcaCatCategoria)
             .AsNoTracking();
 
         query = await AplicarFiltrosAsync(query, filtro, cancellationToken);
@@ -648,9 +648,9 @@ public class PropuestaService
             .Include(p => p.PreGruGrupoDuplicado)
             .Include(p => p.PreProProceso)
             .Include(p => p.PreOla)
-            .Include(p => p.PrePropuestaHerramientas).ThenInclude(h => h.PreHerHerramienta)
-            .Include(p => p.PrePropuestaAfectaciones).ThenInclude(a => a.PreAfeAfectacion)
-            .Include(p => p.PrePropuestaCategorias).ThenInclude(c => c.PreCatCategoria)
+            .Include(p => p.PrePropuestaHerramientas).ThenInclude(h => h.PheHerHerramienta)
+            .Include(p => p.PrePropuestaAfectaciones).ThenInclude(a => a.PafAfeAfectacion)
+            .Include(p => p.PrePropuestaCategorias).ThenInclude(c => c.PcaCatCategoria)
             .FirstOrDefaultAsync(p => p.PreIdPropuesta == id && p.PreEstado, cancellationToken);
     }
 
@@ -720,8 +720,8 @@ public class PropuestaService
             .Include(p => p.PreFreFrecuencia)
             .Include(p => p.PreConControl)
             .Include(p => p.PreCriCriticidad)
-            .Include(p => p.PrePropuestaHerramientas).ThenInclude(h => h.PreHerHerramienta)
-            .Include(p => p.PrePropuestaAfectaciones).ThenInclude(a => a.PreAfeAfectacion)
+            .Include(p => p.PrePropuestaHerramientas).ThenInclude(h => h.PheHerHerramienta)
+            .Include(p => p.PrePropuestaAfectaciones).ThenInclude(a => a.PafAfeAfectacion)
             .AsNoTracking()
             .ToDictionaryAsync(p => p.PreIdPropuesta, cancellationToken);
 
@@ -846,12 +846,12 @@ public class PropuestaService
     private async Task ReemplazarHerramientasAsync(Propuesta propuesta, List<long> ids, string documento, DateTime ahora, CancellationToken cancellationToken)
     {
         var actuales = await _db.PropuestaHerramienta
-            .Where(h => h.PrePreIdPropuesta == propuesta.PreIdPropuesta && h.PreEstado)
+            .Where(h => h.PhePreIdPropuesta == propuesta.PreIdPropuesta && h.PheEstado)
             .ToListAsync(cancellationToken);
 
         foreach (var actual in actuales)
         {
-            actual.PreEstado = false;
+            actual.PheEstado = false;
         }
 
         var herramientas = await _db.Herramienta
@@ -863,11 +863,11 @@ public class PropuestaService
         {
             _db.PropuestaHerramienta.Add(new PropuestaHerramienta
             {
-                PrePreIdPropuesta = propuesta.PreIdPropuesta,
-                PreHerIdHerramienta = id,
-                PreUsuarioCreacion = documento,
-                PreFechaCreacion = ahora,
-                PreFechaInsercion = ahora
+                PhePreIdPropuesta = propuesta.PreIdPropuesta,
+                PheHerIdHerramienta = id,
+                PheUsuarioCreacion = documento,
+                PheFechaCreacion = ahora,
+                PheFechaInsercion = ahora
             });
         }
     }
@@ -875,12 +875,12 @@ public class PropuestaService
     private async Task ReemplazarAfectacionesAsync(Propuesta propuesta, List<long> ids, string documento, DateTime ahora, CancellationToken cancellationToken)
     {
         var actuales = await _db.PropuestaAfectacion
-            .Where(a => a.PrePreIdPropuesta == propuesta.PreIdPropuesta && a.PreEstado)
+            .Where(a => a.PafPreIdPropuesta == propuesta.PreIdPropuesta && a.PafEstado)
             .ToListAsync(cancellationToken);
 
         foreach (var actual in actuales)
         {
-            actual.PreEstado = false;
+            actual.PafEstado = false;
         }
 
         var afectaciones = await _db.Afectacion
@@ -891,11 +891,11 @@ public class PropuestaService
         {
             _db.PropuestaAfectacion.Add(new PropuestaAfectacion
             {
-                PrePreIdPropuesta = propuesta.PreIdPropuesta,
-                PreAfeIdAfectacion = afectacion.AfeIdAfectacion,
-                PreUsuarioCreacion = documento,
-                PreFechaCreacion = ahora,
-                PreFechaInsercion = ahora
+                PafPreIdPropuesta = propuesta.PreIdPropuesta,
+                PafAfeIdAfectacion = afectacion.AfeIdAfectacion,
+                PafUsuarioCreacion = documento,
+                PafFechaCreacion = ahora,
+                PafFechaInsercion = ahora
             });
         }
     }
@@ -1129,18 +1129,18 @@ public class PropuestaService
         }
 
         var actuales = await _db.PropuestaCategoria
-            .Include(c => c.PreCatCategoria)
-            .Where(c => c.PrePreIdPropuesta == propuesta.PreIdPropuesta
-                        && c.PreEstado
-                        && c.PreCatCategoria != null
-                        && c.PreCatCategoria.CatTicTipoCategoria!.TicTipoCategoria == tipoCategoria)
+            .Include(c => c.PcaCatCategoria)
+            .Where(c => c.PcaPreIdPropuesta == propuesta.PreIdPropuesta
+                        && c.PcaEstado
+                        && c.PcaCatCategoria != null
+                        && c.PcaCatCategoria.CatTicTipoCategoria!.TicTipoCategoria == tipoCategoria)
             .ToListAsync(cancellationToken);
 
         foreach (var actual in actuales)
         {
-            actual.PreEstado = false;
-            actual.PreUsuarioModificacion = documento;
-            actual.PreFechaModificacion = ahora;
+            actual.PcaEstado = false;
+            actual.PcaUsuarioModificacion = documento;
+            actual.PcaFechaModificacion = ahora;
         }
 
         await AgregarCategoriaAsync(propuesta.PreIdPropuesta, idCategoria.Value, documento, ahora, cancellationToken);
@@ -1156,11 +1156,11 @@ public class PropuestaService
 
         _db.PropuestaCategoria.Add(new PropuestaCategoria
         {
-            PrePreIdPropuesta = idPropuesta,
-            PreCatIdCategoria = idCategoria,
-            PreUsuarioCreacion = documento,
-            PreFechaCreacion = ahora,
-            PreFechaInsercion = ahora
+            PcaPreIdPropuesta = idPropuesta,
+            PcaCatIdCategoria = idCategoria,
+            PcaUsuarioCreacion = documento,
+            PcaFechaCreacion = ahora,
+            PcaFechaInsercion = ahora
         });
     }
 
@@ -1759,7 +1759,7 @@ public class PropuestaService
             .Include(p => p.PreGruGrupoDuplicado)
             .Include(p => p.PreProProceso)
             .Include(p => p.PreOla)
-            .Include(p => p.PrePropuestaCategorias).ThenInclude(c => c.PreCatCategoria)
+            .Include(p => p.PrePropuestaCategorias).ThenInclude(c => c.PcaCatCategoria)
             .OrderByDescending(p => p.PreFechaCreacion)
             .Take(maximoFilas)
             .ToListAsync(cancellationToken);
@@ -1784,8 +1784,8 @@ public class PropuestaService
             p.PreValorPuntajeCriticidad,
             p.PreGruGrupoDuplicado?.GruLabel,
             string.Join(" / ", p.PrePropuestaCategorias
-                .Where(c => c.PreEstado && c.PreCatCategoria is not null)
-                .Select(c => c.PreCatCategoria!.CatLabel)),
+                .Where(c => c.PcaEstado && c.PcaCatCategoria is not null)
+                .Select(c => c.PcaCatCategoria!.CatLabel)),
             Etiquetas.De(Etiquetas.EstadoPropuesta, p.PreEstadoPropuesta),
             p.PreRequiereAprobacion ? "Sí" : "No",
             p.PreResponsable,
@@ -2039,9 +2039,9 @@ public class PropuestaService
             .GroupBy(p => p.PreEstadoPropuesta)
             .ToDictionary(g => g.Key, g => g.Count());
 
-        var conMacroproyecto = proyectos.Count(p => p.PrePropuestaCategorias.Any(c => c.PreEstado
-            && c.PreCatCategoria != null
-            && c.PreCatCategoria.CatTicTipoCategoria!.TicTipoCategoria == "macroproyecto"));
+        var conMacroproyecto = proyectos.Count(p => p.PrePropuestaCategorias.Any(c => c.PcaEstado
+            && c.PcaCatCategoria != null
+            && c.PcaCatCategoria.CatTicTipoCategoria!.TicTipoCategoria == "macroproyecto"));
 
         var gruposDuplicado = await _db.GrupoDuplicado
             .Where(g => g.GruEstado && g.GruGrupoDuplicado != "Sin duplicado")

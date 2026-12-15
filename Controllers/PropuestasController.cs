@@ -727,18 +727,18 @@ public class PropuestasController : ControllerBase
         DatosIncompletos = p.PreDatosIncompletos,
         FechaCreacion = p.PreFechaCreacion,
         FechaModificacion = p.PreFechaModificacion,
-        Herramientas = p.PrePropuestaHerramientas.Where(h => h.PreEstado && h.PreHerHerramienta is not null)
-            .Select(h => h.PreHerHerramienta!.HerHerramienta).ToList(),
-        HerramientasLabel = p.PrePropuestaHerramientas.Where(h => h.PreEstado && h.PreHerHerramienta is not null)
-            .Select(h => h.PreHerHerramienta!.HerLabel).ToList(),
-        Afectaciones = p.PrePropuestaAfectaciones.Where(a => a.PreEstado && a.PreAfeAfectacion is not null)
-            .Select(a => a.PreAfeAfectacion!.AfeAfectacion).ToList(),
-        AfectacionesLabel = p.PrePropuestaAfectaciones.Where(a => a.PreEstado && a.PreAfeAfectacion is not null)
-            .Select(a => a.PreAfeAfectacion!.AfeLabel).ToList(),
-        Categorias = p.PrePropuestaCategorias.Where(c => c.PreEstado && c.PreCatCategoria is not null)
-            .Select(c => c.PreCatCategoria!.CatCategoria).ToList(),
-        CategoriasLabel = p.PrePropuestaCategorias.Where(c => c.PreEstado && c.PreCatCategoria is not null)
-            .Select(c => c.PreCatCategoria!.CatLabel).ToList()
+        Herramientas = p.PrePropuestaHerramientas.Where(h => h.PheEstado && h.PheHerHerramienta is not null)
+            .Select(h => h.PheHerHerramienta!.HerHerramienta).ToList(),
+        HerramientasLabel = p.PrePropuestaHerramientas.Where(h => h.PheEstado && h.PheHerHerramienta is not null)
+            .Select(h => h.PheHerHerramienta!.HerLabel).ToList(),
+        Afectaciones = p.PrePropuestaAfectaciones.Where(a => a.PafEstado && a.PafAfeAfectacion is not null)
+            .Select(a => a.PafAfeAfectacion!.AfeAfectacion).ToList(),
+        AfectacionesLabel = p.PrePropuestaAfectaciones.Where(a => a.PafEstado && a.PafAfeAfectacion is not null)
+            .Select(a => a.PafAfeAfectacion!.AfeLabel).ToList(),
+        Categorias = p.PrePropuestaCategorias.Where(c => c.PcaEstado && c.PcaCatCategoria is not null)
+            .Select(c => c.PcaCatCategoria!.CatCategoria).ToList(),
+        CategoriasLabel = p.PrePropuestaCategorias.Where(c => c.PcaEstado && c.PcaCatCategoria is not null)
+            .Select(c => c.PcaCatCategoria!.CatLabel).ToList()
     };
 
     public static PropuestaJefeResponse MapearParaJefe(Domain.Entidades.Propuesta p) => new()
@@ -776,14 +776,14 @@ public class PropuestasController : ControllerBase
         OlaEstadoLabel = Etiquetas.De(Etiquetas.EstadoOla, p.PreOla?.OlaEstadoOla),
         RequiereAprobacion = p.PreRequiereAprobacion,
         FechaCreacion = p.PreFechaCreacion,
-        Herramientas = p.PrePropuestaHerramientas.Where(h => h.PreEstado && h.PreHerHerramienta is not null)
-            .Select(h => h.PreHerHerramienta!.HerHerramienta).ToList(),
-        HerramientasLabel = p.PrePropuestaHerramientas.Where(h => h.PreEstado && h.PreHerHerramienta is not null)
-            .Select(h => h.PreHerHerramienta!.HerLabel).ToList(),
-        Afectaciones = p.PrePropuestaAfectaciones.Where(a => a.PreEstado && a.PreAfeAfectacion is not null)
-            .Select(a => a.PreAfeAfectacion!.AfeAfectacion).ToList(),
-        AfectacionesLabel = p.PrePropuestaAfectaciones.Where(a => a.PreEstado && a.PreAfeAfectacion is not null)
-            .Select(a => a.PreAfeAfectacion!.AfeLabel).ToList()
+        Herramientas = p.PrePropuestaHerramientas.Where(h => h.PheEstado && h.PheHerHerramienta is not null)
+            .Select(h => h.PheHerHerramienta!.HerHerramienta).ToList(),
+        HerramientasLabel = p.PrePropuestaHerramientas.Where(h => h.PheEstado && h.PheHerHerramienta is not null)
+            .Select(h => h.PheHerHerramienta!.HerLabel).ToList(),
+        Afectaciones = p.PrePropuestaAfectaciones.Where(a => a.PafEstado && a.PafAfeAfectacion is not null)
+            .Select(a => a.PafAfeAfectacion!.AfeAfectacion).ToList(),
+        AfectacionesLabel = p.PrePropuestaAfectaciones.Where(a => a.PafEstado && a.PafAfeAfectacion is not null)
+            .Select(a => a.PafAfeAfectacion!.AfeLabel).ToList()
     };
 
     private static EventoPropuestaResponse MapearEvento(Domain.Entidades.EventoPropuesta e) => new()

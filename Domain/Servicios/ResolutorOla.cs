@@ -124,9 +124,9 @@ public class ResolutorOla
     {
         foreach (var filtro in ola.OlaPoblaciones)
         {
-            var valor = filtro.OlaValorFiltro ?? string.Empty;
+            var valor = filtro.OpoValorFiltro ?? string.Empty;
 
-            switch (filtro.OlaTipoFiltro)
+            switch (filtro.OpoTipoFiltro)
             {
                 case TipoFiltroPoblacion.Area:
                     if (string.Equals(autor.Area, valor, StringComparison.OrdinalIgnoreCase))

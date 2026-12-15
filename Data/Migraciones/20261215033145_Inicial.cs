@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -404,28 +404,28 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                 schema: "brigada_poda_gestion",
                 columns: table => new
                 {
-                    ola_id_ola_poblacion = table.Column<long>(type: "bigint", nullable: false)
+                    opo_id_ola_poblacion = table.Column<long>(type: "bigint", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    ola_ola_id_ola = table.Column<long>(type: "bigint", nullable: false),
-                    ola_tipo_filtro = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    ola_valor_filtro = table.Column<string>(type: "character varying(150)", maxLength: 150, nullable: false),
-                    ola_usuario_creacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    ola_fecha_creacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    ola_usuario_modificacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    ola_fecha_modificacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    ola_estado = table.Column<bool>(type: "boolean", nullable: false),
-                    ola_fecha_insercion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                    opo_ola_id_ola = table.Column<long>(type: "bigint", nullable: false),
+                    opo_tipo_filtro = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    opo_valor_filtro = table.Column<string>(type: "character varying(150)", maxLength: 150, nullable: false),
+                    opo_usuario_creacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    opo_fecha_creacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    opo_usuario_modificacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    opo_fecha_modificacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    opo_estado = table.Column<bool>(type: "boolean", nullable: false),
+                    opo_fecha_insercion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("pk_bpg_ola_poblacion", x => x.ola_id_ola_poblacion);
+                    table.PrimaryKey("pk_bpg_ola_poblacion", x => x.opo_id_ola_poblacion);
                     table.ForeignKey(
-                        name: "fk_bpg_ola_poblacion_ola_ola_id_ola",
-                        column: x => x.ola_ola_id_ola,
+                        name: "fk_bpg_ola_poblacion_opo_ola_id_ola",
+                        column: x => x.opo_ola_id_ola,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_ola",
                         principalColumn: "ola_id_ola",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -454,7 +454,8 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         column: x => x.cat_tic_id_tipo_categoria,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_tipo_categoria",
-                        principalColumn: "tic_id_tipo_categoria");
+                        principalColumn: "tic_id_tipo_categoria",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -484,7 +485,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_tipo_proyecto",
                         principalColumn: "tip_id_tipo_proyecto",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -562,73 +563,85 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         column: x => x.pre_cam_id_camino_brigada,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_camino",
-                        principalColumn: "cam_id_camino");
+                        principalColumn: "cam_id_camino",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_propuesta_pre_cam_id_camino_decidido",
                         column: x => x.pre_cam_id_camino_decidido,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_camino",
-                        principalColumn: "cam_id_camino");
+                        principalColumn: "cam_id_camino",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_propuesta_pre_cam_id_camino_final",
                         column: x => x.pre_cam_id_camino_final,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_camino",
-                        principalColumn: "cam_id_camino");
+                        principalColumn: "cam_id_camino",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_propuesta_pre_cam_id_camino_lider",
                         column: x => x.pre_cam_id_camino_lider,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_camino",
-                        principalColumn: "cam_id_camino");
+                        principalColumn: "cam_id_camino",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_propuesta_pre_cam_id_camino_sugerido",
                         column: x => x.pre_cam_id_camino_sugerido,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_camino",
-                        principalColumn: "cam_id_camino");
+                        principalColumn: "cam_id_camino",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_propuesta_pre_con_id_control",
                         column: x => x.pre_con_id_control,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_control",
-                        principalColumn: "con_id_control");
+                        principalColumn: "con_id_control",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_propuesta_pre_cri_id_criticidad",
                         column: x => x.pre_cri_id_criticidad,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_criticidad",
-                        principalColumn: "cri_id_criticidad");
+                        principalColumn: "cri_id_criticidad",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_propuesta_pre_fre_id_frecuencia",
                         column: x => x.pre_fre_id_frecuencia,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_frecuencia",
-                        principalColumn: "fre_id_frecuencia");
+                        principalColumn: "fre_id_frecuencia",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_propuesta_pre_gru_id_grupo_duplicado",
                         column: x => x.pre_gru_id_grupo_duplicado,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_grupo_duplicado",
-                        principalColumn: "gru_id_grupo_duplicado");
+                        principalColumn: "gru_id_grupo_duplicado",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_propuesta_pre_ola_id_ola",
                         column: x => x.pre_ola_id_ola,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_ola",
-                        principalColumn: "ola_id_ola");
+                        principalColumn: "ola_id_ola",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_propuesta_pre_pro_id_proceso",
                         column: x => x.pre_pro_id_proceso,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_proceso",
-                        principalColumn: "pro_id_proceso");
+                        principalColumn: "pro_id_proceso",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_propuesta_pre_sit_id_tipo_situacion",
                         column: x => x.pre_sit_id_tipo_situacion,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_tipo_situacion",
-                        principalColumn: "sit_id_tipo_situacion");
+                        principalColumn: "sit_id_tipo_situacion",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -668,13 +681,14 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_propuesta",
                         principalColumn: "pre_id_propuesta",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_evento_propuesta_evt_tie_id_tipo_evento",
                         column: x => x.evt_tie_id_tipo_evento,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_tipo_evento",
-                        principalColumn: "tie_id_tipo_evento");
+                        principalColumn: "tie_id_tipo_evento",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -682,35 +696,35 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                 schema: "brigada_poda_gestion",
                 columns: table => new
                 {
-                    pre_id_propuesta_afectacion = table.Column<long>(type: "bigint", nullable: false)
+                    paf_id_propuesta_afectacion = table.Column<long>(type: "bigint", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    pre_pre_id_propuesta = table.Column<long>(type: "bigint", nullable: false),
-                    pre_afe_id_afectacion = table.Column<long>(type: "bigint", nullable: false),
-                    pre_otra_area = table.Column<string>(type: "character varying(150)", maxLength: 150, nullable: true),
-                    pre_usuario_creacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    pre_fecha_creacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    pre_usuario_modificacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    pre_fecha_modificacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    pre_estado = table.Column<bool>(type: "boolean", nullable: false),
-                    pre_fecha_insercion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                    paf_pre_id_propuesta = table.Column<long>(type: "bigint", nullable: false),
+                    paf_afe_id_afectacion = table.Column<long>(type: "bigint", nullable: false),
+                    paf_otra_area = table.Column<string>(type: "character varying(150)", maxLength: 150, nullable: true),
+                    paf_usuario_creacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    paf_fecha_creacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    paf_usuario_modificacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    paf_fecha_modificacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    paf_estado = table.Column<bool>(type: "boolean", nullable: false),
+                    paf_fecha_insercion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("pk_bpg_propuesta_afectacion", x => x.pre_id_propuesta_afectacion);
+                    table.PrimaryKey("pk_bpg_propuesta_afectacion", x => x.paf_id_propuesta_afectacion);
                     table.ForeignKey(
-                        name: "fk_bpg_propuesta_afectacion_pre_afe_id_afectacion",
-                        column: x => x.pre_afe_id_afectacion,
+                        name: "fk_bpg_propuesta_afectacion_paf_afe_id_afectacion",
+                        column: x => x.paf_afe_id_afectacion,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_afectacion",
                         principalColumn: "afe_id_afectacion",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "fk_bpg_propuesta_afectacion_pre_pre_id_propuesta",
-                        column: x => x.pre_pre_id_propuesta,
+                        name: "fk_bpg_propuesta_afectacion_paf_pre_id_propuesta",
+                        column: x => x.paf_pre_id_propuesta,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_propuesta",
                         principalColumn: "pre_id_propuesta",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -718,34 +732,34 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                 schema: "brigada_poda_gestion",
                 columns: table => new
                 {
-                    pre_id_propuesta_categoria = table.Column<long>(type: "bigint", nullable: false)
+                    pca_id_propuesta_categoria = table.Column<long>(type: "bigint", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    pre_pre_id_propuesta = table.Column<long>(type: "bigint", nullable: false),
-                    pre_cat_id_categoria = table.Column<long>(type: "bigint", nullable: false),
-                    pre_usuario_creacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    pre_fecha_creacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    pre_usuario_modificacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    pre_fecha_modificacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    pre_estado = table.Column<bool>(type: "boolean", nullable: false),
-                    pre_fecha_insercion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                    pca_pre_id_propuesta = table.Column<long>(type: "bigint", nullable: false),
+                    pca_cat_id_categoria = table.Column<long>(type: "bigint", nullable: false),
+                    pca_usuario_creacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    pca_fecha_creacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    pca_usuario_modificacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    pca_fecha_modificacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    pca_estado = table.Column<bool>(type: "boolean", nullable: false),
+                    pca_fecha_insercion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("pk_bpg_propuesta_categoria", x => x.pre_id_propuesta_categoria);
+                    table.PrimaryKey("pk_bpg_propuesta_categoria", x => x.pca_id_propuesta_categoria);
                     table.ForeignKey(
-                        name: "fk_bpg_propuesta_categoria_pre_cat_id_categoria",
-                        column: x => x.pre_cat_id_categoria,
+                        name: "fk_bpg_propuesta_categoria_pca_cat_id_categoria",
+                        column: x => x.pca_cat_id_categoria,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_categoria",
                         principalColumn: "cat_id_categoria",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "fk_bpg_propuesta_categoria_pre_pre_id_propuesta",
-                        column: x => x.pre_pre_id_propuesta,
+                        name: "fk_bpg_propuesta_categoria_pca_pre_id_propuesta",
+                        column: x => x.pca_pre_id_propuesta,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_propuesta",
                         principalColumn: "pre_id_propuesta",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -753,34 +767,34 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                 schema: "brigada_poda_gestion",
                 columns: table => new
                 {
-                    pre_id_propuesta_herramienta = table.Column<long>(type: "bigint", nullable: false)
+                    phe_id_propuesta_herramienta = table.Column<long>(type: "bigint", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    pre_pre_id_propuesta = table.Column<long>(type: "bigint", nullable: false),
-                    pre_her_id_herramienta = table.Column<long>(type: "bigint", nullable: false),
-                    pre_usuario_creacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    pre_fecha_creacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    pre_usuario_modificacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    pre_fecha_modificacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    pre_estado = table.Column<bool>(type: "boolean", nullable: false),
-                    pre_fecha_insercion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                    phe_pre_id_propuesta = table.Column<long>(type: "bigint", nullable: false),
+                    phe_her_id_herramienta = table.Column<long>(type: "bigint", nullable: false),
+                    phe_usuario_creacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    phe_fecha_creacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    phe_usuario_modificacion = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    phe_fecha_modificacion = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    phe_estado = table.Column<bool>(type: "boolean", nullable: false),
+                    phe_fecha_insercion = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("pk_bpg_propuesta_herramienta", x => x.pre_id_propuesta_herramienta);
+                    table.PrimaryKey("pk_bpg_propuesta_herramienta", x => x.phe_id_propuesta_herramienta);
                     table.ForeignKey(
-                        name: "fk_bpg_propuesta_herramienta_pre_her_id_herramienta",
-                        column: x => x.pre_her_id_herramienta,
+                        name: "fk_bpg_propuesta_herramienta_phe_her_id_herramienta",
+                        column: x => x.phe_her_id_herramienta,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_herramienta",
                         principalColumn: "her_id_herramienta",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "fk_bpg_propuesta_herramienta_pre_pre_id_propuesta",
-                        column: x => x.pre_pre_id_propuesta,
+                        name: "fk_bpg_propuesta_herramienta_phe_pre_id_propuesta",
+                        column: x => x.phe_pre_id_propuesta,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_propuesta",
                         principalColumn: "pre_id_propuesta",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -808,14 +822,14 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_propuesta",
                         principalColumn: "pre_id_propuesta",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_propuesta_proyecto_ppr_pry_id_proyecto",
                         column: x => x.ppr_pry_id_proyecto,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_proyecto",
                         principalColumn: "pry_id_proyecto",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -851,13 +865,15 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         column: x => x.seg_pre_id_propuesta,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_propuesta",
-                        principalColumn: "pre_id_propuesta");
+                        principalColumn: "pre_id_propuesta",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_seguimiento_seg_pry_id_proyecto",
                         column: x => x.seg_pry_id_proyecto,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_proyecto",
-                        principalColumn: "pry_id_proyecto");
+                        principalColumn: "pry_id_proyecto",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -888,14 +904,15 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         column: x => x.sol_est_id_estado_solicitud_aprobacion,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_estado_solicitud_aprobacion",
-                        principalColumn: "est_id_estado_solicitud_aprobacion");
+                        principalColumn: "est_id_estado_solicitud_aprobacion",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_solicitud_aprobacion_sol_pre_id_propuesta",
                         column: x => x.sol_pre_id_propuesta,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_propuesta",
                         principalColumn: "pre_id_propuesta",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -927,13 +944,14 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_propuesta",
                         principalColumn: "pre_id_propuesta",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_bpg_decision_jefe_dec_sol_id_solicitud_aprobacion",
                         column: x => x.dec_sol_id_solicitud_aprobacion,
                         principalSchema: "brigada_poda_gestion",
                         principalTable: "bpg_solicitud_aprobacion",
-                        principalColumn: "sol_id_solicitud_aprobacion");
+                        principalColumn: "sol_id_solicitud_aprobacion",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateIndex(
@@ -1043,10 +1061,10 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                 column: "ola_estado_ola");
 
             migrationBuilder.CreateIndex(
-                name: "ix_bpg_ola_poblacion_ola_ola_id_ola",
+                name: "ix_bpg_ola_poblacion_opo_ola_id_ola",
                 schema: "brigada_poda_gestion",
                 table: "bpg_ola_poblacion",
-                column: "ola_ola_id_ola");
+                column: "opo_ola_id_ola");
 
             migrationBuilder.CreateIndex(
                 name: "ux_bpg_parametro_par_parametro",
@@ -1173,40 +1191,40 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                 filter: "pre_id_respuesta_formulario IS NOT NULL");
 
             migrationBuilder.CreateIndex(
-                name: "ix_bpg_propuesta_afectacion_pre_afe_id_afectacion",
+                name: "ix_bpg_propuesta_afectacion_paf_afe_id_afectacion",
                 schema: "brigada_poda_gestion",
                 table: "bpg_propuesta_afectacion",
-                column: "pre_afe_id_afectacion");
+                column: "paf_afe_id_afectacion");
 
             migrationBuilder.CreateIndex(
-                name: "ix_bpg_propuesta_afectacion_pre_pre_id_propuesta",
+                name: "ix_bpg_propuesta_afectacion_paf_pre_id_propuesta",
                 schema: "brigada_poda_gestion",
                 table: "bpg_propuesta_afectacion",
-                column: "pre_pre_id_propuesta");
+                column: "paf_pre_id_propuesta");
 
             migrationBuilder.CreateIndex(
-                name: "ix_bpg_propuesta_categoria_pre_cat_id_categoria",
+                name: "ix_bpg_propuesta_categoria_pca_cat_id_categoria",
                 schema: "brigada_poda_gestion",
                 table: "bpg_propuesta_categoria",
-                column: "pre_cat_id_categoria");
+                column: "pca_cat_id_categoria");
 
             migrationBuilder.CreateIndex(
-                name: "ix_bpg_propuesta_categoria_pre_pre_id_propuesta",
+                name: "ix_bpg_propuesta_categoria_pca_pre_id_propuesta",
                 schema: "brigada_poda_gestion",
                 table: "bpg_propuesta_categoria",
-                column: "pre_pre_id_propuesta");
+                column: "pca_pre_id_propuesta");
 
             migrationBuilder.CreateIndex(
-                name: "ix_bpg_propuesta_herramienta_pre_her_id_herramienta",
+                name: "ix_bpg_propuesta_herramienta_phe_her_id_herramienta",
                 schema: "brigada_poda_gestion",
                 table: "bpg_propuesta_herramienta",
-                column: "pre_her_id_herramienta");
+                column: "phe_her_id_herramienta");
 
             migrationBuilder.CreateIndex(
-                name: "ix_bpg_propuesta_herramienta_pre_pre_id_propuesta",
+                name: "ix_bpg_propuesta_herramienta_phe_pre_id_propuesta",
                 schema: "brigada_poda_gestion",
                 table: "bpg_propuesta_herramienta",
-                column: "pre_pre_id_propuesta");
+                column: "phe_pre_id_propuesta");
 
             migrationBuilder.CreateIndex(
                 name: "ix_bpg_propuesta_proyecto_ppr_pre_id_propuesta",

@@ -83,7 +83,7 @@ public class ContextoEnMemoria : IDisposable
 
         foreach (var poblacion in poblaciones)
         {
-            poblacion.OlaOlaIdOla = ola.OlaIdOla;
+            poblacion.OpoOlaIdOla = ola.OlaIdOla;
             ola.OlaPoblaciones.Add(poblacion);
         }
 
@@ -98,11 +98,11 @@ public class ContextoEnMemoria : IDisposable
     {
         var poblacion = new OlaPoblacion
         {
-            OlaOlaIdOla = idOla,
-            OlaTipoFiltro = tipo,
-            OlaValorFiltro = valor,
-            OlaUsuarioCreacion = "test",
-            OlaFechaCreacion = DateTime.UtcNow
+            OpoOlaIdOla = idOla,
+            OpoTipoFiltro = tipo,
+            OpoValorFiltro = valor,
+            OpoUsuarioCreacion = "test",
+            OpoFechaCreacion = DateTime.UtcNow
         };
 
         Db.OlaPoblacion.Add(poblacion);
