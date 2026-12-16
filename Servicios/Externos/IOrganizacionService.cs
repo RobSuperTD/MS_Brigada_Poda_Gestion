@@ -44,6 +44,12 @@ public interface IOrganizacionService
     Task<IReadOnlyList<VinculoOrganizacional>> ObtenerEstructuraAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Documentos de quienes son jefe inmediato de alguien en la estructura (tanda 4, R-LID-03): la fuente de la
+    /// lista de líderes disponibles. Sin repetidos.
+    /// </summary>
+    Task<IReadOnlyList<string>> ObtenerDocumentosLideresAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Áreas de la organización con sus subáreas. La relación es jerárquica: cada área trae
     /// la lista de sus subáreas.
     /// </summary>

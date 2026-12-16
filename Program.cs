@@ -268,6 +268,7 @@ else
 // ---- Gestión de propuestas (tanda 3 §2 y §3.3) ----
 builder.Services.AddScoped<IRegistradorEventos, RegistradorEventos>();
 builder.Services.AddScoped<ResolutorLider>();
+builder.Services.AddScoped<ILideresService, LideresService>();
 builder.Services.AddScoped<GestionPropuestaService>();
 builder.Services.AddScoped<ConsultaPropuestasService>();
 builder.Services.AddScoped<ProyectoService>();

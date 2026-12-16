@@ -2,6 +2,7 @@ using BrigadaDePoda.Api.Seguridad;
 using BrigadaDePoda.Api.Servicios;
 using BrigadaDePoda.Api.Servicios.Externos.Brigada;
 using BrigadaDePoda.Api.Servicios.Externos.Personas;
+using BrigadaDePoda.Api.Servicios.Gestion;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,11 +15,27 @@ public class PersonasController : ControllerBase
 {
     private readonly IPersonaActivaService _personas;
     private readonly IMiembrosBrigadaService _miembros;
+    private readonly ILideresService _lideres;
 
-    public PersonasController(IPersonaActivaService personas, IMiembrosBrigadaService miembros)
+    public PersonasController(IPersonaActivaService personas, IMiembrosBrigadaService miembros, ILideresService lideres)
     {
         _personas = personas;
         _miembros = miembros;
+        _lideres = lideres;
+    }
+
+    /// <summary>
+    /// Lista de líderes disponibles (tanda 4, R-LID-03): los jefes de la estructura organizacional que son personal
+    /// activo, completa y ordenada por nombre. Alimenta todos los selectores de líder. Nunca incluye el correo.
+    /// Abierta a quien tiene el permiso de líder (924, que el 923 también cumple) para que un líder pueda proponer
+    /// a quién reasignar una propuesta.
+    /// </summary>
+    [HttpGet("lideres")]
+    [Authorize(Policy = Permisos.PropuestaGestionarLider)]
+    public async Task<ActionResult<object>> Lideres(CancellationToken cancellationToken = default)
+    {
+        var items = await _lideres.ListarAsync(cancellationToken);
+        return Ok(new { items, total = items.Count });
     }
 
     /// <summary>

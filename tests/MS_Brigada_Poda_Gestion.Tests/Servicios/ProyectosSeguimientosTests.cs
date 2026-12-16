@@ -133,6 +133,51 @@ public class ProyectosSeguimientosTests : IDisposable
     }
 
     [Fact]
+    public async Task ElLiderDelProyectoDebeEstarEnLaListaDeLideres_422()
+    {
+        var tipo = await TipoAsync("brigada");
+
+        // 700002 es personal activo pero no es jefe de nadie en la estructura.
+        var error = await Falla(() => _h.CrearProyectos().CrearAsync(
+            new ProyectoRequest { Nombre = "No lidera", IdTipoProyecto = tipo, DocumentoLider = "700002" }));
+
+        error.Codigo.Should().Be("LIDER_INVALIDO");
+        error.StatusCode.Should().Be(422);
+    }
+
+    [Fact]
+    public async Task AlEditarUnProyecto_ElLiderSoloSeRevalidaSiCambia()
+    {
+        // Un líder guardado que hoy no figura en la lista (p. ej. de la tanda anterior) se conserva al editar otros datos.
+        var tipo = await TipoAsync("brigada");
+        var fueraDeLista = new Proyecto
+        {
+            PryProyecto = "Heredado", PryTipIdTipoProyecto = tipo, PryIdDocumentoLider = "700002", PryNombreLider = "Miembro Dos",
+            PryUsuarioCreacion = "migracion"
+        };
+        _h.Db.Proyecto.Add(fueraDeLista);
+        await _h.Db.SaveChangesAsync();
+
+        var renombrado = await _h.CrearProyectos().ActualizarAsync(
+            fueraDeLista.PryIdProyecto,
+            new ProyectoRequest { Nombre = "Heredado renombrado", IdTipoProyecto = tipo, DocumentoLider = "700002" });
+        renombrado.Nombre.Should().Be("Heredado renombrado");
+        renombrado.NombreLider.Should().Be("Miembro Dos");
+
+        // Cambiar el líder a alguien que tampoco es líder sí se rechaza.
+        var error = await Falla(() => _h.CrearProyectos().ActualizarAsync(
+            fueraDeLista.PryIdProyecto,
+            new ProyectoRequest { Nombre = "Heredado renombrado", IdTipoProyecto = tipo, DocumentoLider = "700001" }));
+        error.Codigo.Should().Be("LIDER_INVALIDO");
+
+        // Y cambiarlo a un líder de la lista funciona.
+        var cambiado = await _h.CrearProyectos().ActualizarAsync(
+            fueraDeLista.PryIdProyecto,
+            new ProyectoRequest { Nombre = "Heredado renombrado", IdTipoProyecto = tipo, DocumentoLider = "800001" });
+        cambiado.NombreLider.Should().Be("Líder Uno");
+    }
+
+    [Fact]
     public async Task ElNombreEsUnicoEntreActivos_SinDistinguirMayusculas_YSeLiberaAlInactivar()
     {
         var primero = await Proyecto("Calidad", "organizacional");

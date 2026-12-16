@@ -32,7 +32,7 @@ public class GestionPropuestaService
     private readonly MapeadorFormulario _mapeador;
     private readonly ICatalogosFormularioProvider _catalogos;
     private readonly ResolutorLider _resolutorLider;
-    private readonly IPersonaActivaService _personas;
+    private readonly ILideresService _lideres;
     private readonly IMiembrosBrigadaService _brigada;
     private readonly IRegistradorEventos _eventos;
     private readonly INotificadorPropuestas _notificador;
@@ -50,7 +50,7 @@ public class GestionPropuestaService
         MapeadorFormulario mapeador,
         ICatalogosFormularioProvider catalogos,
         ResolutorLider resolutorLider,
-        IPersonaActivaService personas,
+        ILideresService lideres,
         IMiembrosBrigadaService brigada,
         IRegistradorEventos eventos,
         INotificadorPropuestas notificador,
@@ -62,7 +62,7 @@ public class GestionPropuestaService
         _mapeador = mapeador;
         _catalogos = catalogos;
         _resolutorLider = resolutorLider;
-        _personas = personas;
+        _lideres = lideres;
         _brigada = brigada;
         _eventos = eventos;
         _notificador = notificador;
@@ -290,20 +290,33 @@ public class GestionPropuestaService
             await FijarResponsableAsync(ctx, ficha, miembro, op, avisos, ct);
         }, ct);
 
-    /// <summary>La brigada asigna directamente un líder, elegido de todo el personal activo (R-LID-02).</summary>
+    /// <summary>La brigada asigna directamente un líder, elegido de la lista de líderes (R-LID-02 y R-LID-05).</summary>
     public Task AsignarLiderAsync(long id, string documento, CancellationToken ct = default)
         => EjecutarAsync(async (op, avisos) =>
         {
-            var persona = await _personas.ObtenerPorDocumentoAsync(documento?.Trim() ?? string.Empty, ct);
-            if (persona is null)
-            {
-                throw new ErrorNegocioException("LIDER_INVALIDO", "El líder debe ser una persona activa.", 422);
-            }
-
             var ctx = await CargarContextoAsync(id, ct);
+            var persona = await ObtenerLiderValidoAsync(documento, ctx, ct);
             var ficha = await AsegurarFichaAsync(ctx, op, avisos, new OpcionesFicha { LiderFijo = true }, ct);
             await CambiarLiderAsync(ctx, ficha, persona, OrigenLider.Brigada, null, op, avisos, ct);
         }, ct);
+
+    /// <summary>
+    /// R-LID-05: un líder nuevo debe estar en la lista de líderes y no puede ser el autor de la propuesta. Los dos casos dan
+    /// el mismo error y sin explicar el motivo, para no revelar al autor (anonimato).
+    /// </summary>
+    internal async Task<PersonaActiva> ObtenerLiderValidoAsync(
+        string? documento, ContextoGestion ctx, CancellationToken ct)
+    {
+        var persona = await _lideres.ObtenerAsync(documento, ct);
+        var autor = ctx.Contenido.Autor.Documento?.Trim();
+        if (persona is null || (!string.IsNullOrEmpty(autor) && persona.Documento == autor))
+        {
+            throw new ErrorNegocioException(
+                "LIDER_INVALIDO", "La persona elegida no está disponible como líder de esta propuesta.", 422);
+        }
+
+        return persona;
+    }
 
     /// <summary>
     /// Cambia el líder (R-LID-02, R-PRY-02, R-PRY-04): sin decisión final; descarta la decisión del líder

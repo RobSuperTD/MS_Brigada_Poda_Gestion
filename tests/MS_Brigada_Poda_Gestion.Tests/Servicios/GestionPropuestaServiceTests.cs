@@ -526,6 +526,41 @@ public class GestionPropuestaServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Lider_AsignarAQuienNoEstaEnLaListaDeLideres_Responde422_SinCrearLaFicha()
+    {
+        // 700002 es personal activo, pero no es jefe de nadie en la estructura.
+        var error = await Falla(() => _h.CrearServicio().AsignarLiderAsync(1, "700002"));
+
+        error.Codigo.Should().Be("LIDER_INVALIDO");
+        error.StatusCode.Should().Be(422);
+        (await _h.Db.Propuesta.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Lider_ElAutorNuncaPuedeSerElLiderDeSuPropuesta_AunqueFigureComoJefe()
+    {
+        _h.Organizacion.LideresAdicionales.Add("900001");
+        _h.FuentePersonas.Personas.Add(new BrigadaDePoda.Api.Servicios.Externos.Personas.PersonaActivaFuente(
+            "900001", "Autor Uno", "ANALISTA", "AREA A", "x", null));
+
+        var error = await Falla(() => _h.CrearServicio().AsignarLiderAsync(1, "900001"));
+
+        error.Codigo.Should().Be("LIDER_INVALIDO");
+        error.Message.Should().NotContain("autor", "el motivo no se revela para no exponer al autor");
+    }
+
+    [Fact]
+    public async Task Lider_ConLaEstructuraCaida_Responde503()
+    {
+        _h.Organizacion.Falla = true;
+
+        var error = await Falla(() => _h.CrearServicio().AsignarLiderAsync(1, "800002"));
+
+        error.Codigo.Should().Be("FUENTE_NO_DISPONIBLE");
+        error.StatusCode.Should().Be(503);
+    }
+
+    [Fact]
     public async Task CambiarElLider_DescartaLaDecisionDelAnterior_YVuelveAEvaluarElEstado()
     {
         await Brigada(CaminoCodigo.Eliminar);

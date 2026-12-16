@@ -75,6 +75,9 @@ public sealed class OrganizacionDesdeFuenteService : IOrganizacionService
         return vinculos;
     }
 
+    public async Task<IReadOnlyList<string>> ObtenerDocumentosLideresAsync(CancellationToken cancellationToken = default)
+        => (await _cache.ObtenerAsync(cancellationToken)).PorLider.Keys.ToList();
+
     public async Task<IReadOnlyList<AreaOrganizacional>> ObtenerAreasAsync(CancellationToken cancellationToken = default)
     {
         var personas = await _personas.ObtenerTodasAsync(cancellationToken);

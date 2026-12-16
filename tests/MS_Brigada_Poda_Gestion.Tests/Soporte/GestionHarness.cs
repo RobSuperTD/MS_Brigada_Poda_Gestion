@@ -27,6 +27,10 @@ public sealed class UsuarioFalso : ICurrentUser
 public sealed class OrganizacionFalsa : IOrganizacionService
 {
     public Dictionary<string, string> Jefes { get; } = new();
+
+    /// <summary>Líderes que figuran en la estructura con subordinados ajenos al escenario (no son jefe de ningún autor).</summary>
+    public HashSet<string> LideresAdicionales { get; } = new();
+
     public bool Falla { get; set; }
 
     public Task<bool> EsJefeInmediatoAsync(string documento, CancellationToken cancellationToken = default)
@@ -47,6 +51,16 @@ public sealed class OrganizacionFalsa : IOrganizacionService
 
     public Task<IReadOnlyList<VinculoOrganizacional>> ObtenerEstructuraAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<VinculoOrganizacional>>(Array.Empty<VinculoOrganizacional>());
+
+    public Task<IReadOnlyList<string>> ObtenerDocumentosLideresAsync(CancellationToken cancellationToken = default)
+    {
+        if (Falla)
+        {
+            throw new InvalidOperationException("estructura caída");
+        }
+
+        return Task.FromResult<IReadOnlyList<string>>(Jefes.Values.Concat(LideresAdicionales).Distinct().ToList());
+    }
 
     public Task<IReadOnlyList<AreaOrganizacional>> ObtenerAreasAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<AreaOrganizacional>>(Array.Empty<AreaOrganizacional>());
@@ -105,6 +119,7 @@ public sealed class GestionHarness : IDisposable
     {
         Organizacion.Jefes["900001"] = "800001";
         Organizacion.Jefes["900002"] = "800001";
+        Organizacion.LideresAdicionales.Add("800002");
 
         Miembros.Miembros.Add(new MiembroBrigada("700001", "Miembro Uno", "ANALISTA", "AREA A", null));
         Miembros.Miembros.Add(new MiembroBrigada("700002", "Miembro Dos", "JEFE", "AREA B", null));
@@ -132,6 +147,7 @@ public sealed class GestionHarness : IDisposable
     public NotificadorCaptura Notificador { get; } = new();
     public RespuestasFalsas Respuestas { get; } = new();
     public PersonaActivaService Personas { get; }
+    public LideresService Lideres => new(Organizacion, Personas, NullLogger<LideresService>.Instance);
     public GestionPropuestaService Servicio { get; private set; }
 
     public static RespuestaFormulario Respuesta(long id, string autor = "900001", string camino = "Eliminar", string? actividad = null) => new()
@@ -161,7 +177,7 @@ public sealed class GestionHarness : IDisposable
             new MapeadorFormulario(new CalculadoraHoras(new Dictionary<string, decimal>())),
             new CatalogosVacios(),
             resolutor,
-            Personas,
+            Lideres,
             Miembros,
             eventos,
             notificador ?? Notificador,
@@ -173,7 +189,7 @@ public sealed class GestionHarness : IDisposable
         => new(Db, Personas, slack, new RegistradorEventos(Db, Usuario, Reloj),
             Options.Create(new OpcionesSlack { UrlApp = urlApp }), NullLogger<NotificadorPropuestas>.Instance);
 
-    public ProyectoService CrearProyectos() => new(Db, Personas, Usuario, Reloj);
+    public ProyectoService CrearProyectos() => new(Db, Lideres, Usuario, Reloj);
 
     public AsociacionProyectosService CrearAsociacion(GestionPropuestaService? gestion = null)
         => new(Db, gestion ?? CrearServicio(), Personas, new RegistradorEventos(Db, Usuario, Reloj), Usuario);

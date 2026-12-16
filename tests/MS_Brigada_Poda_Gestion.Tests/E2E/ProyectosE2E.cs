@@ -41,7 +41,7 @@ public class ProyectosE2E : E2EBase
         await Error(await Cliente(Elenco.Brigada1).DeleteAsync($"/api/tipos-proyecto/{idTipo}"), HttpStatusCode.Conflict, "EN_USO");
     }
 
-    [Caso("CP-PRY-03", "El nombre del proyecto es único entre los activos (sin distinguir mayúsculas) y el líder debe ser una persona activa")]
+    [Caso("CP-PRY-03", "El nombre del proyecto es único entre los activos (sin distinguir mayúsculas) y el líder debe estar en la lista de líderes")]
     public async Task Pry03()
     {
         var tipo = await IdTipoProyecto("organizacional");
@@ -49,8 +49,11 @@ public class ProyectosE2E : E2EBase
 
         await Error(await Cliente(Elenco.Brigada1).PostAsync("/api/proyectos", Json(new { nombre = "  macro AHORRO ", idTipoProyecto = tipo, documentoLider = Elenco.Lider3 })),
             HttpStatusCode.Conflict, "PROYECTO_DUPLICADO");
-        (await Cliente(Elenco.Brigada1).PostAsync("/api/proyectos", Json(new { nombre = "Sin líder válido", idTipoProyecto = tipo, documentoLider = "1234567" })))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await Error(await Cliente(Elenco.Brigada1).PostAsync("/api/proyectos", Json(new { nombre = "Sin líder válido", idTipoProyecto = tipo, documentoLider = "1234567" })),
+            HttpStatusCode.UnprocessableEntity, "LIDER_INVALIDO");
+        // Una persona activa que no figura como jefe en la estructura tampoco es un líder disponible.
+        await Error(await Cliente(Elenco.Brigada1).PostAsync("/api/proyectos", Json(new { nombre = "No es líder", idTipoProyecto = tipo, documentoLider = Elenco.Autor2 })),
+            HttpStatusCode.UnprocessableEntity, "LIDER_INVALIDO");
         (await Cliente(Elenco.Brigada1).PostAsync("/api/proyectos", Json(new { nombre = "", idTipoProyecto = tipo, documentoLider = Elenco.Lider1 })))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await Cliente(Elenco.Colaborador).PostAsync("/api/proyectos", Json(new { nombre = "Intruso", idTipoProyecto = tipo, documentoLider = Elenco.Lider1 })))

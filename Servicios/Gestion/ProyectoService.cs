@@ -4,26 +4,25 @@ using BrigadaDePoda.Api.Domain.Entidades;
 using BrigadaDePoda.Api.Domain.Servicios;
 using BrigadaDePoda.Api.Dtos.Gestion;
 using BrigadaDePoda.Api.Seguridad;
-using BrigadaDePoda.Api.Servicios.Externos.Personas;
 using Microsoft.EntityFrameworkCore;
 
 namespace BrigadaDePoda.Api.Servicios.Gestion;
 
 /// <summary>
-/// Tipos de proyecto y proyectos (tanda 3 §2.6). El líder responsable de un proyecto se elige del personal
-/// activo; inactivar un proyecto no lo desasocia de las propuestas existentes.
+/// Tipos de proyecto y proyectos (tanda 3 §2.6). El líder responsable de un proyecto se elige de la lista de líderes
+/// (tanda 4, R-LID-05); inactivar un proyecto no lo desasocia de las propuestas existentes.
 /// </summary>
 public class ProyectoService
 {
     private readonly AppDbContext _db;
-    private readonly IPersonaActivaService _personas;
+    private readonly ILideresService _lideres;
     private readonly ICurrentUser _usuario;
     private readonly TimeProvider _reloj;
 
-    public ProyectoService(AppDbContext db, IPersonaActivaService personas, ICurrentUser usuario, TimeProvider reloj)
+    public ProyectoService(AppDbContext db, ILideresService lideres, ICurrentUser usuario, TimeProvider reloj)
     {
         _db = db;
-        _personas = personas;
+        _lideres = lideres;
         _usuario = usuario;
         _reloj = reloj;
     }
@@ -121,13 +120,13 @@ public class ProyectoService
 
     public async Task<ProyectoDetalleResponse> CrearAsync(ProyectoRequest solicitud, CancellationToken ct = default)
     {
-        var (nombre, tipo, lider) = await ValidarAsync(solicitud, null, ct);
+        var (nombre, tipo, liderDocumento, liderNombre) = await ValidarAsync(solicitud, null, ct);
         var proyecto = new Proyecto
         {
             PryProyecto = nombre,
             PryTipTipoProyecto = tipo,
-            PryIdDocumentoLider = lider.Documento,
-            PryNombreLider = lider.Nombre,
+            PryIdDocumentoLider = liderDocumento,
+            PryNombreLider = liderNombre,
             PryUsuarioCreacion = Actor(),
             PryFechaCreacion = Ahora()
         };
@@ -142,11 +141,11 @@ public class ProyectoService
                            .FirstOrDefaultAsync(p => p.PryIdProyecto == id, ct)
                        ?? throw new ErrorNegocioException("NOT_FOUND", "El proyecto no existe.", 404);
 
-        var (nombre, tipo, lider) = await ValidarAsync(solicitud, id, ct);
+        var (nombre, tipo, liderDocumento, liderNombre) = await ValidarAsync(solicitud, proyecto, ct);
         proyecto.PryProyecto = nombre;
         proyecto.PryTipTipoProyecto = tipo;
-        proyecto.PryIdDocumentoLider = lider.Documento;
-        proyecto.PryNombreLider = lider.Nombre;
+        proyecto.PryIdDocumentoLider = liderDocumento;
+        proyecto.PryNombreLider = liderNombre;
         proyecto.PryUsuarioModificacion = Actor();
         proyecto.PryFechaModificacion = Ahora();
         await _db.SaveChangesAsync(ct);
@@ -169,8 +168,12 @@ public class ProyectoService
 
     // ---------------------------------------------------------------- reglas
 
-    private async Task<(string Nombre, TipoProyecto Tipo, PersonaActiva Lider)> ValidarAsync(
-        ProyectoRequest solicitud, long? idActual, CancellationToken ct)
+    /// <summary>
+    /// Valida nombre, tipo y líder. El líder debe estar en la lista de líderes (R-LID-05, <c>422 LIDER_INVALIDO</c>), pero al editar
+    /// un proyecto solo se revalida si el líder cambia: un líder ya guardado fuera de la lista se conserva.
+    /// </summary>
+    private async Task<(string Nombre, TipoProyecto Tipo, string? LiderDocumento, string? LiderNombre)> ValidarAsync(
+        ProyectoRequest solicitud, Proyecto? actual, CancellationToken ct)
     {
         var nombre = (solicitud.Nombre ?? string.Empty).Trim();
         if (nombre.Length == 0)
@@ -181,10 +184,25 @@ public class ProyectoService
         var tipo = await _db.TipoProyecto.FirstOrDefaultAsync(t => t.TipIdTipoProyecto == solicitud.IdTipoProyecto && t.TipEstado, ct)
                    ?? throw Invalido("idTipoProyecto", "El tipo de proyecto no existe o está inactivo.");
 
-        var lider = await _personas.ObtenerPorDocumentoAsync(solicitud.DocumentoLider?.Trim() ?? string.Empty, ct)
-                    ?? throw Invalido("documentoLider", "El líder responsable debe ser una persona activa.");
+        var documento = solicitud.DocumentoLider?.Trim() ?? string.Empty;
+        string? liderDocumento;
+        string? liderNombre;
+        if (actual is not null && documento.Length > 0 && documento == actual.PryIdDocumentoLider)
+        {
+            liderDocumento = actual.PryIdDocumentoLider;
+            liderNombre = actual.PryNombreLider;
+        }
+        else
+        {
+            var lider = await _lideres.ObtenerAsync(documento, ct)
+                        ?? throw new ErrorNegocioException(
+                            "LIDER_INVALIDO", "El líder responsable debe estar en la lista de líderes.", 422);
+            liderDocumento = lider.Documento;
+            liderNombre = lider.Nombre;
+        }
 
         var clave = nombre.ToLower();
+        var idActual = actual?.PryIdProyecto;
         var duplicado = await _db.Proyecto.AnyAsync(
             p => p.PryEstado && p.PryProyecto.ToLower() == clave && p.PryIdProyecto != idActual, ct);
         if (duplicado)
@@ -192,7 +210,7 @@ public class ProyectoService
             throw new ErrorNegocioException("PROYECTO_DUPLICADO", "Ya existe un proyecto activo con ese nombre.", 409);
         }
 
-        return (nombre, tipo, lider);
+        return (nombre, tipo, liderDocumento, liderNombre);
     }
 
     private async Task<TipoProyecto> ObtenerTipoAsync(long id, CancellationToken ct)

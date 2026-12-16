@@ -29,7 +29,7 @@ public static class Elenco
     // Líderes: colaboradores comunes (permiso 924) que son jefes de algunos autores.
     public const string Lider1 = "8000001";
     public const string Lider2 = "8000002";   // sin correo organizacional: no recibe avisos de Slack
-    public const string Lider3 = "8000003";   // persona activa sin jefes a cargo (sirve de líder asignado a mano)
+    public const string Lider3 = "8000003";   // líder sin autores a cargo (sirve de líder asignado a mano)
 
     // Autores del formulario: no entran a la aplicación.
     public const string Autor1 = "9000001";   // su jefe es Lider1
@@ -141,6 +141,8 @@ public sealed class FabricaE2E : ApiFactory
         Organizacion.Jefes[Elenco.Autor1] = Elenco.Lider1;
         Organizacion.Jefes[Elenco.Autor2] = Elenco.Lider1;
         Organizacion.Jefes[Elenco.Autor3] = Elenco.Lider2;
+        // Lider3 figura en la estructura (con subordinados que no son autores): sirve de líder asignado a mano.
+        Organizacion.LideresAdicionales.Add(Elenco.Lider3);
 
         Miembros.Miembros.Add(new MiembroBrigada(Elenco.Brigada1, "Brigada Uno", "ANALISTA", "PLANEACION", null));
         Miembros.Miembros.Add(new MiembroBrigada(Elenco.Brigada2, "Brigada Dos", "ANALISTA", "PLANEACION", null));

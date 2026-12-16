@@ -130,6 +130,13 @@ public class OrganizacionFakeService : IOrganizacionService
         return Task.FromResult<IReadOnlyList<VinculoOrganizacional>>(vinculos);
     }
 
+    public Task<IReadOnlyList<string>> ObtenerDocumentosLideresAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<string>>(_opciones.Usuarios
+            .Where(usuario => usuario.EsJefe)
+            .Select(usuario => usuario.Documento)
+            .Distinct()
+            .ToList());
+
     public Task<IReadOnlyList<AreaOrganizacional>> ObtenerAreasAsync(CancellationToken cancellationToken = default)
     {
         var areas = EstructuraOrganizacionalMock.Areas

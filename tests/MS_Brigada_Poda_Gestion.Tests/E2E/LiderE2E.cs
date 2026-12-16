@@ -172,15 +172,42 @@ public class LiderE2E : E2EBase
         (await Detalle(Elenco.Brigada1, 150)).GetProperty("lider").GetProperty("documento").GetString().Should().Be(Elenco.Lider1);
     }
 
-    [Caso("CP-LID-08", "El líder asignado a mano debe ser una persona activa")]
+    [Caso("CP-LID-08", "El líder asignado a mano debe estar en la lista de líderes y no puede ser el autor")]
     public async Task Lid08()
     {
         Respuesta(150, Elenco.Autor1);
 
         await Error(await AsignarLider(Elenco.Brigada1, 150, "1234567"), HttpStatusCode.UnprocessableEntity, "LIDER_INVALIDO");
+        // Persona activa que no es jefe de nadie en la estructura.
+        await Error(await AsignarLider(Elenco.Brigada1, 150, Elenco.Autor2), HttpStatusCode.UnprocessableEntity, "LIDER_INVALIDO");
+        // El autor nunca es el líder de su propia propuesta, aunque figure como jefe en la estructura (mismo error: no se revela el motivo).
+        App.Organizacion.LideresAdicionales.Add(Elenco.Autor1);
+        await Error(await AsignarLider(Elenco.Brigada1, 150, Elenco.Autor1), HttpStatusCode.UnprocessableEntity, "LIDER_INVALIDO");
+        FichasCreadas().Should().Be(0, "una asignación rechazada no crea la ficha");
         (await Cliente(Elenco.Brigada1).PatchAsync("/api/propuestas/150/lider", Json(new { documento = "" }))).StatusCode
             .Should().Be(HttpStatusCode.BadRequest);
         (await AsignarLider(Elenco.Colaborador, 150, Elenco.Lider3)).StatusCode.Should().Be(HttpStatusCode.Forbidden, "solo la brigada asigna líderes");
+    }
+
+    [Caso("CP-LID-12", "La lista de líderes: jefes de la estructura que son personal activo, por nombre y sin correos; la ven la brigada y los líderes")]
+    public async Task Lid12()
+    {
+        var porBrigada = await Exito(await Cliente(Elenco.Brigada1).GetAsync("/api/lideres"));
+        var porLider = await Exito(await Cliente(Elenco.Lider1).GetAsync("/api/lideres"));
+
+        var documentos = porBrigada.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("documento").GetString()).ToList();
+        documentos.Should().Equal(Elenco.Lider2, Elenco.Lider3, Elenco.Lider1);   // por nombre: Lider Dos, Lider Tres, Lider Uno
+        porBrigada.GetProperty("total").GetInt32().Should().Be(3);
+        porLider.GetProperty("total").GetInt32().Should().Be(3);
+
+        var items = porBrigada.GetProperty("items");
+        items[0].GetProperty("tieneCorreo").GetBoolean().Should().BeFalse("Lider2 no tiene correo");
+        items[2].GetProperty("cargo").GetString().Should().Be("JEFE DE PRODUCCION");
+        items[2].GetProperty("tieneCorreo").GetBoolean().Should().BeTrue();
+        porBrigada.GetRawText().Should().NotContain("@", "la lista nunca expone correos");
+
+        App.Organizacion.Falla = true;
+        await Error(await Cliente(Elenco.Brigada1).GetAsync("/api/lideres"), HttpStatusCode.ServiceUnavailable, "FUENTE_NO_DISPONIBLE");
     }
 
     [Caso("CP-LID-09", "Un líder ya guardado no cambia aunque cambie la jerarquía; las propuestas sin ficha sí siguen a la estructura")]

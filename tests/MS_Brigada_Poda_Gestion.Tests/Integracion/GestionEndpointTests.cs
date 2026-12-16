@@ -72,7 +72,13 @@ public class ApiFactoryGestion : ApiFactorySinFuncionalidades
             ["Auth:Fake:Usuarios:10:Rol"] = "Miembro de brigada",
             ["Auth:Fake:Usuarios:10:Permisos:0"] = "890",
             ["Auth:Fake:Usuarios:10:Permisos:1"] = "923",
-            ["Auth:Fake:Usuarios:10:Permisos:2"] = "924"
+            ["Auth:Fake:Usuarios:10:Permisos:2"] = "924",
+
+            // «Líder Sintético 1» de las personas simuladas, jefe de la persona 1000000001: figura en la lista de líderes.
+            ["Auth:Fake:Usuarios:11:Documento"] = "1000000101",
+            ["Auth:Fake:Usuarios:11:Nombre"] = "Líder Sintético 1",
+            ["Auth:Fake:Usuarios:11:Rol"] = "COLABORADOR",
+            ["Auth:Fake:Usuarios:11:Colaboradores:0"] = "1000000001"
         }));
 
         Respuestas.Agregar(500, "20000002", "Eliminar");
