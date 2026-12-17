@@ -24,7 +24,7 @@ public static class ReglasCierre
 
     /// <summary>
     /// Valida el cierre manual por la brigada. Solo se cierra desde <c>en_proceso</c> y con decisión
-    /// final; si es una acción (eliminar, simplificar, automatizar) hacen falta personas (entero &gt; 0)
+    /// final; si es una acción (eliminar o simplificar) hacen falta personas (entero &gt; 0)
     /// y horas/mes (decimal &gt; 0).
     /// </summary>
     public static ResultadoCierre ValidarCierre(

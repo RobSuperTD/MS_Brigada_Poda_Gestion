@@ -313,8 +313,8 @@ public class ConsultaPropuestasService
     {
         var c = v.Contenido;
         var f = v.Ficha;
-        var final = f?.PreCamCaminoFinal?.CamCamino;
-        var brigada = f?.PreCamCaminoBrigada?.CamCamino;
+        var final = Cod(f?.PreCamCaminoFinal);
+        var brigada = Cod(f?.PreCamCaminoBrigada);
 
         return new PropuestaGestionResponse
         {
@@ -331,7 +331,7 @@ public class ConsultaPropuestasService
             DecisionUsuario = c.DecisionUsuario,
             // El líder decide sin condicionarse: no ve la decisión de la brigada hasta que hay decisión final.
             DecisionBrigada = paraLider && final is null ? null : brigada,
-            DecisionLider = f?.PreCamCaminoLider?.CamCamino,
+            DecisionLider = Cod(f?.PreCamCaminoLider),
             DecisionFinal = final,
             ConfirmacionPendiente = f?.PreConfirmacionPendiente ?? false,
             DocumentoDecisorBrigada = paraLider ? null : f?.PreIdDocumentoDecisorBrigada,
@@ -445,9 +445,9 @@ public class ConsultaPropuestasService
 
         consulta = consulta
             .Where(v => Coincide(f.DecisionUsuario, v.Contenido.DecisionUsuario))
-            .Where(v => Coincide(f.DecisionBrigada, v.Ficha?.PreCamCaminoBrigada?.CamCamino))
-            .Where(v => Coincide(f.DecisionLider, v.Ficha?.PreCamCaminoLider?.CamCamino))
-            .Where(v => Coincide(f.DecisionFinal, v.Ficha?.PreCamCaminoFinal?.CamCamino))
+            .Where(v => Coincide(f.DecisionBrigada, Cod(v.Ficha?.PreCamCaminoBrigada)))
+            .Where(v => Coincide(f.DecisionLider, Cod(v.Ficha?.PreCamCaminoLider)))
+            .Where(v => Coincide(f.DecisionFinal, Cod(v.Ficha?.PreCamCaminoFinal)))
             .Where(v => Coincide(f.Lider, v.Lider.Documento))
             .Where(v => Coincide(f.Responsable, v.Ficha?.PreDocumentoResponsable));
 
@@ -496,9 +496,9 @@ public class ConsultaPropuestasService
             "lider" => v => Clave(v.Lider.Nombre),
             "responsable" => v => Clave(v.Ficha?.PreResponsable),
             "decisionusuario" => v => v.Contenido.DecisionUsuario,
-            "decisionbrigada" => v => v.Ficha?.PreCamCaminoBrigada?.CamCamino,
-            "decisionlider" => v => v.Ficha?.PreCamCaminoLider?.CamCamino,
-            "decisionfinal" => v => v.Ficha?.PreCamCaminoFinal?.CamCamino,
+            "decisionbrigada" => v => Cod(v.Ficha?.PreCamCaminoBrigada),
+            "decisionlider" => v => Cod(v.Ficha?.PreCamCaminoLider),
+            "decisionfinal" => v => Cod(v.Ficha?.PreCamCaminoFinal),
             _ => v => v.Contenido.FechaFormulario
         };
 
@@ -507,6 +507,9 @@ public class ConsultaPropuestasService
         ordenada = descendente ? ordenada.ThenByDescending(selector) : ordenada.ThenBy(selector);
         return ordenada.ThenBy(v => v.Contenido.IdRespuestaFormulario);
     }
+
+    /// <summary>Código de una decisión guardada; «automatizar» (anterior a la tanda 4) se lee como «simplificar».</summary>
+    private static string? Cod(Camino? camino) => CaminoCodigo.Normalizar(camino?.CamCamino);
 
     /// <summary>Clave de orden de un texto: normalizado, o <c>null</c> si no hay valor (va siempre al final).</summary>
     private static IComparable? Clave(string? texto)

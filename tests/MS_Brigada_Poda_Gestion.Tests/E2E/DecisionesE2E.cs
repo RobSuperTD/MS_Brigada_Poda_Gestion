@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.Json;
+using BrigadaDePoda.Api.Data;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MS_Brigada_Poda_Gestion.Tests.E2E;
 
@@ -98,11 +101,11 @@ public class DecisionesE2E : E2EBase
         await Exito(await DecidirBrigada(Elenco.Brigada1, 150, "eliminar"));
         await Exito(await DecidirBrigada(Elenco.Brigada2, 150, "simplificar"));   // otro miembro, otro valor
         await Exito(await DecidirLider(Elenco.Lider1, 150, "eliminar"));
-        await Exito(await DecidirLider(Elenco.Lider1, 150, "automatizar"));
+        await Exito(await DecidirLider(Elenco.Lider1, 150, "mantener"));
 
         var detalle = await Detalle(Elenco.Brigada1, 150);
         detalle.GetProperty("decisionBrigada").GetString().Should().Be("simplificar");
-        detalle.GetProperty("decisionLider").GetString().Should().Be("automatizar");
+        detalle.GetProperty("decisionLider").GetString().Should().Be("mantener");
         detalle.GetProperty("estado").GetString().Should().Be("en_revision");
 
         var cambios = await Eventos(Elenco.Brigada1, 150, "decision_brigada");
@@ -125,12 +128,12 @@ public class DecisionesE2E : E2EBase
         detalle.GetProperty("decisionBrigada").ValueKind.Should().Be(JsonValueKind.Null, "la decisión bloqueada no quedó registrada");
     }
 
-    [Caso("CP-DEC-05", "Solo valen eliminar, simplificar, automatizar, aclarar procedimiento y mantener")]
+    [Caso("CP-DEC-05", "Solo valen eliminar, simplificar, aclarar procedimiento y mantener («automatizar» ya no existe)")]
     public async Task Dec05()
     {
         Respuesta(150, Elenco.Autor1);
 
-        foreach (var invalido in new[] { "no_se", "inventada", "" })
+        foreach (var invalido in new[] { "no_se", "automatizar", "inventada", "" })
         {
             (await DecidirBrigada(Elenco.Brigada1, 150, invalido)).StatusCode.Should().Be(HttpStatusCode.BadRequest, $"«{invalido}» no es válida");
             (await DecidirLider(Elenco.Lider1, 150, invalido)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -202,7 +205,7 @@ public class DecisionesE2E : E2EBase
         await Error(await Confirmar(Elenco.Brigada2, 150, "eliminar"), HttpStatusCode.Conflict, "CONFIRMACION_NO_PENDIENTE");
 
         await Exito(await DecidirBrigada(Elenco.Brigada1, 150, "aclarar_procedimiento"));
-        (await Confirmar(Elenco.Brigada2, 150, "aclarar_procedimiento")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "confirmar exige eliminar, simplificar, automatizar o mantener");
+        (await Confirmar(Elenco.Brigada2, 150, "aclarar_procedimiento")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "confirmar exige eliminar, simplificar o mantener");
 
         await Exito(await DecidirBrigada(Elenco.Brigada1, 151, "aclarar_procedimiento"));
         await Error(await Confirmar(Elenco.Brigada2, 151, "eliminar"), HttpStatusCode.UnprocessableEntity, "LIDER_REQUERIDO");
@@ -227,6 +230,37 @@ public class DecisionesE2E : E2EBase
         porBrigada.GetProperty("brigada").GetString().Should().Be("eliminar");
         porBrigada.GetProperty("lider").GetString().Should().Be("eliminar");
         porBrigada.GetProperty("usuario").GetString().Should().Be("simplificar");
+    }
+
+    [Caso("CP-DEC-12", "Una decisión guardada como «automatizar» antes de la tanda 4 se lee, se filtra y se agrupa como «simplificar»")]
+    public async Task Dec12()
+    {
+        Respuesta(150, Elenco.Autor1, NoSe);
+        await Exito(await DecidirBrigada(Elenco.Brigada1, 150, "eliminar"));
+
+        // Dato anterior: la decisión de la brigada quedó guardada como «automatizar».
+        using (var scope = App.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var camino = await db.Camino.FirstOrDefaultAsync(c => c.CamCamino == "automatizar" && c.CamTipoCamino == "decidido");
+            if (camino is null)
+            {
+                camino = new BrigadaDePoda.Api.Domain.Entidades.Camino { CamCamino = "automatizar", CamLabel = "Automatizar", CamTipoCamino = "decidido", CamUsuarioCreacion = "migracion" };
+                db.Camino.Add(camino);
+            }
+
+            (await db.Propuesta.SingleAsync(p => p.PreIdRespuestaFormulario == 150)).PreCamCaminoBrigada = camino;
+            await db.SaveChangesAsync();
+        }
+
+        var detalle = await Detalle(Elenco.Brigada1, 150);
+        detalle.GetProperty("decisionBrigada").GetString().Should().Be("simplificar");
+        Ids(await Lista(Elenco.Brigada1, "alcance=backlog&decisionBrigada=simplificar")).Should().Equal(150);
+        Ids(await Lista(Elenco.Brigada1, "alcance=backlog&decisionBrigada=automatizar")).Should().BeEmpty("ya no existe como valor");
+
+        // Con el líder en «simplificar» concuerdan: decisión final «simplificar» y ya no exige nada especial.
+        await Exito(await DecidirLider(Elenco.Lider1, 150, "simplificar"));
+        (await Detalle(Elenco.Brigada1, 150)).GetProperty("decisionFinal").GetString().Should().Be("simplificar");
     }
 
     [Caso("CP-DEC-11", "La decisión del usuario viene solo del formulario: ni la clasificación ni nada la cambia")]

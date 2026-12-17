@@ -67,23 +67,31 @@ public static class CaminoCodigo
 {
     public const string Eliminar = "eliminar";
     public const string Simplificar = "simplificar";
-    public const string Automatizar = "automatizar";
     public const string AclararProcedimiento = "aclarar_procedimiento";
     public const string Mantener = "mantener";
     public const string NoSe = "no_se";
 
-    /// <summary>Acciones que se tratan igual: concuerdan y exigen impacto para cerrar (R-DEC-04).</summary>
-    public static readonly IReadOnlyList<string> Acciones = new[] { Eliminar, Simplificar, Automatizar };
+    /// <summary>
+    /// <b>Retirado en la tanda 4 (R-DEC-10):</b> «Automatizar» es lo mismo que «Simplificar». Ya no se ofrece ni se acepta;
+    /// el código se conserva solo para leer datos anteriores (<see cref="Normalizar"/>) y por el catálogo heredado.
+    /// </summary>
+    public const string Automatizar = "automatizar";
 
-    public static bool EsAccion(string? codigo) => codigo is not null && Acciones.Contains(codigo);
+    /// <summary>Lo que se lee de los datos anteriores a la tanda 4: <c>automatizar</c> pasa a <c>simplificar</c>.</summary>
+    public static string? Normalizar(string? codigo) => codigo == Automatizar ? Simplificar : codigo;
+
+    /// <summary>Acciones que concuerdan entre sí y exigen impacto para cerrar.</summary>
+    public static readonly IReadOnlyList<string> Acciones = new[] { Eliminar, Simplificar };
+
+    public static bool EsAccion(string? codigo) => Normalizar(codigo) is { } c && Acciones.Contains(c);
 
     /// <summary>Valores que puede registrar la brigada o el líder.</summary>
     public static readonly IReadOnlyList<string> DecisionesDeGestion =
-        new[] { Eliminar, Simplificar, Automatizar, AclararProcedimiento, Mantener };
+        new[] { Eliminar, Simplificar, AclararProcedimiento, Mantener };
 
     /// <summary>Valores válidos de la confirmación (R-DEC-05).</summary>
     public static readonly IReadOnlyList<string> Confirmaciones =
-        new[] { Eliminar, Simplificar, Automatizar, Mantener };
+        new[] { Eliminar, Simplificar, Mantener };
 }
 
 /// <summary>Decisiones del jefe inmediato sobre una propuesta.</summary>

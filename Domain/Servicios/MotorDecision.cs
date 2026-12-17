@@ -38,9 +38,9 @@ public sealed record ResultadoDecision(
 }
 
 /// <summary>
-/// Motor de decisión de la tanda 3 (R-DEC-01 a R-DEC-08). Es <b>puro</b>: sin base de datos, sin
+/// Motor de decisión (R-DEC-01 a R-DEC-08 de la tanda 3, sin «automatizar» desde la tanda 4). Es <b>puro</b>: sin base de datos, sin
 /// reloj ni servicios externos, para poder probarse por completo. Su oráculo es la matriz de las
-/// 180 combinaciones de <c>docs/anexo_matriz_decision.md</c>.
+/// 100 combinaciones de <c>docs/anexo_matriz_decision.md</c>.
 /// </summary>
 public static class MotorDecision
 {
@@ -52,6 +52,11 @@ public static class MotorDecision
     /// <param name="lider">Decisión del líder, o <c>null</c> si no ha decidido (o no hay líder).</param>
     public static ResultadoDecision Evaluar(string? usuario, string? brigada, string? lider)
     {
+        // Las decisiones guardadas antes de la tanda 4 pueden ser «automatizar»: se tratan como «simplificar» (R-DEC-10).
+        usuario = CaminoCodigo.Normalizar(usuario);
+        brigada = CaminoCodigo.Normalizar(brigada);
+        lider = CaminoCodigo.Normalizar(lider);
+
         // R-DEC-05: la decisión de brigada «aclarar procedimiento» manda sobre cualquier concordancia.
         if (brigada == CaminoCodigo.AclararProcedimiento)
         {

@@ -160,14 +160,14 @@ public sealed partial class MapeadorFormulario
     /// <summary>
     /// <c>Simplificar - Optimizar</c> → <c>simplificar</c>; <c>Aclarar procedimiento</c> →
     /// <c>aclarar_procedimiento</c>; <c>Eliminar</c> → <c>eliminar</c>; <c>No sé</c> → <c>no_se</c>;
-    /// <c>Automatizar</c> → <c>automatizar</c>. El usuario no puede sugerir <c>mantener</c>.
+    /// <c>Automatizar</c> → <c>simplificar</c> (tanda 4, R-DEC-10). El usuario no puede sugerir <c>mantener</c>.
     /// </summary>
     public static string? MapearDecisionUsuario(string? texto)
     {
         var n = NormalizadorTexto.Normalizar(texto);
         if (n.StartsWith("simplificar", StringComparison.Ordinal)) return CaminoCodigo.Simplificar;
         if (n.StartsWith("eliminar", StringComparison.Ordinal)) return CaminoCodigo.Eliminar;
-        if (n.StartsWith("automatizar", StringComparison.Ordinal)) return CaminoCodigo.Automatizar;
+        if (n.StartsWith("automatizar", StringComparison.Ordinal)) return CaminoCodigo.Simplificar;
         if (n.StartsWith("aclarar", StringComparison.Ordinal)) return CaminoCodigo.AclararProcedimiento;
         if (n == "no se") return CaminoCodigo.NoSe;
         return null;

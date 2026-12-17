@@ -129,7 +129,7 @@ public class MapeadorFormularioTests
     [InlineData("Aclarar procedimiento", CaminoCodigo.AclararProcedimiento)]
     [InlineData("Eliminar", CaminoCodigo.Eliminar)]
     [InlineData("No sé", CaminoCodigo.NoSe)]
-    [InlineData("Automatizar", CaminoCodigo.Automatizar)]
+    [InlineData("Automatizar", CaminoCodigo.Simplificar)]
     [InlineData("Mantener", null)]
     [InlineData("Valor desconocido", null)]
     [InlineData(null, null)]

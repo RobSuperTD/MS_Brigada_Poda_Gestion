@@ -41,7 +41,7 @@ public sealed record PropuestaContenido
     public IReadOnlyList<OpcionCatalogo> Herramientas { get; init; } = Array.Empty<OpcionCatalogo>();
     public OpcionCatalogo? Control { get; init; }
 
-    /// <summary>Camino sugerido por el autor: <c>eliminar</c>, <c>simplificar</c>, <c>automatizar</c>,
+    /// <summary>Camino sugerido por el autor: <c>eliminar</c>, <c>simplificar</c> (incluye lo que el autor sugirió como «automatizar»),
     /// <c>aclarar_procedimiento</c> o <c>no_se</c>; <c>null</c> si no se pudo mapear.</summary>
     public string? DecisionUsuario { get; init; }
 

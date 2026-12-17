@@ -210,7 +210,7 @@ public class GestionPropuestaService
             {
                 throw new ErrorNegocioException(
                     ReglasCierre.TransicionInvalida,
-                    "Solo se registra el impacto de una propuesta en proceso con decisión final eliminar, simplificar o automatizar.",
+                    "Solo se registra el impacto de una propuesta en proceso con decisión final eliminar o simplificar.",
                     422);
             }
 
@@ -777,7 +777,8 @@ public class GestionPropuestaService
         return camino;
     }
 
-    internal static string? CodigoDe(Camino? camino) => camino?.CamCamino;
+    /// <summary>Código de la decisión guardada; un «automatizar» anterior a la tanda 4 se lee como «simplificar» (R-DEC-10).</summary>
+    internal static string? CodigoDe(Camino? camino) => CaminoCodigo.Normalizar(camino?.CamCamino);
 
     internal static string? DocumentoResponsable(Propuesta ficha) => ficha.PreDocumentoResponsable;
 

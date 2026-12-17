@@ -5,15 +5,16 @@ using Xunit;
 
 namespace MS_Brigada_Poda_Gestion.Tests.Dominio;
 
-/// <summary>Pruebas del motor de decisión (R-DEC) contra la matriz completa de 180 combinaciones.</summary>
+/// <summary>Pruebas del motor de decisión (R-DEC) contra la matriz completa de 100 combinaciones (sin «automatizar», tanda 4).</summary>
 public class MotorDecisionTests
 {
     public static IEnumerable<object?[]> Matriz => MatrizDecisionCasos.Todas;
 
     [Fact]
-    public void LaMatriz_TieneLas180Combinaciones()
+    public void LaMatriz_TieneLas100Combinaciones()
     {
-        MatrizDecisionCasos.Todas.Count().Should().Be(5 * 6 * 6);
+        MatrizDecisionCasos.Todas.Count().Should().Be(4 * 5 * 5);
+        MatrizDecisionCasos.Todas.SelectMany(c => c.OfType<string>()).Should().NotContain(CaminoCodigo.Automatizar);
     }
 
     [Theory]
@@ -27,6 +28,26 @@ public class MotorDecisionTests
         resultado.DecisionFinal.Should().Be(final);
         resultado.ConfirmacionPendiente.Should().Be(pendiente);
         resultado.TieneDecisionFinal.Should().Be(final is not null);
+    }
+
+    [Theory]
+    [InlineData(CaminoCodigo.Automatizar, CaminoCodigo.Simplificar)]
+    [InlineData(CaminoCodigo.Eliminar, CaminoCodigo.Eliminar)]
+    [InlineData(null, null)]
+    public void Normalizar_LeeAutomatizarComoSimplificar(string? entrada, string? esperado)
+    {
+        CaminoCodigo.Normalizar(entrada).Should().Be(esperado);
+    }
+
+    [Fact]
+    public void Evaluar_UnaDecisionGuardadaComoAutomatizar_SeTrataComoSimplificar()
+    {
+        // Datos anteriores a la tanda 4: brigada «automatizar» y líder «simplificar» concuerdan.
+        var resultado = MotorDecision.Evaluar(CaminoCodigo.NoSe, CaminoCodigo.Automatizar, CaminoCodigo.Simplificar);
+
+        resultado.DecisionFinal.Should().Be(CaminoCodigo.Simplificar);
+        resultado.Concordancia.Should().Be(Concordancia.BrigadaYLider);
+        CaminoCodigo.EsAccion(CaminoCodigo.Automatizar).Should().BeTrue("una decisión final «automatizar» anterior sigue exigiendo impacto");
     }
 
     [Fact]
@@ -77,7 +98,6 @@ public class MotorDecisionTests
     [Theory]
     [InlineData(CaminoCodigo.Eliminar, EstadoPropuesta.EnProceso)]
     [InlineData(CaminoCodigo.Simplificar, EstadoPropuesta.EnProceso)]
-    [InlineData(CaminoCodigo.Automatizar, EstadoPropuesta.EnProceso)]
     [InlineData(CaminoCodigo.Mantener, EstadoPropuesta.Cerrada)]
     public void Confirmar_EsLaDecisionFinal_SinConcordanciaConElLider(string decision, string estado)
     {
@@ -92,6 +112,7 @@ public class MotorDecisionTests
     [Theory]
     [InlineData(CaminoCodigo.AclararProcedimiento)]
     [InlineData(CaminoCodigo.NoSe)]
+    [InlineData(CaminoCodigo.Automatizar)]
     [InlineData("otra")]
     public void Confirmar_RechazaValoresQueNoSonUnaDecision(string decision)
     {
@@ -105,6 +126,7 @@ public class MotorDecisionTests
     [InlineData(CaminoCodigo.AclararProcedimiento, true)]
     [InlineData(CaminoCodigo.Mantener, true)]
     [InlineData(CaminoCodigo.NoSe, false)]
+    [InlineData(CaminoCodigo.Automatizar, false)]
     [InlineData(null, false)]
     [InlineData("x", false)]
     public void EsDecisionValida_AceptaSoloLasDecisionesDeGestion(string? valor, bool esperado)

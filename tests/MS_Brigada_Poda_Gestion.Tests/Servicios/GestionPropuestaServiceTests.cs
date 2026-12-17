@@ -423,7 +423,7 @@ public class GestionPropuestaServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task LaConfirmacion_SoloAceptaEliminarSimplificarAutomatizarOMantener()
+    public async Task LaConfirmacion_SoloAceptaEliminarSimplificarOMantener()
     {
         await Brigada(CaminoCodigo.AclararProcedimiento);
         _h.ComoUsuario("700002");
@@ -431,6 +431,21 @@ public class GestionPropuestaServiceTests : IDisposable
         var error = await Falla(() => _h.CrearServicio().ConfirmarAsync(1, CaminoCodigo.AclararProcedimiento));
 
         error.Codigo.Should().Be("VALIDATION_ERROR");
+        (await Falla(() => _h.CrearServicio().ConfirmarAsync(1, CaminoCodigo.Automatizar))).Codigo.Should().Be("VALIDATION_ERROR");
+    }
+
+    [Theory]
+    [InlineData(CaminoCodigo.Automatizar)]
+    [InlineData("inventada")]
+    public async Task LasDecisionesDeBrigadaYLider_NoAceptanAutomatizar(string camino)
+    {
+        var brigada = await Falla(() => _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, camino));
+        _h.ComoUsuario("800001", "Líder Uno");
+        var lider = await Falla(() => _h.CrearServicio().RegistrarDecisionLiderAsync(1, camino));
+
+        brigada.Codigo.Should().Be("VALIDATION_ERROR");
+        lider.Codigo.Should().Be("VALIDATION_ERROR");
+        (await _h.Db.Propuesta.CountAsync()).Should().Be(0, "una decisión inválida no crea la ficha");
     }
 
     // ---------------- impacto y cierre (R-CIERRE) ----------------
