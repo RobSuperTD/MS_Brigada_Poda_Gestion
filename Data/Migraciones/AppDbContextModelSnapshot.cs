@@ -1175,6 +1175,10 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("pre_cantidad_persona");
 
+                    b.Property<int?>("PreCantidadPersonasEstimacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("pre_cantidad_persona_estimacion");
+
                     b.Property<int?>("PreCantidadPersonasImpacto")
                         .HasColumnType("integer")
                         .HasColumnName("pre_cantidad_persona_impacto");
@@ -1246,6 +1250,10 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pre_fecha_decision_lider");
 
+                    b.Property<DateTime?>("PreFechaEstimacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pre_fecha_estimacion");
+
                     b.Property<DateTime>("PreFechaInsercion")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pre_fecha_insercion");
@@ -1296,6 +1304,10 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnType("character varying(400)")
                         .HasColumnName("pre_idea_mejora");
 
+                    b.Property<string>("PreJustificacionLider")
+                        .HasColumnType("text")
+                        .HasColumnName("pre_justificacion_lider");
+
                     b.Property<string>("PreNombreCreador")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -1333,6 +1345,10 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnType("text")
                         .HasColumnName("pre_descripcion_situacion");
 
+                    b.Property<bool>("PreRechazoPendiente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pre_rechazo_pendiente");
+
                     b.Property<bool>("PreRequiereAprobacion")
                         .HasColumnType("boolean")
                         .HasColumnName("pre_requiere_aprobacion");
@@ -1369,6 +1385,10 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                     b.Property<decimal>("PreValorHorasAnoTotal")
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("pre_valor_hora_ano_total");
+
+                    b.Property<decimal?>("PreValorHorasMesEstimacion")
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("pre_valor_hora_mes_estimacion");
 
                     b.Property<decimal?>("PreValorHorasMesImpacto")
                         .HasColumnType("numeric(10,2)")
@@ -1447,7 +1467,7 @@ namespace BrigadaDePoda.Api.Data.Migraciones
 
                     b.ToTable("bpg_propuesta", "brigada_poda_gestion", t =>
                         {
-                            t.HasCheckConstraint("ck_bpg_propuesta_estado_propuesta", "pre_estado_propuesta IN ('nueva','revisada','en_progreso','ejecutada','en_revision','en_proceso','cerrada')");
+                            t.HasCheckConstraint("ck_bpg_propuesta_estado_propuesta", "pre_estado_propuesta IN ('nueva','revisada','en_progreso','ejecutada','en_revision','en_proceso','en_seguimiento','cerrada')");
                         });
                 });
 
@@ -1859,15 +1879,28 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnName("seg_fecha_programada");
 
                     b.Property<string>("SegIdDocumentoResponsable")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("seg_id_documento_responsable");
+
+                    b.Property<bool>("SegIncluyeLider")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("seg_incluye_lider");
 
                     b.Property<string>("SegNombreResponsable")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("seg_responsable");
+
+                    b.Property<string>("SegOrigen")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("manual")
+                        .HasColumnName("seg_origen");
 
                     b.Property<long?>("SegPrePropuestaId")
                         .HasColumnType("bigint")
@@ -1915,6 +1948,8 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                             t.HasCheckConstraint("ck_bpg_seguimiento_estado", "seg_estado_seguimiento IN ('programado','realizado','cancelado')");
 
                             t.HasCheckConstraint("ck_bpg_seguimiento_origen", "(seg_pre_id_propuesta IS NOT NULL) <> (seg_pry_id_proyecto IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_bpg_seguimiento_tipo_origen", "seg_origen IN ('manual','automatico')");
                         });
                 });
 

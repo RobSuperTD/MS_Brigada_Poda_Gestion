@@ -101,4 +101,26 @@ public class VistasE2E : E2EBase
         Item(lider, 151).GetProperty("impacto").ValueKind.Should().Be(JsonValueKind.Null, "el líder no ve el impacto y cierre");
         (await Detalle(Elenco.Lider1, 151)).GetProperty("impacto").ValueKind.Should().Be(JsonValueKind.Null);
     }
+
+    [Caso("CP-VST-04", "Las columnas de estimación e impacto se pueden ordenar; el líder no ordena por el impacto (no lo ve)")]
+    public async Task Vst04()
+    {
+        Respuesta(150, Elenco.Autor1, "Eliminar");
+        Respuesta(151, Elenco.Autor1, "Eliminar");
+        Respuesta(152, Elenco.Autor1, "Eliminar");
+        await Exito(await Cliente(Elenco.Lider1).PatchAsync("/api/propuestas/150/decision-lider", Json(new { camino = "eliminar", justificacion = "Una justificación suficiente.", cantidadPersonas = 7, horasMes = 1m })));
+        await Exito(await Cliente(Elenco.Lider1).PatchAsync("/api/propuestas/151/decision-lider", Json(new { camino = "eliminar", justificacion = "Una justificación suficiente.", cantidadPersonas = 2, horasMes = 9m })));
+        await Exito(await Cerrar(Elenco.Brigada1, 150, 4, 3m));
+        await Exito(await Cerrar(Elenco.Brigada1, 151, 1, 8m));
+
+        Ids(await Lista(Elenco.Brigada1, "alcance=backlog&orden=estimacionPersonas&direccion=asc")).Take(2).Should().Equal(151, 150);
+        Ids(await Lista(Elenco.Brigada1, "alcance=backlog&orden=estimacionHoras&direccion=desc")).Take(2).Should().Equal(151, 150);
+        Ids(await Lista(Elenco.Brigada1, "alcance=backlog&orden=impactoPersonas&direccion=asc")).Take(2).Should().Equal(151, 150);
+        Ids(await Lista(Elenco.Brigada1, "alcance=backlog&orden=impactoHoras&direccion=desc")).Take(2).Should().Equal(151, 150);
+        Ids(await Lista(Elenco.Brigada1, "alcance=backlog&orden=estimacionPersonas&direccion=asc")).Last().Should().Be(152, "sin valor va siempre al final");
+
+        // El líder no puede deducir el impacto: el orden por impacto se ignora (queda el orden por fecha).
+        var porFecha = Ids(await Lista(Elenco.Lider1, "alcance=lider"));
+        Ids(await Lista(Elenco.Lider1, "alcance=lider&orden=impactoPersonas&direccion=asc")).Should().Equal(porFecha);
+    }
 }

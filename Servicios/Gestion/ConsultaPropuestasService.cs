@@ -501,7 +501,7 @@ public class ConsultaPropuestasService
         return f;
     }
 
-    private static readonly string[] OrdenesOcultosParaLider = { "autor", "responsable", "decisionbrigada" };
+    private static readonly string[] OrdenesOcultosParaLider = { "autor", "responsable", "decisionbrigada", "impactopersonas", "impactohoras" };
 
     private static IEnumerable<Vista> Filtrar(IEnumerable<Vista> consulta, FiltroGestion f, bool paraLider)
     {
@@ -589,6 +589,11 @@ public class ConsultaPropuestasService
             "decisionbrigada" => v => Cod(v.Ficha?.PreCamCaminoBrigada),
             "decisionlider" => v => Cod(v.Ficha?.PreCamCaminoLider),
             "decisionfinal" => v => Cod(v.Ficha?.PreCamCaminoFinal),
+            // Columnas de la tanda 4: estimación del líder e impacto y cierre (horas/mes por persona).
+            "estimacionpersonas" => v => v.Ficha?.PreCantidadPersonasEstimacion,
+            "estimacionhoras" => v => v.Ficha?.PreValorHorasMesEstimacion,
+            "impactopersonas" => v => v.Ficha?.PreCantidadPersonasImpacto,
+            "impactohoras" => v => v.Ficha?.PreValorHorasMesImpacto,
             _ => v => v.Contenido.FechaFormulario
         };
 

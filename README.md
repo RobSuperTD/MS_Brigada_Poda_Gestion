@@ -93,7 +93,8 @@ defecto) para quien de verdad los necesite al arrancar. Para que el log no se ll
 El usuario de la aplicación (`usr_mantenimiento`) solo **lee y escribe** datos; no crea objetos. El DBA crea el schema, las
 tablas y los permisos con **`Database/dba/01_brigada_poda_gestion.sql`** (se ejecuta una
 vez, con el rol dueño, sobre la base de la aplicación; también registra la migración en
-`brigada_poda_gestion."__EFMigrationsHistory"`). Permisos: `SELECT, INSERT, UPDATE` (sin `DELETE`: el Gobierno de Datos
+`brigada_poda_gestion."__EFMigrationsHistory"`). **Tanda 4:** sobre una base que ya tiene el 01, el DBA ejecuta además **`Database/dba/03_tanda_cuatro.sql`**
+(una vez, después del 01; una sola transacción; solo agrega columnas y amplía dos `CHECK`, no toca datos). Permisos: `SELECT, INSERT, UPDATE` (sin `DELETE`: el Gobierno de Datos
 prohíbe el borrado físico). La API no migra ni siembra al arrancar; los catálogos se cargan una vez con `-- --seed` (idempotente) usando ese mismo usuario.
 
 `Database/dba/02_verificar_nomenclatura.sql` (solo lectura) lista los objetos que incumplan estas reglas; debe devolver cero filas.
@@ -133,7 +134,13 @@ La app **ya no guarda ni sincroniza el contenido** de las propuestas: lo lee de 
 **gestiona**: la ficha de gestión (`propuesta`, creada de forma perezosa con la primera actualización),
 decisiones, impacto, cierre, líder, responsable, proyectos, seguimientos y la línea de tiempo
 (`evento_propuesta`, inmutable por trigger). El `id` público de una propuesta es el **ID de respuesta de Forms**.
-Especificación: `../docs/correcciones_especificaciones_3.md` (y `anexo_matriz_decision.md`).
+Especificación: `../docs/correcciones_especificaciones_3.md` y, desde la **tanda 4**, `../docs/correcciones_especificaciones_4.md` (que reemplaza lo que
+contradiga: estado «En seguimiento», líderes de la estructura organizacional, rechazo de asignación, impacto en tres momentos, seguimientos solo de
+la brigada y mover proyectos de tipo) y `anexo_matriz_decision.md` (100 combinaciones).
+
+Estados: `nueva → en_revision → en_proceso → en_seguimiento → cerrada`. Decisión final `eliminar` o `mantener` → `en_seguimiento` (con un seguimiento
+automático a 30 días: primer día hábil igual o posterior, 09:00 de Bogotá, ver `Seguimiento:Dias` y `Seguimiento:Hora`); `simplificar` → `en_proceso`
+hasta que la brigada la pase a seguimiento. Ninguna decisión cierra sola: el cierre (impacto y cierre) lo hace la brigada desde `en_seguimiento`.
 
 El flujo heredado (formulario dentro de la app, olas, aprobación del jefe…) **no se borró**: queda detrás de
 `Funcionalidades:*`, todo **apagado por defecto**. Con `Funcionalidades:FormularioPoda=true` las rutas
@@ -146,13 +153,16 @@ El flujo heredado (formulario dentro de la app, olas, aprobación del jefe…) *
 |---|---|---|
 | `GET` | `/api/propuestas?alcance=backlog\|lider&…` | brigada (923) / líder (924) |
 | `GET` | `/api/propuestas/{id}` y `/{id}/eventos` | brigada, o el líder de esa propuesta (vista anónima) |
-| `PATCH` | `/api/propuestas/{id}/decision-brigada` · `/impacto` · `/responsable` · `/lider` · `/clasificacion` | brigada |
-| `PATCH` | `/api/propuestas/{id}/decision-lider` | líder de la propuesta (guardado o derivado por jerarquía) |
-| `POST` | `/api/propuestas/{id}/confirmacion` · `/cerrar` · `/comentarios` | brigada |
+| `PATCH` | `/api/propuestas/{id}/decision-brigada` · `/responsable` · `/lider` · `/clasificacion` | brigada |
+| `PATCH` | `/api/propuestas/{id}/decision-lider` | líder de la propuesta (guardado o derivado por jerarquía): `{ camino, justificacion, cantidadPersonas, horasMes }` (todo obligatorio; horas **por persona**) |
+| `POST` | `/api/propuestas/{id}/rechazar-asignacion` | líder de la propuesta: `{ justificacion, documentoNuevoLider }` (sin el nuevo líder si llegó por un proyecto: vuelve a la brigada). Responde `{ rechazada: true }` |
+| `POST` | `/api/propuestas/{id}/confirmacion` · `/pasar-seguimiento` · `/cerrar` · `/comentarios` | brigada. `/cerrar` recibe `{ cantidadPersonas, horasMes }` (obligatorios siempre) y cancela los seguimientos pendientes |
+| `GET` | `/api/lideres` | 923 o 924: los jefes de la estructura organizacional que son personal activo (sin correos) |
+| `POST` | `/api/proyectos/mover-tipo` | brigada: `{ ids, idTipoProyecto }`; resultado por proyecto, no toca al líder |
 | `PUT` | `/api/propuestas/{id}/proyecto` | brigada: un solo proyecto por propuesta, reemplaza el anterior (R-PRY-02/03/04); índice único en la base |
 | `POST` | `/api/propuestas/bulk/{responsable\|proyecto\|decision-brigada}` | brigada (cada propuesta en su transacción; un mensaje de Slack por destinatario) |
 | `GET/POST/PUT/DELETE` | `/api/tipos-proyecto`, `/api/proyectos` | escribe la brigada; `DELETE` inactiva |
-| `GET/POST/PUT`, `PATCH …/estado` | `/api/seguimientos` | brigada; el líder de un proyecto de brigada, los de su proyecto |
+| `GET/POST/PUT`, `PATCH …/estado` | `/api/seguimientos` | escribe solo la brigada (siempre sobre una propuesta); el líder ve en solo lectura los de sus propuestas en los que está involucrado |
 | `GET` | `/api/personas?q=` · `/api/miembros-brigada` | brigada (nunca devuelve correos) |
 | `POST` | `/api/admin/propuestas/refrescar` | brigada (invalida el caché de Snowflake; informa fichas huérfanas) |
 | `GET` | `/api/me` | autenticado: `permisos[]` por **código** y `roles[]` por nombre |
@@ -160,7 +170,8 @@ El flujo heredado (formulario dentro de la app, olas, aprobación del jefe…) *
 Errores nuevos: `FUNCIONALIDAD_DESHABILITADA` (404), `DECISION_FINAL_EXISTENTE` (409), `IMPACTO_REQUERIDO` (422),
 `LIDER_REQUERIDO` (422), `CONFIRMACION_NO_PENDIENTE` (409), `CONFIRMACION_MISMO_DECISOR` (403),
 `PROYECTO_DUPLICADO` (409), `TIPO_PROYECTO_SEMILLA` (409), `PROYECTO_INVALIDO` (422), `UN_PROYECTO_POR_PROPUESTA` (422), `SEGUIMIENTO_CERRADO` (409),
-`FUENTE_NO_DISPONIBLE` (503).
+`FUENTE_NO_DISPONIBLE` (503). Tanda 4: `LIDER_INVALIDO` (422: fuera de la lista de líderes o el autor), `JUSTIFICACION_REQUERIDA` (422), `ESTIMACION_REQUERIDA` (422),
+`PROPUESTA_CERRADA` (409), `SIN_PERMISO` (403, seguimientos), `EN_USO` (409). **Se retira** `PATCH /api/propuestas/{id}/impacto`.
 
 ### Autorización
 
@@ -175,7 +186,10 @@ políticas aceptan el nombre interno, el código o el id (923/924); `/api/me` lo
 ```jsonc
 {
   "Funcionalidades": { "FormularioPoda": false, "EdicionAutor": false, "Olas": false, "AprobacionJefe": false,
-                       "MisPropuestas": false, "DerivacionCamino": false, "CambioEstadoManual": false, "CaminoDecidido": false },
+                       "MisPropuestas": false, "DerivacionCamino": false, "CambioEstadoManual": false, "CaminoDecidido": false,
+                       "SeguimientosProyecto": false },
+  "Seguimiento": { "Dias": 30, "Hora": "09:00" },        // seguimiento automático al entrar a «En seguimiento» (hora de Bogotá)
+  "Propuestas": { "UmbralEventosAlerta": 20 },           // desde aquí el contador de eventos marca «Posible reproceso
 
   // Cada fuente: "mock" (datos sintéticos, por defecto) o la real.
   "ExternalServices": {
@@ -223,7 +237,9 @@ Se avisa a **las partes involucradas**, incluso a quien ejecutó la acción:
 | Responsable asignado o reasignado | el responsable (y el líder, si en la misma operación se le asignó por jerarquía) |
 | Líder asignado o cambiado | el líder |
 | La brigada pide **aclarar el procedimiento** | el líder y el responsable (no el autor) |
-| Decisión final (y cierre) | el autor, el líder y el responsable |
+| Decisión final (y cierre) | el autor, el líder y el responsable; con `eliminar`/`mantener` dice cuándo es el primer seguimiento |
+| **Pasar a seguimiento** (tanda 4) | el líder y el responsable |
+| **Rechazo de asignación** (tanda 4) | con reasignación: el responsable (el nuevo líder recibe «te asignaron»); por proyecto: el responsable o, si no hay, toda la brigada. Siempre con la justificación, solo para la brigada |
 
 El **responsable nunca se asigna solo**: queda vacío hasta que la brigada lo asigna, y mientras no exista no recibe avisos.
 Una persona con varios avisos en la misma operación recibe un solo mensaje (el más completo).
