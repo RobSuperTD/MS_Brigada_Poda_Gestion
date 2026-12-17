@@ -21,7 +21,7 @@ public static class CatalogoEventos
         new DefinicionEvento(TipoEventoPropuesta.DecisionBrigada, "Decisión de la brigada", "La brigada registró o cambió su decisión.", false),
         new DefinicionEvento(TipoEventoPropuesta.DecisionLider, "Decisión del líder", "El líder registró o cambió su decisión.", true),
         new DefinicionEvento(TipoEventoPropuesta.DecisionFinal, "Decisión final", "Se calculó la decisión final por concordancia.", true),
-        new DefinicionEvento(TipoEventoPropuesta.ConfirmacionFinal, "Confirmación final", "Otro miembro de la brigada confirmó la decisión tras aclarar el procedimiento.", true),
+        new DefinicionEvento(TipoEventoPropuesta.ConfirmacionFinal, "Confirmación final", "Otro miembro de la brigada confirmó la decisión tras aclarar el procedimiento (solo en propuestas anteriores a la tanda 4 · E9).", true),
         new DefinicionEvento(TipoEventoPropuesta.ImpactoRegistrado, "Impacto registrado", "La brigada registró personas y horas/mes liberadas.", false),
         new DefinicionEvento(TipoEventoPropuesta.Cerrada, "Cerrada", "La propuesta se cerró.", true),
         new DefinicionEvento(TipoEventoPropuesta.ProyectoAsociado, "Proyecto asociado", "Se asoció un proyecto a la propuesta.", true),

@@ -70,7 +70,7 @@ public static class ConstructorMensajesSlack
 
             case TipoAviso.AclararProcedimiento:
                 texto.Append($":question: La brigada pidió *aclarar el procedimiento* de la propuesta *#{a.IdRespuestaFormulario}*: _{actividad}_.\n")
-                     .Append("Queda pendiente la confirmación de otro miembro de la brigada.");
+                     .Append("Es una decisión neutral: la propuesta sigue en revisión hasta que la brigada y el líder decidan.");
                 break;
 
             case TipoAviso.RechazoAsignacion:
@@ -133,7 +133,7 @@ public static class ConstructorMensajesSlack
         {
             TipoAviso.LiderAsignado => $":bust_in_silhouette: Eres el *líder* de *{n}* propuestas nuevas y te toca registrar tu decisión: {lista}.",
             TipoAviso.ResponsableAsignado => $":clipboard: Quedaste como *responsable* de *{n}* propuestas: {lista}.",
-            TipoAviso.AclararProcedimiento => $":question: La brigada pidió *aclarar el procedimiento* de *{n}* propuestas y queda pendiente su confirmación: {lista}.",
+            TipoAviso.AclararProcedimiento => $":question: La brigada pidió *aclarar el procedimiento* de *{n}* propuestas (decisión neutral, siguen en revisión): {lista}.",
             TipoAviso.PasoSeguimiento => $":mag: *{n}* propuestas pasaron a *seguimiento*: {lista}.",
             TipoAviso.RechazoAsignacion or TipoAviso.RechazoProyecto => $":no_entry: El líder rechazó la asignación de *{n}* propuestas: {lista}.",
             TipoAviso.Cierre => destinatario == TipoDestinatario.Autor

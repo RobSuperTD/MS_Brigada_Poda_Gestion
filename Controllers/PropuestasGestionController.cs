@@ -183,15 +183,6 @@ public class PropuestasGestionController : ControllerBase
         return Ok(new { rechazada = true });
     }
 
-    [HttpPost("{id:long}/confirmacion")]
-    [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
-    [Authorize(Policy = Permisos.PropuestaGestionar)]
-    public async Task<ActionResult> Confirmacion(long id, [FromBody] DecisionGestionRequest solicitud, CancellationToken ct = default)
-    {
-        await _gestion.ConfirmarAsync(id, solicitud.Camino, ct);
-        return await DetalleAsync(id, ct);
-    }
-
     /// <summary>
     /// «Pasar a seguimiento» (tanda 4 §5.2): de <c>en_proceso</c> con decisión final a <c>en_seguimiento</c>, programando el seguimiento
     /// (la fecha del cuerpo es opcional y editable; si falta, la calcula el backend).

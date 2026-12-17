@@ -96,9 +96,9 @@ public class GestionPropuestaService
                 ctx, ficha, op, avisos, TipoEventoPropuesta.DecisionBrigada,
                 $"La brigada decidió «{camino}».", anterior, camino, ct);
 
-            // Al pedir aclarar el procedimiento se avisa al líder y al responsable. Queda una confirmación pendiente que
-            // bloquea cambiar la decisión, así que el aviso sale una sola vez.
-            if (camino == CaminoCodigo.AclararProcedimiento)
+            // Al pedir aclarar el procedimiento se avisa al líder y al responsable. La decisión es neutral y se puede cambiar, así que
+            // el aviso sale solo cuando la brigada pasa a «aclarar» (no si ya lo estaba).
+            if (camino == CaminoCodigo.AclararProcedimiento && anterior != CaminoCodigo.AclararProcedimiento)
             {
                 avisos.Add(ConstruirAviso(TipoAviso.AclararProcedimiento, ctx, ficha, op, null, null, false));
             }
@@ -130,7 +130,7 @@ public class GestionPropuestaService
             var lider = await ExigirLiderAsync(ctx, ct);
 
             var ficha = await AsegurarFichaAsync(ctx, op, avisos, new OpcionesFicha { LiderPrefijado = lider }, ct);
-            ExigirSinDecisionFinal(ficha, soloFinal: true);
+            ExigirSinDecisionFinal(ficha);
 
             var anterior = CodigoDe(ficha.PreCamCaminoLider);
             var datos = new Dictionary<string, object?>
@@ -228,7 +228,7 @@ public class GestionPropuestaService
             var avisosFicha = new List<AvisoPropuesta>();
             var ficha = await AsegurarFichaAsync(ctx, op, avisosFicha, new OpcionesFicha { LiderPrefijado = lider }, ct);
             avisos.AddRange(avisosFicha.Where(a => a.Tipo != TipoAviso.LiderAsignado));
-            ExigirSinDecisionFinal(ficha, soloFinal: true);
+            ExigirSinDecisionFinal(ficha);
 
             if (porProyecto)
             {
@@ -322,7 +322,6 @@ public class GestionPropuestaService
         ficha.PreOrigenLider = null;
         ficha.PreRechazoPendiente = true;
         ficha.PreEstadoPropuesta = resultado.Estado;
-        ficha.PreConfirmacionPendiente = resultado.ConfirmacionPendiente;
         Auditar(ficha);
 
         // El responsable; si la propuesta no lo tiene, toda la brigada: alguien tiene que reasignarla.
@@ -348,58 +347,6 @@ public class GestionPropuestaService
         ficha.PreValorHorasMesEstimacion = null;
         ficha.PreFechaEstimacion = null;
     }
-
-    /// <summary>Confirmación de otro miembro de la brigada tras <c>aclarar_procedimiento</c> (R-DEC-05).</summary>
-    public Task ConfirmarAsync(long id, string camino, CancellationToken ct = default)
-        => EjecutarAsync(async (op, avisos) =>
-        {
-            var ctx = await CargarContextoAsync(id, ct);
-            var ficha = ctx.Ficha;
-            if (ficha is null || !ficha.PreConfirmacionPendiente)
-            {
-                throw new ErrorNegocioException("CONFIRMACION_NO_PENDIENTE", "La propuesta no tiene una confirmación pendiente.", 409);
-            }
-
-            if (ficha.PreIdDocumentoDecisorBrigada == _usuario.Documento)
-            {
-                throw new ErrorNegocioException(
-                    "CONFIRMACION_MISMO_DECISOR",
-                    "La confirmación debe hacerla otro miembro de la brigada, distinto de quien pidió aclarar el procedimiento.",
-                    403);
-            }
-
-            if (string.IsNullOrWhiteSpace(ficha.PreIdDocumentoLider))
-            {
-                throw new ErrorNegocioException("LIDER_REQUERIDO", "La propuesta necesita un líder asignado antes de confirmar.", 422);
-            }
-
-            if (!CaminoCodigo.Confirmaciones.Contains(camino))
-            {
-                throw ValidacionInvalida("camino", $"La confirmación debe ser una de: {string.Join(", ", CaminoCodigo.Confirmaciones)}.");
-            }
-
-            var estadoAnterior = ficha.PreEstadoPropuesta;
-            var resultado = MotorDecision.Confirmar(camino);
-            var ahora = Ahora();
-
-            ficha.PreConfirmacionPendiente = false;
-            ficha.PreIdDocumentoConfirmador = _usuario.Documento;
-            ficha.PreFechaConfirmacion = ahora;
-            ficha.PreCamCaminoFinal = await ObtenerCaminoAsync(resultado.DecisionFinal!, ct);
-            ficha.PreFechaDecisionFinal = ahora;
-            ficha.PreEstadoPropuesta = resultado.Estado;
-            Auditar(ficha);
-
-            await _eventos.RegistrarAsync(new RegistroEvento(
-                ficha, TipoEventoPropuesta.ConfirmacionFinal,
-                $"Decisión final confirmada: «{camino}».", estadoAnterior, resultado.Estado,
-                new { decisionFinal = camino, documentoQuienAclaro = ficha.PreIdDocumentoDecisorBrigada },
-                op), ct);
-
-            var primerSeguimiento = await ProgramarSiEntraASeguimientoAsync(ficha, resultado, op, ct);
-            avisos.Add(ConstruirAviso(
-                TipoAviso.DecisionFinal, ctx, ficha, op, resultado.DecisionFinal, resultado.Concordancia, false, primerSeguimiento));
-        }, ct);
 
     // ======================================================================================
     // Impacto y cierre (tanda 4, R-IMP)
@@ -553,7 +500,7 @@ public class GestionPropuestaService
             return;
         }
 
-        ExigirSinDecisionFinal(ficha, soloFinal: true);
+        ExigirSinDecisionFinal(ficha);
 
         var estadoAnterior = ficha.PreEstadoPropuesta;
         var liderAnterior = ficha.PreIdDocumentoLider;
@@ -577,10 +524,9 @@ public class GestionPropuestaService
         ficha.PreOrigenLider = origen;
         Auditar(ficha);
 
-        // Sin la decisión del líder el estado se vuelve a evaluar (la confirmación pendiente se conserva).
+        // Sin la decisión del líder el estado se vuelve a evaluar.
         var resultado = MotorDecision.Evaluar(ctx.Contenido.DecisionUsuario, CodigoDe(ficha.PreCamCaminoBrigada), null);
         ficha.PreEstadoPropuesta = resultado.Estado;
-        ficha.PreConfirmacionPendiente = resultado.ConfirmacionPendiente;
 
         await _eventos.RegistrarAsync(new RegistroEvento(
             ficha, TipoEventoPropuesta.LiderAsignado,
@@ -860,14 +806,12 @@ public class GestionPropuestaService
         var resultado = MotorDecision.Evaluar(usuario, brigada, lider);
 
         ficha.PreEstadoPropuesta = resultado.Estado;
-        ficha.PreConfirmacionPendiente = resultado.ConfirmacionPendiente;
         Auditar(ficha);
 
         var datosDecision = new Dictionary<string, object?>
         {
             ["anterior"] = anterior,
-            ["nueva"] = nueva,
-            ["confirmacionPendiente"] = resultado.ConfirmacionPendiente
+            ["nueva"] = nueva
         };
         foreach (var (clave, valor) in datosExtra ?? new Dictionary<string, object?>())
         {
@@ -915,7 +859,7 @@ public class GestionPropuestaService
             var ctx = await CargarContextoAsync(id, ct);
             var ficha = ctx.Ficha;
             var decisionFinal = CodigoDe(ficha?.PreCamCaminoFinal);
-            if (ficha is null || ficha.PreEstadoPropuesta != EstadoPropuesta.EnProceso || decisionFinal is null || ficha.PreConfirmacionPendiente)
+            if (ficha is null || ficha.PreEstadoPropuesta != EstadoPropuesta.EnProceso || decisionFinal is null)
             {
                 throw new ErrorNegocioException(
                     ReglasCierre.TransicionInvalida, "Solo se pasa a seguimiento una propuesta en proceso con decisión final.", 422);
@@ -1080,15 +1024,15 @@ public class GestionPropuestaService
         }
     }
 
-    /// <summary>R-DEC-07: después de la decisión final (o con confirmación pendiente) las decisiones quedan bloqueadas.</summary>
-    internal static void ExigirSinDecisionFinal(Propuesta ficha, bool soloFinal = false)
+    /// <summary>R-DEC-07: después de la decisión final las decisiones quedan bloqueadas.</summary>
+    internal static void ExigirSinDecisionFinal(Propuesta ficha)
     {
         var final = ficha.PreCamCaminoFinal is not null || ficha.PreCamIdCaminoFinal is not null
                     || ficha.PreEstadoPropuesta == EstadoPropuesta.Cerrada;
-        if (final || (!soloFinal && ficha.PreConfirmacionPendiente))
+        if (final)
         {
             throw new ErrorNegocioException(
-                "DECISION_FINAL_EXISTENTE", "La propuesta ya tiene decisión final o una confirmación pendiente.", 409);
+                "DECISION_FINAL_EXISTENTE", "La propuesta ya tiene decisión final.", 409);
         }
     }
 

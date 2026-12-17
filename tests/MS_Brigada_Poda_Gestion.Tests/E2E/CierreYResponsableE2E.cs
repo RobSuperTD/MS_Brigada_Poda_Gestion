@@ -72,7 +72,7 @@ public class CierreYResponsableE2E : E2EBase
     public async Task Cie03()
     {
         Respuesta(150, Elenco.Autor1, "Simplificar - Optimizar");   // en revisión: el líder pidió otra cosa
-        Respuesta(151, Elenco.Autor1, "Eliminar");                  // confirmación pendiente
+        Respuesta(151, Elenco.Autor1, "Eliminar");                  // la brigada aclaró el procedimiento (neutral): sigue en revisión
         Respuesta(152, Elenco.Autor1, "Eliminar");                  // sin ficha: «Nueva»
         Respuesta(153, Elenco.Autor1, "Simplificar - Optimizar");   // en proceso (simplificar) hasta «Pasar a seguimiento»
         await Exito(await DecidirLider(Elenco.Lider1, 150, "eliminar"));
@@ -85,7 +85,7 @@ public class CierreYResponsableE2E : E2EBase
         }
 
         (await Detalle(Elenco.Brigada1, 150)).GetProperty("estado").GetString().Should().Be("en_revision");
-        (await Detalle(Elenco.Brigada1, 151)).GetProperty("estado").GetString().Should().Be("en_proceso");
+        (await Detalle(Elenco.Brigada1, 151)).GetProperty("estado").GetString().Should().Be("en_revision");
         (await Detalle(Elenco.Brigada1, 153)).GetProperty("estado").GetString().Should().Be("en_proceso");
         FichasCreadas().Should().Be(3, "cerrar una respuesta sin ficha tampoco la crea");
 

@@ -7,7 +7,7 @@ public static class Concordancia
 {
     public const string BrigadaYLider = "brigada+lider";
     public const string UsuarioYLider = "usuario+lider";
-    public const string Confirmacion = "confirmacion";
+    public const string Confirmacion = "confirmacion"; // solo en eventos anteriores a la tanda 4 · E9
 }
 
 /// <summary>Regla de la tanda 3 que produjo el resultado (para el evento y los registros).</summary>
@@ -16,21 +16,17 @@ public static class ReglaDecision
     public const string SinLider = "R-DEC-01";
     public const string Mantener = "R-DEC-02";
     public const string Accion = "R-DEC-03/04";
-    public const string Aclarar = "R-DEC-05";
     public const string SinConcordancia = "R-DEC-07";
-    public const string Confirmacion = "R-DEC-05";
 }
 
 /// <summary>Estado de gestión resultante de evaluar las tres decisiones.</summary>
 /// <param name="Estado"><c>nueva</c>, <c>en_revision</c>, <c>en_proceso</c> o <c>en_seguimiento</c> (el cierre es siempre manual).</param>
 /// <param name="DecisionFinal">Decisión final calculada, o <c>null</c> si todavía no existe.</param>
-/// <param name="ConfirmacionPendiente"><c>true</c> si la brigada pidió aclarar el procedimiento (R-DEC-05).</param>
 /// <param name="Regla">Regla que determinó el resultado.</param>
 /// <param name="Concordancia">Quiénes concordaron, cuando hay decisión final automática.</param>
 public sealed record ResultadoDecision(
     string Estado,
     string? DecisionFinal,
-    bool ConfirmacionPendiente,
     string Regla,
     string? Concordancia = null)
 {
@@ -57,21 +53,19 @@ public static class MotorDecision
         brigada = CaminoCodigo.Normalizar(brigada);
         lider = CaminoCodigo.Normalizar(lider);
 
-        // R-DEC-05: la decisión de brigada «aclarar procedimiento» manda sobre cualquier concordancia.
-        if (brigada == CaminoCodigo.AclararProcedimiento)
-        {
-            return new ResultadoDecision(EstadoPropuesta.EnProceso, null, true, ReglaDecision.Aclarar);
-        }
+        // R-DEC-05 (tanda 4 · E9): «aclarar procedimiento» de la brigada es una decisión neutral. Cuenta como una decisión tomada (la
+        // propuesta sale de «nueva») pero no concuerda con nadie ni fija nada, y no bloquea: se puede cambiar mientras no haya decisión final.
+        var brigadaNeutral = brigada == CaminoCodigo.AclararProcedimiento;
 
         // R-DEC-01: sin la decisión del líder no hay decisión final automática.
         if (lider is null)
         {
             var estado = brigada is null ? EstadoPropuesta.Nueva : EstadoPropuesta.EnRevision;
-            return new ResultadoDecision(estado, null, false, ReglaDecision.SinLider);
+            return new ResultadoDecision(estado, null, ReglaDecision.SinLider);
         }
 
         // Brigada = líder.
-        if (brigada is not null && brigada == lider)
+        if (brigada is not null && !brigadaNeutral && brigada == lider)
         {
             return Final(lider, Concordancia.BrigadaYLider);
         }
@@ -82,20 +76,7 @@ public static class MotorDecision
             return Final(lider, Concordancia.UsuarioYLider);
         }
 
-        return new ResultadoDecision(EstadoPropuesta.EnRevision, null, false, ReglaDecision.SinConcordancia);
-    }
-
-    /// <summary>Resultado de la confirmación posterior a <c>aclarar_procedimiento</c> (R-DEC-05).</summary>
-    public static ResultadoDecision Confirmar(string decision)
-    {
-        if (!CaminoCodigo.Confirmaciones.Contains(decision))
-        {
-            throw new ArgumentException(
-                $"La confirmación debe ser una de: {string.Join(", ", CaminoCodigo.Confirmaciones)}.",
-                nameof(decision));
-        }
-
-        return ConDecisionFinal(decision, Concordancia.Confirmacion);
+        return new ResultadoDecision(EstadoPropuesta.EnRevision, null, ReglaDecision.SinConcordancia);
     }
 
     /// <summary>Indica si un valor puede registrarse como decisión de brigada o de líder.</summary>
@@ -110,8 +91,8 @@ public static class MotorDecision
     /// </summary>
     private static ResultadoDecision ConDecisionFinal(string decision, string concordancia)
         => decision == CaminoCodigo.Mantener
-            ? new ResultadoDecision(EstadoPropuesta.EnSeguimiento, decision, false, ReglaDecision.Mantener, concordancia)
+            ? new ResultadoDecision(EstadoPropuesta.EnSeguimiento, decision, ReglaDecision.Mantener, concordancia)
             : new ResultadoDecision(
                 decision == CaminoCodigo.Simplificar ? EstadoPropuesta.EnProceso : EstadoPropuesta.EnSeguimiento,
-                decision, false, ReglaDecision.Accion, concordancia);
+                decision, ReglaDecision.Accion, concordancia);
 }

@@ -95,10 +95,6 @@ public static class CaminoCodigo
     /// <summary>Valores que puede registrar la brigada o el líder.</summary>
     public static readonly IReadOnlyList<string> DecisionesDeGestion =
         new[] { Eliminar, Simplificar, AclararProcedimiento, Mantener };
-
-    /// <summary>Valores válidos de la confirmación (R-DEC-05).</summary>
-    public static readonly IReadOnlyList<string> Confirmaciones =
-        new[] { Eliminar, Simplificar, Mantener };
 }
 
 /// <summary>Decisiones del jefe inmediato sobre una propuesta.</summary>

@@ -20,13 +20,12 @@ public class MotorDecisionTests
     [Theory]
     [MemberData(nameof(Matriz))]
     public void Evaluar_CoincideConLaMatrizDeDecision(
-        string usuario, string? brigada, string? lider, string estado, string? final, bool pendiente)
+        string usuario, string? brigada, string? lider, string estado, string? final)
     {
         var resultado = MotorDecision.Evaluar(usuario, brigada, lider);
 
         resultado.Estado.Should().Be(estado);
         resultado.DecisionFinal.Should().Be(final);
-        resultado.ConfirmacionPendiente.Should().Be(pendiente);
         resultado.TieneDecisionFinal.Should().Be(final is not null);
     }
 
@@ -95,30 +94,19 @@ public class MotorDecisionTests
         MatrizDecisionCasos.Todas.Select(c => (string)c[3]!).Should().NotContain(EstadoPropuesta.Cerrada);
     }
 
-    [Theory]
-    [InlineData(CaminoCodigo.Eliminar, EstadoPropuesta.EnSeguimiento)]
-    [InlineData(CaminoCodigo.Simplificar, EstadoPropuesta.EnProceso)]
-    [InlineData(CaminoCodigo.Mantener, EstadoPropuesta.EnSeguimiento)]
-    public void Confirmar_EsLaDecisionFinal_SinConcordanciaConElLider(string decision, string estado)
+    [Fact]
+    public void AclararProcedimientoDeLaBrigada_EsNeutral_NoFijaNadaNiBloquea()
     {
-        var resultado = MotorDecision.Confirmar(decision);
+        // Cuenta como decisión tomada (sale de «nueva») pero no concuerda con nadie: ni con el líder, aunque él también aclare.
+        MotorDecision.Evaluar(CaminoCodigo.Eliminar, CaminoCodigo.AclararProcedimiento, null).Estado.Should().Be(EstadoPropuesta.EnRevision);
+        MotorDecision.Evaluar(CaminoCodigo.Eliminar, CaminoCodigo.AclararProcedimiento, CaminoCodigo.AclararProcedimiento)
+            .DecisionFinal.Should().BeNull();
+        MotorDecision.Evaluar(CaminoCodigo.Eliminar, CaminoCodigo.AclararProcedimiento, CaminoCodigo.Mantener)
+            .Estado.Should().Be(EstadoPropuesta.EnRevision);
 
-        resultado.DecisionFinal.Should().Be(decision);
-        resultado.Estado.Should().Be(estado);
-        resultado.ConfirmacionPendiente.Should().BeFalse();
-        resultado.Concordancia.Should().Be(Concordancia.Confirmacion);
-    }
-
-    [Theory]
-    [InlineData(CaminoCodigo.AclararProcedimiento)]
-    [InlineData(CaminoCodigo.NoSe)]
-    [InlineData(CaminoCodigo.Automatizar)]
-    [InlineData("otra")]
-    public void Confirmar_RechazaValoresQueNoSonUnaDecision(string decision)
-    {
-        var accion = () => MotorDecision.Confirmar(decision);
-
-        accion.Should().Throw<ArgumentException>();
+        // No impide que el líder y el autor concuerden: la brigada queda sin efecto.
+        MotorDecision.Evaluar(CaminoCodigo.Eliminar, CaminoCodigo.AclararProcedimiento, CaminoCodigo.Eliminar)
+            .DecisionFinal.Should().Be(CaminoCodigo.Eliminar);
     }
 
     [Theory]
@@ -175,7 +163,7 @@ public class ReglasCierreTests
     }
 
     [Fact]
-    public void Cierre_ConConfirmacionPendiente_SinDecisionFinal_EsTransicionInvalida()
+    public void Cierre_SinDecisionFinal_EsTransicionInvalida()
     {
         var resultado = ReglasCierre.ValidarCierre(EstadoPropuesta.EnSeguimiento, null, 3, 12m);
 

@@ -30,7 +30,7 @@ public class DecisionLiderYRechazoTests : IDisposable
         => (await accion.Should().ThrowAsync<ErrorNegocioException>()).Which;
 
     private async Task<BrigadaDePoda.Api.Domain.Entidades.Propuesta> Ficha(long id = 1)
-        => await _h.Db.Propuesta.AsNoTracking().Include(p => p.PreCamCaminoLider).SingleAsync(p => p.PreIdRespuestaFormulario == id);
+        => await _h.Db.Propuesta.AsNoTracking().Include(p => p.PreCamCaminoLider).Include(p => p.PreCamCaminoBrigada).SingleAsync(p => p.PreIdRespuestaFormulario == id);
 
     private async Task<List<string>> Tipos(long id = 1)
     {
@@ -193,7 +193,7 @@ public class DecisionLiderYRechazoTests : IDisposable
     }
 
     [Fact]
-    public async Task Rechazar_TambienConConfirmacionPendiente_QuedaPendiente()
+    public async Task Rechazar_ConLaBrigadaYaEnAclararProcedimiento_ConservaSuDecision()
     {
         _h.ComoUsuario("700001");
         await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.AclararProcedimiento);
@@ -201,7 +201,7 @@ public class DecisionLiderYRechazoTests : IDisposable
         await Rechazar();
 
         var ficha = await Ficha();
-        ficha.PreConfirmacionPendiente.Should().BeTrue();
+        ficha.PreCamCaminoBrigada!.CamCamino.Should().Be("aclarar_procedimiento");
         ficha.PreIdDocumentoLider.Should().Be("800002");
     }
 

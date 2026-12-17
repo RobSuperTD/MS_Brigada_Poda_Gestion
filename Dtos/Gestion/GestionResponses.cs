@@ -50,9 +50,8 @@ public record PropuestaGestionResponse
     public string? DecisionBrigada { get; init; }
     public string? DecisionLider { get; init; }
     public string? DecisionFinal { get; init; }
-    public bool ConfirmacionPendiente { get; init; }
 
-    /// <summary>Quién pidió aclarar el procedimiento (la confirmación debe hacerla otra persona). Solo la brigada.</summary>
+    /// <summary>Quién registró la decisión de la brigada vigente. Solo la brigada.</summary>
     public string? DocumentoDecisorBrigada { get; init; }
 
     public LiderResponse? Lider { get; init; }
@@ -154,9 +153,6 @@ public sealed class ResumenGestionResponse
 
     /// <summary>Aún sin decisión del líder y sin decisión final: lo que le falta decidir al líder.</summary>
     public int PendientesDeLider { get; init; }
-
-    /// <summary>Esperan la confirmación de otro miembro de la brigada.</summary>
-    public int ConfirmacionPendiente { get; init; }
 
     /// <summary>Con la marca «Asignación rechazada»: la brigada debe asignarles un líder o un proyecto. Solo para la brigada.</summary>
     public int PorReasignar { get; init; }

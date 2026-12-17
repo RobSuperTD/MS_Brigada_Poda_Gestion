@@ -156,7 +156,7 @@ El flujo heredado (formulario dentro de la app, olas, aprobación del jefe…) *
 | `PATCH` | `/api/propuestas/{id}/decision-brigada` · `/responsable` · `/lider` · `/clasificacion` | brigada |
 | `PATCH` | `/api/propuestas/{id}/decision-lider` | líder de la propuesta (guardado o derivado por jerarquía): `{ camino, justificacion, cantidadPersonas, horasMes }` (todo obligatorio; horas **por persona**) |
 | `POST` | `/api/propuestas/{id}/rechazar-asignacion` | líder de la propuesta: `{ justificacion, documentoNuevoLider }` (sin el nuevo líder si llegó por un proyecto: vuelve a la brigada). Responde `{ rechazada: true }` |
-| `POST` | `/api/propuestas/{id}/confirmacion` · `/pasar-seguimiento` · `/cerrar` · `/comentarios` | brigada. `/cerrar` recibe `{ cantidadPersonas, horasMes }` (obligatorios siempre) y cancela los seguimientos pendientes |
+| `POST` | `/api/propuestas/{id}/pasar-seguimiento` · `/cerrar` · `/comentarios` | brigada. `/cerrar` recibe `{ cantidadPersonas, horasMes }` (obligatorios siempre) y cancela los seguimientos pendientes |
 | `GET` | `/api/lideres` | 923 o 924: los jefes de la estructura organizacional que son personal activo (sin correos) |
 | `POST` | `/api/proyectos/mover-tipo` | brigada: `{ ids, idTipoProyecto }`; resultado por proyecto, no toca al líder |
 | `PUT` | `/api/propuestas/{id}/proyecto` | brigada: un solo proyecto por propuesta, reemplaza el anterior (R-PRY-02/03/04); índice único en la base |
@@ -236,7 +236,7 @@ Se avisa a **las partes involucradas**, incluso a quien ejecutó la acción:
 |---|---|
 | Responsable asignado o reasignado | el responsable (y el líder, si en la misma operación se le asignó por jerarquía) |
 | Líder asignado o cambiado | el líder |
-| La brigada pide **aclarar el procedimiento** | el líder y el responsable (no el autor) |
+| La brigada pide **aclarar el procedimiento** (decisión neutral, sin confirmación) | el líder y el responsable (no el autor), solo cuando pasa a «aclarar» |
 | Decisión final (y cierre) | el autor, el líder y el responsable; con `eliminar`/`mantener` dice cuándo es el primer seguimiento |
 | **Pasar a seguimiento** (tanda 4) | el líder y el responsable |
 | **Rechazo de asignación** (tanda 4) | con reasignación: el responsable (el nuevo líder recibe «te asignaron»); por proyecto: el responsable o, si no hay, toda la brigada. Siempre con la justificación, solo para la brigada |

@@ -261,7 +261,8 @@ public class Propuesta
     [Column("pre_fecha_decision_final")]
     public DateTime? PreFechaDecisionFinal { get; set; }
 
-    /// <summary><c>true</c> cuando la brigada pidió aclarar el procedimiento y falta la confirmación (R-DEC-05).</summary>
+    // Obsoletas desde la tanda 4 · E9: «aclarar procedimiento» ya no exige confirmación. La aplicación no las escribe ni las lee (la
+    // migración AclararNeutral deja pendiente = false); las columnas se conservan por el historial y pueden eliminarse más adelante.
     [Column("pre_confirmacion_pendiente")]
     public bool PreConfirmacionPendiente { get; set; }
 

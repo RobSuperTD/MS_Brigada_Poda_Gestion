@@ -124,7 +124,6 @@ public class ConsultaPropuestasService
             PendientesDeLider = filas.Count(v => v.Ficha?.PreCamCaminoFinal is null
                                                   && v.Ficha?.PreCamCaminoLider is null
                                                   && Estado(v) != EstadoPropuesta.Cerrada),
-            ConfirmacionPendiente = filas.Count(v => v.Ficha?.PreConfirmacionPendiente == true),
             PorReasignar = paraLider ? 0 : filas.Count(v => v.Ficha?.PreRechazoPendiente == true),
             ConProyecto = filas.Count(v => v.Ficha?.PrePropuestaProyectos.Any(x => x.PprEstado) == true),
             HorasMesTotal = filas.Sum(v => v.Contenido.HorasMes),
@@ -177,7 +176,7 @@ public class ConsultaPropuestasService
             DatosIncompletos = fila.DatosIncompletos, Autor = fila.Autor, Estado = fila.Estado,
             DecisionUsuario = fila.DecisionUsuario,
             DecisionBrigada = fila.DecisionBrigada, DecisionLider = fila.DecisionLider,
-            DecisionFinal = fila.DecisionFinal, ConfirmacionPendiente = fila.ConfirmacionPendiente,
+            DecisionFinal = fila.DecisionFinal,
             DocumentoDecisorBrigada = fila.DocumentoDecisorBrigada, Lider = fila.Lider,
             LiderNoDisponible = fila.LiderNoDisponible, Responsable = fila.Responsable,
             Proyecto = fila.Proyecto, Impacto = fila.Impacto, FechaCierre = fila.FechaCierre,
@@ -192,7 +191,6 @@ public class ConsultaPropuestasService
             Clasificacion = paraLider ? null : MapearClasificacion(vista.Ficha),
             // Lo que propone el modal de «Pasar a seguimiento» (solo la brigada, §5.3); la hora es editable.
             FechaSeguimientoSugerida = !paraLider && fila.Estado == EstadoPropuesta.EnProceso && fila.DecisionFinal is not null
-                                       && !fila.ConfirmacionPendiente
                 ? _seguimiento.FechaPropuesta(_reloj.GetUtcNow().UtcDateTime)
                 : null,
             Fuente = fuente
@@ -417,7 +415,6 @@ public class ConsultaPropuestasService
             DecisionBrigada = paraLider && final is null ? null : brigada,
             DecisionLider = Cod(f?.PreCamCaminoLider),
             DecisionFinal = final,
-            ConfirmacionPendiente = f?.PreConfirmacionPendiente ?? false,
             DocumentoDecisorBrigada = paraLider ? null : f?.PreIdDocumentoDecisorBrigada,
             Lider = v.Lider.TieneLider
                 ? new LiderResponse(v.Lider.Documento, v.Lider.Nombre, v.Lider.Cargo, v.Lider.Origen, v.Lider.Confirmado)

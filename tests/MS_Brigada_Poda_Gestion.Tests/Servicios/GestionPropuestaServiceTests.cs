@@ -433,100 +433,74 @@ public class GestionPropuestaServiceTests : IDisposable
         (await Ficha()).F.PreIdDocumentoLider.Should().Be("800001", "cada actualización reintenta el líder mientras falte");
     }
 
-    // ---------------- aclarar procedimiento y confirmación (R-DEC-05) ----------------
+    // ---------------- aclarar procedimiento: decisión neutral (R-DEC-05, tanda 4 · E9) ----------------
 
     [Fact]
-    public async Task AclararProcedimiento_DejaLaConfirmacionPendiente_YBloqueaALaBrigada()
+    public async Task AclararProcedimiento_EsNeutral_DejaLaPropuestaEnRevision_SinConfirmacion()
     {
         await Brigada(CaminoCodigo.AclararProcedimiento);
 
         var p = await Ficha();
-        p.F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.EnProceso);
-        p.F.PreConfirmacionPendiente.Should().BeTrue();
-        p.F.PreCamIdCaminoFinal.Should().BeNull();
+        p.F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.EnRevision);
+        p.F.PreConfirmacionPendiente.Should().BeFalse();
         p.F.PreCamCaminoFinal.Should().BeNull();
+        p.F.PreCamCaminoBrigada!.CamCamino.Should().Be("aclarar_procedimiento");
+    }
 
-        var error = await Falla(() => Brigada(CaminoCodigo.Eliminar, "700002"));
+    [Fact]
+    public async Task AclararProcedimiento_SeCambiaSinRestriccion_ElMismoMiembroOOtro_MientrasNoHayaDecisionFinal()
+    {
+        await Brigada(CaminoCodigo.AclararProcedimiento);
+
+        await Brigada(CaminoCodigo.Eliminar);                 // el mismo miembro
+        (await Ficha()).F.PreCamCaminoBrigada!.CamCamino.Should().Be("eliminar");
+
+        await Brigada(CaminoCodigo.AclararProcedimiento, "700002");
+        await Brigada(CaminoCodigo.Simplificar, "700003");    // otro miembro
+        (await Ficha()).F.PreCamCaminoBrigada!.CamCamino.Should().Be("simplificar");
+    }
+
+    [Fact]
+    public async Task AclararProcedimiento_NoConcuerdaConElLider_NiAunqueElLiderTambienAclare()
+    {
+        await Brigada(CaminoCodigo.AclararProcedimiento);
+        await Lider(CaminoCodigo.AclararProcedimiento);
+
+        var p = await Ficha();
+        p.F.PreCamCaminoFinal.Should().BeNull();
+        p.F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.EnRevision);
+    }
+
+    [Fact]
+    public async Task AclararProcedimiento_NoImpideQueLaBrigadaYElLiderConcuerdenDespues()
+    {
+        await Brigada(CaminoCodigo.AclararProcedimiento);
+        await Lider(CaminoCodigo.Mantener);
+        await Brigada(CaminoCodigo.Mantener, "700002");
+
+        var p = await Ficha();
+        p.F.PreCamCaminoFinal!.CamCamino.Should().Be("mantener");
+        p.F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.EnSeguimiento);
+    }
+
+    [Fact]
+    public async Task ConDecisionFinal_YaNoSePuedeCambiarLaDecisionDeLaBrigada()
+    {
+        await Brigada(CaminoCodigo.Mantener);
+        await Lider(CaminoCodigo.Mantener);
+
+        var error = await Falla(() => Brigada(CaminoCodigo.AclararProcedimiento, "700002"));
+
         error.Codigo.Should().Be("DECISION_FINAL_EXISTENTE");
     }
 
     [Fact]
-    public async Task LaConfirmacion_LaHaceOtroMiembro_YEsLaDecisionFinalSinConcordarConElLider()
+    public async Task AclararProcedimiento_RepetidoNoVuelveAAvisar()
     {
         await Brigada(CaminoCodigo.AclararProcedimiento);
-        await Lider(CaminoCodigo.Mantener);
+        await Brigada(CaminoCodigo.AclararProcedimiento, "700002");
 
-        _h.ComoUsuario("700002");
-        await _h.CrearServicio().ConfirmarAsync(1, CaminoCodigo.Simplificar);
-
-        var p = await Ficha();
-        p.F.PreCamCaminoFinal!.CamCamino.Should().Be("simplificar");
-        p.F.PreConfirmacionPendiente.Should().BeFalse();
-        p.F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.EnProceso);
-        p.F.PreIdDocumentoConfirmador.Should().Be("700002");
-        p.Tipos.Last().Should().Be(TipoEventoPropuesta.ConfirmacionFinal);
-        p.Eventos.Last().EvtDatos.Should().Contain("700001", "registra quién pidió aclarar");
-    }
-
-    [Fact]
-    public async Task ConfirmarConMantener_PasaASeguimiento_ConSuSeguimientoAutomatico()
-    {
-        await Brigada(CaminoCodigo.AclararProcedimiento);
-
-        _h.ComoUsuario("700002");
-        await _h.CrearServicio().ConfirmarAsync(1, CaminoCodigo.Mantener);
-
-        var p = await Ficha();
-        p.F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.EnSeguimiento);
-        p.Tipos.TakeLast(2).Should().Equal(TipoEventoPropuesta.ConfirmacionFinal, TipoEventoPropuesta.SeguimientoProgramado);
-        (await _h.Db.Seguimiento.CountAsync()).Should().Be(1);
-    }
-
-    [Fact]
-    public async Task ConfirmarElMismoQuePidioAclarar_Responde403()
-    {
-        await Brigada(CaminoCodigo.AclararProcedimiento);
-
-        var error = await Falla(() => _h.CrearServicio().ConfirmarAsync(1, CaminoCodigo.Eliminar));
-
-        error.Codigo.Should().Be("CONFIRMACION_MISMO_DECISOR");
-        error.StatusCode.Should().Be(403);
-    }
-
-    [Fact]
-    public async Task ConfirmarSinPendiente_Responde409()
-    {
-        await Brigada(CaminoCodigo.Eliminar);
-        _h.ComoUsuario("700002");
-
-        var error = await Falla(() => _h.CrearServicio().ConfirmarAsync(1, CaminoCodigo.Eliminar));
-
-        error.Codigo.Should().Be("CONFIRMACION_NO_PENDIENTE");
-    }
-
-    [Fact]
-    public async Task ConfirmarSinLiderAsignado_Responde422()
-    {
-        _h.Organizacion.Jefes.Clear();
-        await Brigada(CaminoCodigo.AclararProcedimiento);
-        _h.ComoUsuario("700002");
-
-        var error = await Falla(() => _h.CrearServicio().ConfirmarAsync(1, CaminoCodigo.Eliminar));
-
-        error.Codigo.Should().Be("LIDER_REQUERIDO");
-        error.StatusCode.Should().Be(422);
-    }
-
-    [Fact]
-    public async Task LaConfirmacion_SoloAceptaEliminarSimplificarOMantener()
-    {
-        await Brigada(CaminoCodigo.AclararProcedimiento);
-        _h.ComoUsuario("700002");
-
-        var error = await Falla(() => _h.CrearServicio().ConfirmarAsync(1, CaminoCodigo.AclararProcedimiento));
-
-        error.Codigo.Should().Be("VALIDATION_ERROR");
-        (await Falla(() => _h.CrearServicio().ConfirmarAsync(1, CaminoCodigo.Automatizar))).Codigo.Should().Be("VALIDATION_ERROR");
+        _h.Notificador.Avisos.Count(a => a.Tipo == TipoAviso.AclararProcedimiento).Should().Be(1);
     }
 
     [Theory]

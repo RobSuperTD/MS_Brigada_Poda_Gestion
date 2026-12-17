@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BrigadaDePoda.Api.Dtos.Gestion;
 
-/// <summary>Decisión de la brigada, del líder o confirmación: <c>{ "camino": "simplificar" }</c>.</summary>
+/// <summary>Decisión de la brigada o del líder: <c>{ "camino": "simplificar" }</c>.</summary>
 public sealed class DecisionGestionRequest
 {
     [Required]
