@@ -182,4 +182,80 @@ public class ProyectosE2E : E2EBase
         fila.GetProperty("propuestas").GetInt32().Should().Be(2);
         fila.GetProperty("documentoLider").GetString().Should().Be(Elenco.Lider3);
     }
+    private Task<HttpResponseMessage> MoverTipo(string quien, object ids, long idTipo)
+        => Cliente(quien).PostAsync("/api/proyectos/mover-tipo", Json(new { ids, idTipoProyecto = idTipo }));
+
+    private async Task<JsonElement> ProyectoPorId(long id)
+        => (await ListaProyectos(Elenco.Brigada1, inactivos: true)).GetProperty("items").EnumerateArray().Single(p => p.GetProperty("id").GetInt64() == id);
+
+    [Caso("CP-PRY-11", "Mover proyectos a otro tipo, uno o en bloque: resultado por proyecto, sin tocar el líder (ni exigirlo); solo la brigada")]
+    public async Task Pry11()
+    {
+        var organizacional = await IdTipoProyecto("organizacional");
+        var brigada = await IdTipoProyecto("brigada");
+        var a = await CrearProyecto("Macro A", "organizacional", Elenco.Lider3);
+        var b = await CrearProyecto("Macro B", "organizacional", Elenco.Lider1);
+        var inactivo = await CrearProyecto("Macro C", "organizacional", Elenco.Lider1);
+        (await Cliente(Elenco.Brigada1).DeleteAsync($"/api/proyectos/{inactivo}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var propio = await CrearProyecto("Taller", "brigada", Elenco.Lider3);
+
+        var respuesta = await Exito(await MoverTipo(Elenco.Brigada1, new long[] { a, b, inactivo, propio, 99999 }, brigada));
+
+        var resultados = respuesta.GetProperty("resultados").EnumerateArray().ToDictionary(r => r.GetProperty("id").GetInt64());
+        resultados[a].GetProperty("ok").GetBoolean().Should().BeTrue();
+        resultados[b].GetProperty("ok").GetBoolean().Should().BeTrue();
+        resultados[inactivo].GetProperty("codigo").GetString().Should().Be("PROYECTO_INACTIVO");
+        resultados[propio].GetProperty("codigo").GetString().Should().Be("MISMO_TIPO");
+        resultados[99999].GetProperty("codigo").GetString().Should().Be("NOT_FOUND");
+
+        (await ProyectoPorId(a)).GetProperty("tipo").GetString().Should().Be("brigada");
+        (await ProyectoPorId(a)).GetProperty("documentoLider").GetString().Should().Be(Elenco.Lider3, "el líder no cambia");
+        (await ProyectoPorId(inactivo)).GetProperty("idTipoProyecto").GetInt64().Should().Be(organizacional);
+
+        // Se puede mover un proyecto sin líder (como los de la semilla) y volver a otro tipo.
+        EnBase(db => db.Proyecto.Count(p => p.PryIdProyecto == a)).Should().Be(1);
+        await Exito(await MoverTipo(Elenco.Brigada1, new[] { a }, organizacional));
+        (await ProyectoPorId(a)).GetProperty("tipo").GetString().Should().Be("organizacional");
+
+        await Error(await MoverTipo(Elenco.Brigada1, new[] { a }, 99999), HttpStatusCode.BadRequest, "VALIDATION_ERROR");
+        await Error(await MoverTipo(Elenco.Brigada1, Array.Empty<long>(), brigada), HttpStatusCode.BadRequest, "VALIDATION_ERROR");
+        (await MoverTipo(Elenco.Colaborador, new[] { a }, brigada)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await MoverTipo(Elenco.Lider3, new[] { a }, brigada)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Caso("CP-PRY-12", "Mover un proyecto no es retroactivo: las propuestas ya asociadas conservan su líder y desde entonces rigen las reglas del tipo nuevo")]
+    public async Task Pry12()
+    {
+        Respuesta(150, Elenco.Autor1);
+        Respuesta(151, Elenco.Autor2);
+        var brigada = await IdTipoProyecto("brigada");
+        var proyecto = await CrearProyecto("Macro Ahorro", "organizacional", Elenco.Lider3);
+        await Exito(await AsignarProyecto(Elenco.Brigada1, 150, proyecto));
+        (await Detalle(Elenco.Brigada1, 150)).GetProperty("lider").GetProperty("documento").GetString().Should().Be(Elenco.Lider3);
+
+        await Exito(await MoverTipo(Elenco.Brigada1, new[] { proyecto }, brigada));
+
+        var ya = await Detalle(Elenco.Brigada1, 150);
+        ya.GetProperty("lider").GetProperty("documento").GetString().Should().Be(Elenco.Lider3, "la propuesta ya asociada conserva su líder");
+        ya.GetProperty("proyecto").GetProperty("tipo").GetString().Should().Be("brigada");
+
+        // Con el tipo «brigada» asociar el proyecto ya no cambia el líder (R-PRY-03): la 151 sigue con el jefe de su autor.
+        await Exito(await AsignarProyecto(Elenco.Brigada1, 151, proyecto));
+        (await Detalle(Elenco.Brigada1, 151)).GetProperty("lider").GetProperty("documento").GetString().Should().Be(Elenco.Lider1);
+
+        // Y de vuelta a «organizacional», sí (R-PRY-02).
+        await Exito(await MoverTipo(Elenco.Brigada1, new[] { proyecto }, await IdTipoProyecto("organizacional")));
+        Respuesta(152, Elenco.Autor3);
+        (await Detalle(Elenco.Brigada1, 152)).GetProperty("lider").GetProperty("documento").GetString().Should().Be(Elenco.Lider2);
+        await Exito(await AsignarProyecto(Elenco.Brigada1, 152, proyecto));
+        (await Detalle(Elenco.Brigada1, 152)).GetProperty("lider").GetProperty("documento").GetString().Should().Be(Elenco.Lider3);
+
+        // Un tipo con proyectos activos sigue sin poder inactivarse: el mensaje manda a moverlos.
+        var tipoNuevo = await Exito(await Cliente(Elenco.Brigada1).PostAsync("/api/tipos-proyecto", Json(new { label = "Temporal" })));
+        var idTemporal = tipoNuevo.GetProperty("id").GetInt64();
+        await Exito(await MoverTipo(Elenco.Brigada1, new[] { proyecto }, idTemporal));
+        await Error(await Cliente(Elenco.Brigada1).DeleteAsync($"/api/tipos-proyecto/{idTemporal}"), HttpStatusCode.Conflict, "EN_USO");
+        await Exito(await MoverTipo(Elenco.Brigada1, new[] { proyecto }, await IdTipoProyecto("organizacional")));
+        (await Cliente(Elenco.Brigada1).DeleteAsync($"/api/tipos-proyecto/{idTemporal}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
 }

@@ -24,6 +24,16 @@ public sealed class ProyectoRequest
     public string DocumentoLider { get; set; } = string.Empty;
 }
 
+/// <summary>Mover proyectos a otro tipo (tanda 4, R-PRY-06): los proyectos y el tipo de destino.</summary>
+public sealed class MoverTipoRequest
+{
+    [Required]
+    [MinLength(1)]
+    public List<long> Ids { get; set; } = new();
+
+    public long IdTipoProyecto { get; set; }
+}
+
 public sealed record ProyectoDetalleResponse(
     long Id, string Nombre, long IdTipoProyecto, string Tipo, string TipoEtiqueta,
     string? DocumentoLider, string? NombreLider, bool Activo, int Propuestas);

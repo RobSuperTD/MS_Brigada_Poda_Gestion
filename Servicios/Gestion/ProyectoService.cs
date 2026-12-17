@@ -154,6 +154,52 @@ public class ProyectoService
         return Mapear(proyecto, propuestas);
     }
 
+    /// <summary>
+    /// Mueve proyectos activos a otro tipo activo (tanda 4, R-PRY-06). <b>No toca el líder</b> (y no exige uno: los de la semilla no lo tienen) ni
+    /// las propuestas ya asociadas, que conservan su líder; desde el movimiento, al asociar el proyecto rigen las reglas del tipo nuevo
+    /// (R-PRY-02 y R-PRY-03). Cada proyecto se resuelve por separado.
+    /// </summary>
+    public async Task<IReadOnlyList<ResultadoEnBloque>> MoverTipoAsync(
+        IReadOnlyCollection<long> ids, long idTipoProyecto, CancellationToken ct = default)
+    {
+        if (ids is null || ids.Count == 0)
+        {
+            throw Invalido("ids", "Elija al menos un proyecto.");
+        }
+
+        var destino = await _db.TipoProyecto.FirstOrDefaultAsync(t => t.TipIdTipoProyecto == idTipoProyecto && t.TipEstado, ct)
+                      ?? throw Invalido("idTipoProyecto", "El tipo de proyecto de destino no existe o está inactivo.");
+
+        var distintos = ids.Distinct().ToList();
+        var proyectos = await _db.Proyecto.Where(p => distintos.Contains(p.PryIdProyecto)).ToDictionaryAsync(p => p.PryIdProyecto, ct);
+        var resultados = new List<ResultadoEnBloque>();
+        foreach (var id in distintos)
+        {
+            if (!proyectos.TryGetValue(id, out var proyecto))
+            {
+                resultados.Add(new ResultadoEnBloque(id, false, "NOT_FOUND", "El proyecto no existe."));
+            }
+            else if (!proyecto.PryEstado)
+            {
+                resultados.Add(new ResultadoEnBloque(id, false, "PROYECTO_INACTIVO", $"El proyecto «{proyecto.PryProyecto}» está inactivo."));
+            }
+            else if (proyecto.PryTipIdTipoProyecto == destino.TipIdTipoProyecto)
+            {
+                resultados.Add(new ResultadoEnBloque(id, false, "MISMO_TIPO", $"El proyecto «{proyecto.PryProyecto}» ya es de tipo «{destino.TipLabel}»."));
+            }
+            else
+            {
+                proyecto.PryTipIdTipoProyecto = destino.TipIdTipoProyecto;
+                proyecto.PryUsuarioModificacion = Actor();
+                proyecto.PryFechaModificacion = Ahora();
+                resultados.Add(new ResultadoEnBloque(id, true, null, null));
+            }
+        }
+
+        await _db.SaveChangesAsync(ct);
+        return resultados;
+    }
+
     /// <summary>Inactiva el proyecto; no lo desasocia de las propuestas existentes.</summary>
     public async Task InactivarAsync(long id, CancellationToken ct = default)
     {

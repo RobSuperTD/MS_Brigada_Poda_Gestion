@@ -71,6 +71,15 @@ public class ProyectosController : ControllerBase
     public async Task<ActionResult<ProyectoDetalleResponse>> Actualizar(long id, [FromBody] ProyectoRequest solicitud, CancellationToken ct = default)
         => Ok(await _proyectos.ActualizarAsync(id, solicitud, ct));
 
+    /// <summary>
+    /// Mueve proyectos a otro tipo, de uno en uno o en bloque (tanda 4, R-PRY-06). No toca el líder ni las propuestas ya asociadas. Cada
+    /// proyecto se resuelve por separado: <c>ok</c> o un <c>codigo</c> (<c>NOT_FOUND</c>, <c>PROYECTO_INACTIVO</c>, <c>MISMO_TIPO</c>).
+    /// </summary>
+    [HttpPost("api/proyectos/mover-tipo")]
+    [Authorize(Policy = Permisos.PropuestaGestionar)]
+    public async Task<ActionResult<object>> MoverTipo([FromBody] MoverTipoRequest solicitud, CancellationToken ct = default)
+        => Ok(new { resultados = await _proyectos.MoverTipoAsync(solicitud.Ids, solicitud.IdTipoProyecto, ct) });
+
     [HttpDelete("api/proyectos/{id:long}")]
     [Authorize(Policy = Permisos.PropuestaGestionar)]
     public async Task<IActionResult> Inactivar(long id, CancellationToken ct = default)
