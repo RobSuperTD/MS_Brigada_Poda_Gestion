@@ -325,10 +325,7 @@ public class GestionEndpointTests : IAsyncLifetime
         sinImpacto.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await Leer(sinImpacto)).GetProperty("error").GetProperty("code").GetString().Should().Be("IMPACTO_REQUERIDO");
 
-        var impacto = await brigada.PatchAsync("/api/propuestas/501/impacto", Json(new { cantidadPersonas = 3, horasMes = 12.5 }));
-        impacto.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var cierre = await brigada.PostAsync("/api/propuestas/501/cerrar", Json(new { }));
+        var cierre = await brigada.PostAsync("/api/propuestas/501/cerrar", Json(new { cantidadPersonas = 3, horasMes = 12.5 }));
         cierre.StatusCode.Should().Be(HttpStatusCode.OK);
         var detalle = await Leer(cierre);
         detalle.GetProperty("estado").GetString().Should().Be("cerrada");

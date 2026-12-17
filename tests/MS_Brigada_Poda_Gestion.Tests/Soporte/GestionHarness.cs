@@ -66,6 +66,25 @@ public sealed class OrganizacionFalsa : IOrganizacionService
         => Task.FromResult<IReadOnlyList<AreaOrganizacional>>(Array.Empty<AreaOrganizacional>());
 }
 
+/// <summary>Funcionalidades de la prueba: todo apagado salvo lo que la prueba encienda.</summary>
+public sealed class FuncionalidadesFalsas : BrigadaDePoda.Api.Funcionalidades.IFuncionalidades
+{
+    public bool SeguimientosProyecto { get; set; }
+
+    public bool EstaHabilitada(string nombre) => nombre == BrigadaDePoda.Api.Funcionalidades.Funcionalidad.SeguimientosProyecto && SeguimientosProyecto;
+
+    public IReadOnlyDictionary<string, bool> Todas()
+        => BrigadaDePoda.Api.Funcionalidades.Funcionalidad.Todas.ToDictionary(n => n, EstaHabilitada);
+
+    public void Exigir(string nombre)
+    {
+        if (!EstaHabilitada(nombre))
+        {
+            throw new ErrorNegocioException("FUNCIONALIDAD_DESHABILITADA", $"La funcionalidad «{nombre}» está deshabilitada.", 404);
+        }
+    }
+}
+
 public sealed class MiembrosFalsos : IMiembrosBrigadaService
 {
     public List<MiembroBrigada> Miembros { get; } = new();
@@ -195,8 +214,10 @@ public sealed class GestionHarness : IDisposable
     public AsociacionProyectosService CrearAsociacion(GestionPropuestaService? gestion = null)
         => new(Db, gestion ?? CrearServicio(), Personas, new RegistradorEventos(Db, Usuario, Reloj), Usuario);
 
-    public SeguimientoService CrearSeguimientos()
-        => new(Db, CrearServicio(), Miembros, Personas, new RegistradorEventos(Db, Usuario, Reloj), Usuario);
+    /// <param name="proyectos">Enciende el flag <c>SeguimientosProyecto</c> (apagado por defecto desde la tanda 4).</param>
+    public SeguimientoService CrearSeguimientos(bool proyectos = false)
+        => new(Db, CrearServicio(), Miembros, Personas, new RegistradorEventos(Db, Usuario, Reloj), Usuario,
+            new FuncionalidadesFalsas { SeguimientosProyecto = proyectos });
 
     /// <summary>Los dos tipos semilla (organizacional y brigada), como los deja la migración.</summary>
     public async Task SembrarTiposAsync()

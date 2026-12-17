@@ -38,11 +38,17 @@ public static class Funcionalidad
     /// <summary>Camino decidido en la clasificación (lo sustituyen las decisiones de brigada y líder).</summary>
     public const string CaminoDecidido = "CaminoDecidido";
 
+    /// <summary>
+    /// Seguimientos de proyectos (tanda 3 R-SEG-02): en la tanda 4 los seguimientos son siempre de una propuesta (R-SEG-07). Apagada por defecto:
+    /// la API rechaza <c>idProyecto</c> y la UI no lo ofrece; los datos existentes se conservan.
+    /// </summary>
+    public const string SeguimientosProyecto = "SeguimientosProyecto";
+
     /// <summary>Todas las funcionalidades, en el orden en que se exponen.</summary>
     public static readonly IReadOnlyList<string> Todas = new[]
     {
         FormularioPoda, EdicionAutor, Olas, AprobacionJefe, MisPropuestas,
-        DerivacionCamino, CambioEstadoManual, CaminoDecidido
+        DerivacionCamino, CambioEstadoManual, CaminoDecidido, SeguimientosProyecto
     };
 }
 
@@ -59,6 +65,7 @@ public class OpcionesFuncionalidades
     public bool DerivacionCamino { get; set; }
     public bool CambioEstadoManual { get; set; }
     public bool CaminoDecidido { get; set; }
+    public bool SeguimientosProyecto { get; set; }
 }
 
 /// <summary>Consulta de las funcionalidades habilitadas.</summary>
@@ -99,6 +106,7 @@ public class FuncionalidadesConfiguradas : IFuncionalidades
             Funcionalidad.DerivacionCamino => o.DerivacionCamino,
             Funcionalidad.CambioEstadoManual => o.CambioEstadoManual,
             Funcionalidad.CaminoDecidido => o.CaminoDecidido,
+            Funcionalidad.SeguimientosProyecto => o.SeguimientosProyecto,
             _ => false
         };
     }

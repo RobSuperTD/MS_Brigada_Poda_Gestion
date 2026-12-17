@@ -402,58 +402,40 @@ public class GestionPropuestaService
         }, ct);
 
     // ======================================================================================
-    // Impacto y cierre (R-CIERRE)
+    // Impacto y cierre (tanda 4, R-IMP)
     // ======================================================================================
 
-    /// <summary>Registra la cantidad de personas y las horas/mes liberadas (R-CIERRE-01).</summary>
-    public Task RegistrarImpactoAsync(long id, int? personas, decimal? horasMes, CancellationToken ct = default)
-        => EjecutarAsync(async (op, avisos) =>
-        {
-            if (!ReglasCierre.ImpactoValido(personas, horasMes))
-            {
-                throw ValidacionInvalida("impacto", "La cantidad de personas debe ser un entero mayor que 0 y las horas/mes un número mayor que 0.");
-            }
-
-            var ctx = await CargarContextoAsync(id, ct);
-            var ficha = ctx.Ficha;
-            if (ficha is null || ficha.PreEstadoPropuesta != EstadoPropuesta.EnSeguimiento
-                || !ReglasCierre.ExigeImpacto(CodigoDe(ficha.PreCamCaminoFinal)))
-            {
-                throw new ErrorNegocioException(
-                    ReglasCierre.TransicionInvalida,
-                    "Solo se registra el impacto de una propuesta en seguimiento con decisión final eliminar o simplificar.",
-                    422);
-            }
-
-            var personasAnterior = ficha.PreCantidadPersonasImpacto;
-            var horasAnterior = ficha.PreValorHorasMesImpacto;
-            ficha.PreCantidadPersonasImpacto = personas;
-            ficha.PreValorHorasMesImpacto = horasMes;
-            Auditar(ficha);
-
-            await _eventos.RegistrarAsync(new RegistroEvento(
-                ficha, TipoEventoPropuesta.ImpactoRegistrado,
-                $"Se registró el impacto: {personas} persona(s) y {horasMes:0.##} horas/mes.",
-                ficha.PreEstadoPropuesta, ficha.PreEstadoPropuesta,
-                new { personasAnterior, personasNueva = personas, horasMesAnterior = horasAnterior, horasMesNueva = horasMes },
-                op), ct);
-        }, ct);
-
-    /// <summary>Cierra la propuesta (solo desde <c>en_seguimiento</c>, con impacto si corresponde).</summary>
-    public Task CerrarAsync(long id, CancellationToken ct = default)
+    /// <summary>
+    /// Impacto y cierre en un solo paso (R-IMP-01 y R-IMP-02): la brigada registra personas y horas/mes por persona (siempre, también con
+    /// «mantener») y la propuesta se cierra. Solo desde <c>en_seguimiento</c>. Los seguimientos que sigan <c>programado</c> se cancelan
+    /// (R-SEG-11).
+    /// </summary>
+    public Task CerrarAsync(long id, int? personas, decimal? horasMes, CancellationToken ct = default)
         => EjecutarAsync(async (op, avisos) =>
         {
             var ctx = await CargarContextoAsync(id, ct);
             var ficha = ctx.Ficha;
             var estado = ficha?.PreEstadoPropuesta ?? EstadoPropuesta.Nueva;
-            var validacion = ReglasCierre.ValidarCierre(
-                estado, CodigoDe(ficha?.PreCamCaminoFinal), ficha?.PreCantidadPersonasImpacto, ficha?.PreValorHorasMesImpacto);
+            var validacion = ReglasCierre.ValidarCierre(estado, CodigoDe(ficha?.PreCamCaminoFinal), personas, horasMes);
 
             if (!validacion.Permitido || ficha is null)
             {
                 throw new ErrorNegocioException(
                     validacion.Codigo ?? ReglasCierre.TransicionInvalida, validacion.Mensaje ?? "No se puede cerrar la propuesta.", 422);
             }
+
+            var personasAnterior = ficha.PreCantidadPersonasImpacto;
+            var horasAnterior = ficha.PreValorHorasMesImpacto;
+            ficha.PreCantidadPersonasImpacto = personas;
+            ficha.PreValorHorasMesImpacto = horasMes;
+            await _eventos.RegistrarAsync(new RegistroEvento(
+                ficha, TipoEventoPropuesta.ImpactoRegistrado,
+                $"Se registró el impacto: {personas} persona(s) y {horasMes:0.##} horas/mes por persona.",
+                estado, estado,
+                new { personasAnterior, personasNueva = personas, horasMesAnterior = horasAnterior, horasMesNueva = horasMes },
+                op), ct);
+
+            await CancelarSeguimientosPendientesAsync(ficha, op, ct);
 
             var ahora = Ahora();
             ficha.PreEstadoPropuesta = EstadoPropuesta.Cerrada;
@@ -463,17 +445,40 @@ public class GestionPropuestaService
             await _eventos.RegistrarAsync(new RegistroEvento(
                 ficha, TipoEventoPropuesta.Cerrada, "La brigada cerró la propuesta.",
                 estado, EstadoPropuesta.Cerrada,
-                new
-                {
-                    modo = "manual",
-                    decisionFinal = CodigoDe(ficha.PreCamCaminoFinal),
-                    personas = ficha.PreCantidadPersonasImpacto,
-                    horasMes = ficha.PreValorHorasMesImpacto
-                },
+                new { modo = "manual", decisionFinal = CodigoDe(ficha.PreCamCaminoFinal), personas, horasMes },
                 op), ct);
 
             avisos.Add(ConstruirAviso(TipoAviso.Cierre, ctx, ficha, op, CodigoDe(ficha.PreCamCaminoFinal), null, true));
         }, ct);
+
+    /// <summary>R-SEG-11: al cerrar, los seguimientos que siguen <c>programado</c> pasan a <c>cancelado</c> con el resultado «Propuesta cerrada».</summary>
+    private async Task CancelarSeguimientosPendientesAsync(Propuesta ficha, Guid op, CancellationToken ct)
+    {
+        var pendientes = await _db.Seguimiento
+            .Where(s => s.SegPrePropuestaId == ficha.PreIdPropuesta && s.SegEstado && s.SegEstadoSeguimiento == EstadoSeguimiento.Programado)
+            .OrderBy(s => s.SegFechaProgramada).ThenBy(s => s.SegIdSeguimiento)
+            .ToListAsync(ct);
+
+        foreach (var seguimiento in pendientes)
+        {
+            seguimiento.SegEstadoSeguimiento = EstadoSeguimiento.Cancelado;
+            seguimiento.SegResultado = "Propuesta cerrada";
+            seguimiento.SegUsuarioModificacion = NuloSiVacio(_usuario.Documento) ?? "sistema";
+            seguimiento.SegFechaModificacion = Ahora();
+
+            await _eventos.RegistrarAsync(new RegistroEvento(
+                ficha, TipoEventoPropuesta.SeguimientoCancelado, $"Seguimiento cancelado: {seguimiento.SegTitulo}.",
+                ficha.PreEstadoPropuesta, ficha.PreEstadoPropuesta,
+                new
+                {
+                    idSeguimiento = seguimiento.SegIdSeguimiento,
+                    titulo = seguimiento.SegTitulo,
+                    fechaProgramada = seguimiento.SegFechaProgramada,
+                    motivo = "cierre"
+                },
+                op, Sistema: true), ct);
+        }
+    }
 
     // ======================================================================================
     // Responsable y líder (R-RESP, R-LID, R-PRY-04)
@@ -958,8 +963,6 @@ public class GestionPropuestaService
             SegPrePropuesta = ficha,
             SegTitulo = titulo,
             SegFechaProgramada = fecha,
-            SegIdDocumentoResponsable = ficha.PreDocumentoResponsable,
-            SegNombreResponsable = ficha.PreResponsable,
             SegIncluyeLider = true,
             SegOrigen = OrigenSeguimiento.Automatico,
             SegUsuarioCreacion = NuloSiVacio(_usuario.Documento) ?? "sistema",

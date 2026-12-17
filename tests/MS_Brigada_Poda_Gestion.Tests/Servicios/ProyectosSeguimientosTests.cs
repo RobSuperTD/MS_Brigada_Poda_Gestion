@@ -388,10 +388,12 @@ public class ProyectosSeguimientosTests : IDisposable
 
     // ================================================================ seguimientos (R-SEG)
 
-    private static SeguimientoRequest Seg(long? propuesta = 1, long? proyecto = null, string? responsable = null, DateTime? fecha = null) => new()
+    private static SeguimientoRequest Seg(
+        long? propuesta = 1, long? proyecto = null, string? responsable = null, DateTime? fecha = null, bool incluyeLider = false) => new()
     {
         IdPropuesta = propuesta,
         IdProyecto = proyecto,
+        IncluyeLider = incluyeLider,
         Titulo = "Revisar avance",
         Descripcion = "  Llamar al líder ",
         FechaProgramada = fecha ?? new DateTime(2026, 12, 20, 14, 0, 0, DateTimeKind.Utc),
@@ -407,7 +409,9 @@ public class ProyectosSeguimientosTests : IDisposable
 
         seg.Tipo.Should().Be("propuesta");
         seg.IdPropuesta.Should().Be(1);
-        seg.DocumentoResponsable.Should().Be("700001", "por defecto, quien lo crea");
+        seg.DocumentoResponsable.Should().BeNull("el responsable es el de la propuesta, y esta no tiene (R-SEG-08)");
+        seg.IncluyeLider.Should().BeFalse();
+        seg.Origen.Should().Be("manual");
         seg.Estado.Should().Be(EstadoSeguimiento.Programado);
         seg.Descripcion.Should().Be("Llamar al líder");
         (await TiposDeEvento()).Should().Contain(TipoEventoPropuesta.SeguimientoProgramado);
@@ -487,13 +491,93 @@ public class ProyectosSeguimientosTests : IDisposable
     }
 
     [Fact]
-    public async Task ElResponsableDebeSerMiembroDeLaBrigada()
+    public async Task ElResponsableDelSeguimientoEsElDeLaPropuesta_SeIgnoraElDelCuerpo_YSigueLaReasignacion()
     {
         _h.ComoUsuario("700001");
+        await _h.CrearServicio().AsignarResponsableAsync(1, "700002");
 
-        (await Falla(() => _h.CrearSeguimientos().CrearAsync(Seg(responsable: "800001"), true))).Codigo.Should().Be("RESPONSABLE_INVALIDO");
-        var ok = await _h.CrearSeguimientos().CrearAsync(Seg(responsable: "700002"), true);
-        ok.NombreResponsable.Should().Be("Miembro Dos");
+        var creado = await _h.CrearSeguimientos().CrearAsync(Seg(responsable: "800001"), true);   // se ignora: no falla
+
+        creado.DocumentoResponsable.Should().Be("700002");
+        creado.NombreResponsable.Should().Be("Miembro Dos");
+
+        await _h.CrearServicio().AsignarResponsableAsync(1, "700001");
+        (await _h.CrearSeguimientos().ListarAsync(null, null, 1, null, true)).Single().DocumentoResponsable
+            .Should().Be("700001", "si se reasigna la propuesta, el seguimiento lo sigue");
+    }
+
+    [Fact]
+    public async Task ElLider_SoloLee_NoCreaNiReprogramaNiResuelve()
+    {
+        _h.ComoUsuario("700001");
+        var creado = await _h.CrearSeguimientos().CrearAsync(Seg(incluyeLider: true), true);
+        _h.ComoUsuario("800001", "Líder Uno");
+
+        (await Falla(() => _h.CrearSeguimientos().CrearAsync(Seg(), false))).Codigo.Should().Be("SIN_PERMISO");
+        (await Falla(() => _h.CrearSeguimientos().ActualizarAsync(creado.Id, Seg(), false))).Codigo.Should().Be("SIN_PERMISO");
+        (await Falla(() => _h.CrearSeguimientos().CambiarEstadoAsync(creado.Id, new SeguimientoEstadoRequest { Estado = "realizado" }, false)))
+            .Codigo.Should().Be("SIN_PERMISO");
+    }
+
+    [Fact]
+    public async Task Reprogramar_PuedeCambiarSiInvolucraAlLider_YLaFechaYHora()
+    {
+        _h.ComoUsuario("700001");
+        var creado = await _h.CrearSeguimientos().CrearAsync(Seg(incluyeLider: false), true);
+
+        var actualizado = await _h.CrearSeguimientos().ActualizarAsync(
+            creado.Id, Seg(incluyeLider: true, fecha: new DateTime(2027, 1, 20, 21, 30, 0, DateTimeKind.Utc)), true);
+
+        actualizado.IncluyeLider.Should().BeTrue();
+        actualizado.FechaProgramada.Should().Be(new DateTime(2027, 1, 20, 21, 30, 0, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    public async Task ElLiderVeSoloLosSeguimientosDeSusPropuestasEnLosQueEstaInvolucrado()
+    {
+        _h.Agregar(GestionHarness.Respuesta(2));
+        _h.Agregar(GestionHarness.Respuesta(3, autor: "900099"));
+        _h.Organizacion.Jefes["900099"] = "800002";                         // otra propuesta, otro líder
+        _h.ComoUsuario("700001");
+        var conLider = await _h.CrearSeguimientos().CrearAsync(Seg(1, incluyeLider: true), true);
+        await _h.CrearSeguimientos().CrearAsync(Seg(1, incluyeLider: false), true);                 // no lo involucra
+        await _h.CrearSeguimientos().CrearAsync(Seg(3, incluyeLider: true), true);                  // involucra a otro líder
+
+        _h.ComoUsuario("800001", "Líder Uno");
+        var visibles = await _h.CrearSeguimientos().ListarAsync(null, null, null, null, esBrigada: false);
+
+        visibles.Should().ContainSingle().Which.Id.Should().Be(conLider.Id);
+        _h.ComoUsuario("700001");
+        (await _h.CrearSeguimientos().ListarAsync(null, null, null, null, esBrigada: true)).Should().HaveCount(3);
+    }
+
+    [Fact]
+    public async Task NoSeProgramaSobreUnaPropuestaCerrada_409()
+    {
+        await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Mantener);
+        _h.ComoUsuario("800001", "Líder Uno");
+        await _h.CrearServicio().RegistrarDecisionLiderAsync(1, CaminoCodigo.Mantener);     // en seguimiento
+        _h.ComoUsuario("700001");
+        await _h.CrearServicio().CerrarAsync(1, 2, 3m);
+
+        var error = await Falla(() => _h.CrearSeguimientos().CrearAsync(Seg(), true));
+
+        error.Codigo.Should().Be("PROPUESTA_CERRADA");
+        error.StatusCode.Should().Be(409);
+    }
+
+    [Fact]
+    public async Task ConElFlagApagado_UnSeguimientoDeProyectoSeRechaza_ConElEncendidoSeConserva()
+    {
+        var proyecto = await Proyecto("P brigada", "brigada", "800002");
+        _h.ComoUsuario("700001");
+
+        var apagado = await Falla(() => _h.CrearSeguimientos().CrearAsync(Seg(propuesta: null, proyecto: proyecto.Id), true));
+        var encendido = await _h.CrearSeguimientos(proyectos: true).CrearAsync(Seg(propuesta: null, proyecto: proyecto.Id), true);
+
+        apagado.Codigo.Should().Be("VALIDATION_ERROR");
+        apagado.Message.Should().Contain("deshabilitados");
+        encendido.Tipo.Should().Be("proyecto");
     }
 
     [Fact]
@@ -513,32 +597,32 @@ public class ProyectosSeguimientosTests : IDisposable
         var organizacional = await Proyecto("Org suyo", "organizacional", "800002");
         _h.ComoUsuario("800002", "Líder Dos");
 
-        var creado = await _h.CrearSeguimientos().CrearAsync(Seg(propuesta: null, proyecto: suyo.Id), esBrigada: false);
+        var creado = await _h.CrearSeguimientos(proyectos: true).CrearAsync(Seg(propuesta: null, proyecto: suyo.Id), esBrigada: false);
 
         creado.Tipo.Should().Be("proyecto");
         creado.IdProyecto.Should().Be(suyo.Id);
         creado.DocumentoResponsable.Should().Be("800002", "el líder es su propio responsable por defecto");
-        (await Falla(() => _h.CrearSeguimientos().CrearAsync(Seg(propuesta: null, proyecto: ajeno.Id), false))).Codigo.Should().Be("SIN_PERMISO");
-        (await Falla(() => _h.CrearSeguimientos().CrearAsync(Seg(propuesta: null, proyecto: organizacional.Id), false))).Codigo.Should().Be("SIN_PERMISO");
+        (await Falla(() => _h.CrearSeguimientos(proyectos: true).CrearAsync(Seg(propuesta: null, proyecto: ajeno.Id), false))).Codigo.Should().Be("SIN_PERMISO");
+        (await Falla(() => _h.CrearSeguimientos(proyectos: true).CrearAsync(Seg(propuesta: null, proyecto: organizacional.Id), false))).Codigo.Should().Be("SIN_PERMISO");
 
-        var hecho = await _h.CrearSeguimientos().CambiarEstadoAsync(creado.Id, new SeguimientoEstadoRequest { Estado = "realizado" }, false);
+        var hecho = await _h.CrearSeguimientos(proyectos: true).CambiarEstadoAsync(creado.Id, new SeguimientoEstadoRequest { Estado = "realizado" }, false);
         hecho.Estado.Should().Be("realizado");
     }
 
     [Fact]
-    public async Task ElCalendario_LaBrigadaVeTodo_ElLiderSoloLosDeSusProyectosDeBrigada()
+    public async Task ElCalendario_ConLosSeguimientosDeProyectoEncendidos_ElLiderVeLosDeSusProyectosDeBrigada()
     {
         var suyo = await Proyecto("Brigada suyo", "brigada", "800002");
         var ajeno = await Proyecto("Brigada ajeno", "brigada", "800001");
         _h.ComoUsuario("700001");
-        await _h.CrearSeguimientos().CrearAsync(Seg(), true);
-        await _h.CrearSeguimientos().CrearAsync(Seg(propuesta: null, proyecto: suyo.Id), true);
-        await _h.CrearSeguimientos().CrearAsync(Seg(propuesta: null, proyecto: ajeno.Id), true);
+        await _h.CrearSeguimientos(proyectos: true).CrearAsync(Seg(), true);
+        await _h.CrearSeguimientos(proyectos: true).CrearAsync(Seg(propuesta: null, proyecto: suyo.Id), true);
+        await _h.CrearSeguimientos(proyectos: true).CrearAsync(Seg(propuesta: null, proyecto: ajeno.Id), true);
 
-        (await _h.CrearSeguimientos().ListarAsync(null, null, null, null, esBrigada: true)).Should().HaveCount(3);
+        (await _h.CrearSeguimientos(proyectos: true).ListarAsync(null, null, null, null, esBrigada: true)).Should().HaveCount(3);
 
         _h.ComoUsuario("800002", "Líder Dos");
-        var visibles = await _h.CrearSeguimientos().ListarAsync(null, null, null, null, esBrigada: false);
+        var visibles = await _h.CrearSeguimientos(proyectos: true).ListarAsync(null, null, null, null, esBrigada: false);
         visibles.Should().ContainSingle().Which.IdProyecto.Should().Be(suyo.Id);
     }
 
@@ -548,11 +632,11 @@ public class ProyectosSeguimientosTests : IDisposable
         _h.Agregar(GestionHarness.Respuesta(2));
         var proyecto = await Proyecto("Filtro", "brigada");
         _h.ComoUsuario("700001");
-        await _h.CrearSeguimientos().CrearAsync(Seg(1, fecha: new DateTime(2026, 12, 10, 8, 0, 0, DateTimeKind.Utc)), true);
-        await _h.CrearSeguimientos().CrearAsync(Seg(2, fecha: new DateTime(2026, 12, 20, 8, 0, 0, DateTimeKind.Utc)), true);
-        await _h.CrearSeguimientos().CrearAsync(Seg(null, proyecto.Id, fecha: new DateTime(2026, 12, 30, 8, 0, 0, DateTimeKind.Utc)), true);
+        await _h.CrearSeguimientos(proyectos: true).CrearAsync(Seg(1, fecha: new DateTime(2026, 12, 10, 8, 0, 0, DateTimeKind.Utc)), true);
+        await _h.CrearSeguimientos(proyectos: true).CrearAsync(Seg(2, fecha: new DateTime(2026, 12, 20, 8, 0, 0, DateTimeKind.Utc)), true);
+        await _h.CrearSeguimientos(proyectos: true).CrearAsync(Seg(null, proyecto.Id, fecha: new DateTime(2026, 12, 30, 8, 0, 0, DateTimeKind.Utc)), true);
 
-        var s = _h.CrearSeguimientos();
+        var s = _h.CrearSeguimientos(proyectos: true);
         (await s.ListarAsync(new DateTime(2026, 12, 15), new DateTime(2026, 12, 25), null, null, true)).Should().ContainSingle().Which.IdPropuesta.Should().Be(2);
         (await s.ListarAsync(null, null, 1, null, true)).Should().ContainSingle();
         (await s.ListarAsync(null, null, null, proyecto.Id, true)).Should().ContainSingle();

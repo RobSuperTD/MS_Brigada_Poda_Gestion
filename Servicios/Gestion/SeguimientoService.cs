@@ -6,14 +6,15 @@ using BrigadaDePoda.Api.Dtos.Gestion;
 using BrigadaDePoda.Api.Seguridad;
 using BrigadaDePoda.Api.Servicios.Externos.Brigada;
 using BrigadaDePoda.Api.Servicios.Externos.Personas;
+using BrigadaDePoda.Api.Funcionalidades;
 using Microsoft.EntityFrameworkCore;
 
 namespace BrigadaDePoda.Api.Servicios.Gestion;
 
 /// <summary>
-/// Seguimientos programados (tanda 3 §2.7, R-SEG). La brigada programa sobre propuestas y proyectos; el líder
-/// de un proyecto de tipo <b>brigada</b> programa sobre ese proyecto. Los de una propuesta dejan evento en su
-/// línea de tiempo (solo para la brigada).
+/// Seguimientos programados (tanda 4 §7, R-SEG). Son siempre de una propuesta y <b>solo la brigada</b> los gestiona; el responsable es el de la
+/// propuesta y el líder es un participante opcional que los ve en solo lectura. Los seguimientos de proyecto (tanda 3) quedan detrás del flag
+/// <c>SeguimientosProyecto</c>, apagado por defecto. Los de una propuesta dejan evento en su línea de tiempo (solo para la brigada).
 /// </summary>
 public class SeguimientoService
 {
@@ -25,6 +26,7 @@ public class SeguimientoService
     private readonly IPersonaActivaService _personas;
     private readonly IRegistradorEventos _eventos;
     private readonly ICurrentUser _usuario;
+    private readonly IFuncionalidades _funcionalidades;
 
     public SeguimientoService(
         AppDbContext db,
@@ -32,8 +34,10 @@ public class SeguimientoService
         IMiembrosBrigadaService brigada,
         IPersonaActivaService personas,
         IRegistradorEventos eventos,
-        ICurrentUser usuario)
+        ICurrentUser usuario,
+        IFuncionalidades funcionalidades)
     {
+        _funcionalidades = funcionalidades;
         _db = db;
         _gestion = gestion;
         _brigada = brigada;
@@ -44,8 +48,11 @@ public class SeguimientoService
 
     // ---------------------------------------------------------------- lectura (calendario)
 
+    private bool ProyectosHabilitados => _funcionalidades.EstaHabilitada(Funcionalidad.SeguimientosProyecto);
+
     /// <summary>
-    /// Brigada: todos. Líder: solo los de los proyectos de tipo brigada que lidera (R-SEG-04).
+    /// Brigada: todos. Líder: solo los de sus propuestas en los que está involucrado (<c>incluyeLider</c>), en solo lectura (R-SEG-09); con
+    /// <c>SeguimientosProyecto</c> encendido, también los de los proyectos de tipo brigada que lidera.
     /// </summary>
     public async Task<IReadOnlyList<SeguimientoResponse>> ListarAsync(
         DateTime? desde, DateTime? hasta, long? idPropuesta, long? idProyecto, bool esBrigada, CancellationToken ct = default)
@@ -55,9 +62,13 @@ public class SeguimientoService
 
         if (!esBrigada)
         {
-            consulta = consulta.Where(s => s.SegPryProyectoId != null
-                                           && s.SegPryProyecto!.PryIdDocumentoLider == documento
-                                           && s.SegPryProyecto.PryTipTipoProyecto!.TipTipoProyecto == TipoProyecto.Brigada);
+            var proyectos = ProyectosHabilitados;
+            consulta = consulta.Where(s =>
+                (s.SegPrePropuestaId != null && s.SegIncluyeLider
+                    && s.SegPrePropuesta!.PreIdDocumentoLider == documento)
+                || (proyectos && s.SegPryProyectoId != null
+                    && s.SegPryProyecto!.PryIdDocumentoLider == documento
+                    && s.SegPryProyecto.PryTipTipoProyecto!.TipTipoProyecto == TipoProyecto.Brigada));
         }
 
         if (desde is not null)
@@ -91,10 +102,18 @@ public class SeguimientoService
     public async Task<SeguimientoResponse> CrearAsync(SeguimientoRequest solicitud, bool esBrigada, CancellationToken ct = default)
     {
         ValidarCampos(solicitud);
+        if (solicitud.IdProyecto is not null && !ProyectosHabilitados)
+        {
+            throw GestionPropuestaService.ValidacionInvalida(
+                "idProyecto", "Los seguimientos de proyecto están deshabilitados: programe el seguimiento sobre una propuesta.");
+        }
+
         if ((solicitud.IdPropuesta is null) == (solicitud.IdProyecto is null))
         {
             throw GestionPropuestaService.ValidacionInvalida(
-                "idPropuesta", "Indique la propuesta o el proyecto del seguimiento (solo uno de los dos).");
+                "idPropuesta", ProyectosHabilitados
+                    ? "Indique la propuesta o el proyecto del seguimiento (solo uno de los dos)."
+                    : "Indique la propuesta del seguimiento.");
         }
 
         Seguimiento? creado = null;
@@ -103,11 +122,16 @@ public class SeguimientoService
             ExigirBrigada(esBrigada);
             await _gestion.EjecutarAsync(async (op, avisos) =>
             {
-                var responsable = await ResolverResponsableAsync(solicitud.DocumentoResponsable, esBrigada, null, ct);
                 var ctx = await _gestion.CargarContextoAsync(solicitud.IdPropuesta.Value, ct);
+                if (ctx.Ficha?.PreEstadoPropuesta == EstadoPropuesta.Cerrada)
+                {
+                    throw new ErrorNegocioException("PROPUESTA_CERRADA", "La propuesta está cerrada: ya no admite seguimientos.", 409);
+                }
+
                 var ficha = await _gestion.AsegurarFichaAsync(ctx, op, avisos, new GestionPropuestaService.OpcionesFicha(), ct);
 
-                creado = Nuevo(solicitud, responsable);
+                // El responsable es el de la propuesta (R-SEG-08): no se captura ni se guarda aquí.
+                creado = Nuevo(solicitud, (null, null));
                 creado.SegPrePropuesta = ficha;
                 _db.Seguimiento.Add(creado);
 
@@ -143,15 +167,26 @@ public class SeguimientoService
         var fechaNueva = RegistradorEventos.EnUtc(solicitud.FechaProgramada);
         var fechaAnterior = seg.SegFechaProgramada;
         var proyecto = seg.SegPryProyecto;
-        var responsable = await ResolverResponsableAsync(solicitud.DocumentoResponsable, esBrigada, proyecto, ct, seg.SegIdDocumentoResponsable);
+        // Los seguimientos de propuesta no tienen responsable propio: es el de la propuesta (R-SEG-08).
+        var responsable = proyecto is null
+            ? (Documento: (string?)null, Nombre: (string?)null)
+            : await ResolverResponsableAsync(solicitud.DocumentoResponsable, esBrigada, proyecto, ct, seg.SegIdDocumentoResponsable);
 
         void Aplicar()
         {
             seg.SegTitulo = solicitud.Titulo.Trim();
             seg.SegDescripcion = GestionPropuestaService.NuloSiVacio(solicitud.Descripcion)?.Trim();
             seg.SegFechaProgramada = fechaNueva;
-            seg.SegIdDocumentoResponsable = responsable.Documento;
-            seg.SegNombreResponsable = responsable.Nombre;
+            if (proyecto is not null)
+            {
+                seg.SegIdDocumentoResponsable = responsable.Documento;
+                seg.SegNombreResponsable = responsable.Nombre;
+            }
+            else
+            {
+                seg.SegIncluyeLider = solicitud.IncluyeLider;
+            }
+
             Auditar(seg);
         }
 
@@ -230,7 +265,7 @@ public class SeguimientoService
         if (!esBrigada)
         {
             throw new ErrorNegocioException(
-                "SIN_PERMISO", "Solo la brigada puede programar seguimientos sobre una propuesta.", 403);
+                "SIN_PERMISO", "Solo la brigada gestiona los seguimientos: el líder solo los ve.", 403);
         }
     }
 
@@ -256,6 +291,13 @@ public class SeguimientoService
     {
         if (seg.SegPryProyecto is not null)
         {
+            // Con los seguimientos de proyecto apagados solo la brigada puede resolver los que ya existían.
+            if (!ProyectosHabilitados)
+            {
+                ExigirBrigada(esBrigada);
+                return;
+            }
+
             ExigirPuedeProyecto(seg.SegPryProyecto, esBrigada);
         }
         else
@@ -341,8 +383,9 @@ public class SeguimientoService
         => await _db.Proyecto.Include(p => p.PryTipTipoProyecto).FirstOrDefaultAsync(p => p.PryIdProyecto == id, ct)
            ?? throw new ErrorNegocioException("NOT_FOUND", "El proyecto no existe.", 404);
 
-    private Seguimiento Nuevo(SeguimientoRequest s, (string Documento, string? Nombre) responsable) => new()
+    private Seguimiento Nuevo(SeguimientoRequest s, (string? Documento, string? Nombre) responsable) => new()
     {
+        SegIncluyeLider = s.IncluyeLider,
         SegTitulo = s.Titulo.Trim(),
         SegDescripcion = GestionPropuestaService.NuloSiVacio(s.Descripcion)?.Trim(),
         SegFechaProgramada = RegistradorEventos.EnUtc(s.FechaProgramada),
@@ -379,8 +422,9 @@ public class SeguimientoService
         s.SegFechaProgramada,
         s.SegEstadoSeguimiento,
         s.SegResultado,
-        s.SegIdDocumentoResponsable,
-        s.SegNombreResponsable,
+        // R-SEG-08: el responsable de un seguimiento de propuesta es el de la propuesta (si se reasigna, el seguimiento lo sigue).
+        s.SegPrePropuesta is not null ? s.SegPrePropuesta.PreDocumentoResponsable : s.SegIdDocumentoResponsable,
+        s.SegPrePropuesta is not null ? s.SegPrePropuesta.PreResponsable : s.SegNombreResponsable,
         s.SegIncluyeLider,
         s.SegOrigen);
 }

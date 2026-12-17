@@ -122,11 +122,11 @@ public sealed class NotificadorPropuestas : INotificadorPropuestas
     {
         var candidatos = a.Tipo switch
         {
-            TipoAviso.RechazoAsignacion => new[] { (a.DocumentoResponsable, TipoDestinatario.Brigada) },
+            TipoAviso.RechazoAsignacion => new (string?, string)[] { (a.DocumentoResponsable, TipoDestinatario.Brigada) },
             // R-DEC-14: el responsable; si no hay, toda la brigada (alguien tiene que reasignar).
             TipoAviso.RechazoProyecto => string.IsNullOrWhiteSpace(a.DocumentoResponsable)
                 ? a.DocumentosBrigada.Select(d => ((string?)d, TipoDestinatario.Brigada)).ToArray()
-                : new[] { (a.DocumentoResponsable, TipoDestinatario.Brigada) },
+                : new (string?, string)[] { (a.DocumentoResponsable, TipoDestinatario.Brigada) },
             TipoAviso.LiderAsignado => new[] { (a.DocumentoLider, TipoDestinatario.Lider) },
             TipoAviso.ResponsableAsignado => new[] { (a.DocumentoResponsable, TipoDestinatario.Brigada) },
             TipoAviso.AclararProcedimiento or TipoAviso.PasoSeguimiento => new[]

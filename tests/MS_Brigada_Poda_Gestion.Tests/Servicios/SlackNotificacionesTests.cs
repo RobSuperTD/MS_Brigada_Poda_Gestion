@@ -174,8 +174,7 @@ public class SlackNotificacionesTests : IDisposable
         // Asignaciones, decisión final y cierre de una propuesta; aclarar procedimiento y un resumen en bloque en otras.
         await DecisionFinalAsync(1);
         _h.ComoUsuario("700001", "Miembro Uno");
-        await Servicio().RegistrarImpactoAsync(1, 3, 12m);
-        await Servicio().CerrarAsync(1);
+        await Servicio().CerrarAsync(1, 3, 12m);
         _h.Agregar(GestionHarness.Respuesta(2));
         _h.Agregar(GestionHarness.Respuesta(3));
         await Servicio().AsignarResponsableAsync(2, "700002");

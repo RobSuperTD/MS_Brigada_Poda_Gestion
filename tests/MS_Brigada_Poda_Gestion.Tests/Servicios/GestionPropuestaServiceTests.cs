@@ -180,7 +180,7 @@ public class GestionPropuestaServiceTests : IDisposable
     {
         _h.ComoUsuario("700001");
 
-        var error = await Falla(() => _h.CrearServicio().RegistrarImpactoAsync(1, 3, 10m));
+        var error = await Falla(() => _h.CrearServicio().CerrarAsync(1, 3, 10m));
 
         error.Codigo.Should().Be("TRANSICION_INVALIDA");
         (await _h.Db.Propuesta.CountAsync()).Should().Be(0);
@@ -286,7 +286,8 @@ public class GestionPropuestaServiceTests : IDisposable
         seguimiento.SegOrigen.Should().Be("automatico");
         seguimiento.SegIncluyeLider.Should().BeTrue();
         seguimiento.SegEstadoSeguimiento.Should().Be("programado");
-        seguimiento.SegIdDocumentoResponsable.Should().Be("700002");
+        seguimiento.SegIdDocumentoResponsable.Should().BeNull("el responsable se lee de la propuesta (R-SEG-08)");
+        (await _h.CrearSeguimientos().ListarAsync(null, null, null, null, esBrigada: true)).Single().DocumentoResponsable.Should().Be("700002");
         seguimiento.SegTitulo.Should().Be("Seguimiento a 30 días");
         // Hoy (reloj de prueba) es lunes 2026-12-14; +30 días = miércoles 2027-01-13, 09:00 de Bogotá = 14:00 UTC.
         seguimiento.SegFechaProgramada.ToUniversalTime().Should().Be(new DateTime(2027, 1, 13, 14, 0, 0, DateTimeKind.Utc));
@@ -563,7 +564,7 @@ public class GestionPropuestaServiceTests : IDisposable
     {
         await LlevarAEnSeguimientoConSimplificarAsync();
 
-        var error = await Falla(() => _h.CrearServicio().CerrarAsync(1));
+        var error = await Falla(() => _h.CrearServicio().CerrarAsync(1, null, null));
 
         error.Codigo.Should().Be("IMPACTO_REQUERIDO");
         error.StatusCode.Should().Be(422);
@@ -573,41 +574,85 @@ public class GestionPropuestaServiceTests : IDisposable
     [InlineData(0, 5.0)]
     [InlineData(3, 0.0)]
     [InlineData(null, 5.0)]
-    public async Task Impacto_ConValoresInvalidos_Responde400(int? personas, double horas)
+    [InlineData(3, null)]
+    public async Task Cerrar_ConUnImpactoInvalido_Responde422ImpactoRequerido_YNoCierra(int? personas, double? horas)
     {
         await LlevarAEnSeguimientoConSimplificarAsync();
 
-        var error = await Falla(() => _h.CrearServicio().RegistrarImpactoAsync(1, personas, (decimal)horas));
+        var error = await Falla(() => _h.CrearServicio().CerrarAsync(1, personas, horas is null ? null : (decimal)horas));
 
-        error.Codigo.Should().Be("VALIDATION_ERROR");
+        error.Codigo.Should().Be("IMPACTO_REQUERIDO");
+        (await Ficha()).F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.EnSeguimiento);
     }
 
     [Fact]
-    public async Task ImpactoYCierre_CierranLaPropuesta_YRegistranSusEventos()
+    public async Task ImpactoYCierre_SonUnSoloPaso_YRegistranSusEventos()
     {
         await LlevarAEnSeguimientoConSimplificarAsync();
 
-        await _h.CrearServicio().RegistrarImpactoAsync(1, 3, 12.5m);
-        await _h.CrearServicio().CerrarAsync(1);
+        await _h.CrearServicio().CerrarAsync(1, 3, 12.5m);
 
         var p = await Ficha();
         p.F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.Cerrada);
         p.F.PreCantidadPersonasImpacto.Should().Be(3);
         p.F.PreValorHorasMesImpacto.Should().Be(12.5m);
-        p.Tipos.TakeLast(2).Should().Equal(TipoEventoPropuesta.ImpactoRegistrado, TipoEventoPropuesta.Cerrada);
+        p.Tipos.TakeLast(3).Should().Equal(
+            TipoEventoPropuesta.ImpactoRegistrado, TipoEventoPropuesta.SeguimientoCancelado, TipoEventoPropuesta.Cerrada);
         p.Eventos.Last().EvtDatos.Should().Contain("manual").And.Contain("12.5");
         _h.Notificador.Avisos.Should().Contain(a => a.Tipo == TipoAviso.Cierre && a.Personas == 3);
+    }
+
+    [Fact]
+    public async Task CerrarConDecisionFinalMantener_TambienPideImpacto_ComoConfirmacionDeLaBrigada()
+    {
+        await Brigada(CaminoCodigo.Mantener);
+        await Lider(CaminoCodigo.Mantener);                              // en seguimiento
+        _h.ComoUsuario("700001");
+
+        (await Falla(() => _h.CrearServicio().CerrarAsync(1, null, null))).Codigo.Should().Be("IMPACTO_REQUERIDO");
+        await _h.CrearServicio().CerrarAsync(1, 2, 4m);
+
+        (await Ficha()).F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.Cerrada);
+    }
+
+    [Fact]
+    public async Task AlCerrar_LosSeguimientosPendientesSeCancelan_YLosYaResueltosNo()
+    {
+        await LlevarAEnSeguimientoConSimplificarAsync();                // deja el seguimiento automático
+        var ficha = await Ficha();
+        _h.Db.Seguimiento.AddRange(
+            new BrigadaDePoda.Api.Domain.Entidades.Seguimiento
+            {
+                SegPrePropuestaId = ficha.F.PreIdPropuesta, SegTitulo = "Llamar", SegFechaProgramada = DateTime.UtcNow.AddDays(3),
+                SegEstadoSeguimiento = "programado", SegUsuarioCreacion = "700001"
+            },
+            new BrigadaDePoda.Api.Domain.Entidades.Seguimiento
+            {
+                SegPrePropuestaId = ficha.F.PreIdPropuesta, SegTitulo = "Ya hecho", SegFechaProgramada = DateTime.UtcNow.AddDays(-3),
+                SegEstadoSeguimiento = "realizado", SegResultado = "ok", SegUsuarioCreacion = "700001"
+            });
+        await _h.Db.SaveChangesAsync();
+
+        await _h.CrearServicio().CerrarAsync(1, 3, 12.5m);
+
+        var seguimientos = await _h.Db.Seguimiento.AsNoTracking().OrderBy(s => s.SegIdSeguimiento).ToListAsync();
+        seguimientos.Where(s => s.SegEstadoSeguimiento == "cancelado").Select(s => s.SegResultado).Should().Equal("Propuesta cerrada", "Propuesta cerrada");
+        seguimientos.Single(s => s.SegTitulo == "Ya hecho").SegEstadoSeguimiento.Should().Be("realizado");
+        (await Ficha()).Tipos.Count(t => t == TipoEventoPropuesta.SeguimientoCancelado).Should().Be(2);
+        var cancelado = (await Ficha()).Eventos.First(e => e.EvtTieTipoEvento!.TieTipoEvento == TipoEventoPropuesta.SeguimientoCancelado);
+        cancelado.EvtOrigen.Should().Be("sistema");
+        cancelado.EvtDatos.Should().Contain("\"motivo\":\"cierre\"");
     }
 
     [Fact]
     public async Task Cerrar_EnUnEstadoQueNoEsEnSeguimiento_Responde422TransicionInvalida()
     {
         await Brigada(CaminoCodigo.Eliminar);                       // en revisión
-        (await Falla(() => _h.CrearServicio().CerrarAsync(1))).Codigo.Should().Be("TRANSICION_INVALIDA");
+        (await Falla(() => _h.CrearServicio().CerrarAsync(1, 3, 12m))).Codigo.Should().Be("TRANSICION_INVALIDA");
 
         await Lider(CaminoCodigo.Simplificar);                      // sin concordancia
         await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Simplificar);   // final simplificar: en proceso
-        var error = await Falla(() => _h.CrearServicio().CerrarAsync(1));
+        var error = await Falla(() => _h.CrearServicio().CerrarAsync(1, 3, 12m));
 
         error.Codigo.Should().Be("TRANSICION_INVALIDA");
         error.Message.Should().Contain("seguimiento");

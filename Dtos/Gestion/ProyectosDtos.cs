@@ -30,10 +30,13 @@ public sealed record ProyectoDetalleResponse(
 
 public sealed class SeguimientoRequest
 {
-    /// <summary>ID de Forms de la propuesta. Exactamente uno de <c>idPropuesta</c> o <c>idProyecto</c>.</summary>
+    /// <summary>ID de Forms de la propuesta (obligatorio). <c>idProyecto</c> solo vale con el flag <c>SeguimientosProyecto</c> encendido.</summary>
     public long? IdPropuesta { get; set; }
 
     public long? IdProyecto { get; set; }
+
+    /// <summary>Si el seguimiento involucra al líder de la propuesta (R-SEG-08): el líder lo ve, en solo lectura.</summary>
+    public bool IncluyeLider { get; set; }
 
     [Required]
     [MaxLength(200)]
@@ -44,7 +47,7 @@ public sealed class SeguimientoRequest
 
     public DateTime FechaProgramada { get; set; }
 
-    /// <summary>Responsable (miembro de la brigada); por defecto quien lo crea.</summary>
+    /// <summary>Se ignora en los seguimientos de propuesta: el responsable es el de la propuesta (R-SEG-08).</summary>
     public string? DocumentoResponsable { get; set; }
 }
 

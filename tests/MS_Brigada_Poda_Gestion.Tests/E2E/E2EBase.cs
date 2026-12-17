@@ -124,11 +124,9 @@ public abstract class E2EBase : IAsyncLifetime
     protected Task<HttpResponseMessage> PasarASeguimiento(string quien, long id, DateTime? fecha = null)
         => Cliente(quien).PostAsync($"/api/propuestas/{id}/pasar-seguimiento", Json(fecha is null ? new { } : new { fechaSeguimiento = fecha }));
 
-    protected Task<HttpResponseMessage> RegistrarImpacto(string quien, long id, int? personas, decimal? horasMes)
-        => Cliente(quien).PatchAsync($"/api/propuestas/{id}/impacto", Json(new { cantidadPersonas = personas, horasMes }));
-
-    protected Task<HttpResponseMessage> Cerrar(string quien, long id)
-        => Cliente(quien).PostAsync($"/api/propuestas/{id}/cerrar", Json(new { }));
+    /// <summary>Impacto y cierre en un solo paso (tanda 4): por defecto 3 personas y 12 horas/mes por persona.</summary>
+    protected Task<HttpResponseMessage> Cerrar(string quien, long id, int? personas = 3, decimal? horasMes = 12m)
+        => Cliente(quien).PostAsync($"/api/propuestas/{id}/cerrar", Json(new { cantidadPersonas = personas, horasMes }));
 
     protected Task<HttpResponseMessage> AsignarLider(string quien, long id, string documentoLider)
         => Cliente(quien).PatchAsync($"/api/propuestas/{id}/lider", Json(new { documento = documentoLider }));

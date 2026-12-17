@@ -104,7 +104,7 @@ public static class ConstructorMensajesSlack
 
                 if (tipoAviso == TipoAviso.Cierre && a.Personas is not null && a.HorasMes is not null)
                 {
-                    texto.Append($"\nImpacto registrado: {a.Personas} persona(s) y {a.HorasMes:0.##} horas al mes.");
+                    texto.Append($"\nImpacto registrado: {a.Personas} persona(s) y {a.HorasMes:0.##} horas al mes por persona.");
                 }
 
                 break;

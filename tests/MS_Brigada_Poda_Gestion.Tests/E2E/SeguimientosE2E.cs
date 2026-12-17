@@ -4,13 +4,13 @@ using FluentAssertions;
 
 namespace MS_Brigada_Poda_Gestion.Tests.E2E;
 
-/// <summary>CP-SEG: seguimientos de una propuesta o de un proyecto y el calendario (R-SEG-01 a R-SEG-04).</summary>
+/// <summary>CP-SEG: seguimientos de una propuesta (solo la brigada los gestiona; el líder los ve si está involucrado) y el calendario (tanda 4 §7).</summary>
 public class SeguimientosE2E : E2EBase
 {
     private Task<HttpResponseMessage> Programar(string quien, object cuerpo) => Cliente(quien).PostAsync("/api/seguimientos", Json(cuerpo));
 
-    private static object SobrePropuesta(long id, string titulo = "Llamar al área", string fecha = "2026-12-22T15:00:00Z", string? responsable = null)
-        => new { idPropuesta = id, titulo, fechaProgramada = fecha, documentoResponsable = responsable };
+    private static object SobrePropuesta(long id, string titulo = "Llamar al área", string fecha = "2026-12-22T15:00:00Z", string? responsable = null, bool incluyeLider = false)
+        => new { idPropuesta = id, titulo, fechaProgramada = fecha, documentoResponsable = responsable, incluyeLider };
 
     private static object SobreProyecto(long id, string titulo = "Revisar avance", string fecha = "2026-12-23T15:00:00Z")
         => new { idProyecto = id, titulo, fechaProgramada = fecha };
@@ -33,32 +33,42 @@ public class SeguimientosE2E : E2EBase
         creado.StatusCode.Should().Be(HttpStatusCode.Created);
         var seguimiento = await Leer(creado);
         seguimiento.GetProperty("estado").GetString().Should().Be("programado");
-        seguimiento.GetProperty("documentoResponsable").GetString().Should().Be(Elenco.Brigada2, "por defecto es quien lo crea");
+        seguimiento.GetProperty("documentoResponsable").ValueKind.Should().Be(JsonValueKind.Null, "el responsable es el de la propuesta, y esta no tiene");
+        seguimiento.GetProperty("origen").GetString().Should().Be("manual");
+        seguimiento.GetProperty("incluyeLider").GetBoolean().Should().BeFalse();
         (await Eventos(Elenco.Brigada1, 150, "seguimiento_programado")).Should().HaveCount(1);
     }
 
-    [Caso("CP-SEG-02", "El responsable del seguimiento debe ser un miembro de la brigada; título y fecha son obligatorios")]
+    [Caso("CP-SEG-02", "El responsable del seguimiento es el de la propuesta (se ignora el del cuerpo y sigue las reasignaciones); título y fecha son obligatorios")]
     public async Task Seg02()
     {
         Respuesta(150, Elenco.Autor1);
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Brigada2));
 
-        await Error(await Programar(Elenco.Brigada1, SobrePropuesta(150, responsable: Elenco.Lider1)), HttpStatusCode.UnprocessableEntity, "RESPONSABLE_INVALIDO");
+        var creado = await Leer(await Programar(Elenco.Brigada1, SobrePropuesta(150, responsable: Elenco.Lider1)));
+        creado.GetProperty("documentoResponsable").GetString().Should().Be(Elenco.Brigada2);
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Brigada3));
+        (await Exito(await Cliente(Elenco.Brigada1).GetAsync("/api/seguimientos?propuesta=150"))).GetProperty("items")[0]
+            .GetProperty("documentoResponsable").GetString().Should().Be(Elenco.Brigada3, "si se reasigna la propuesta, el seguimiento lo sigue");
+
         (await Programar(Elenco.Brigada1, SobrePropuesta(150, titulo: ""))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await Programar(Elenco.Brigada1, new { titulo = "Sin destino", fechaProgramada = "2026-12-22T15:00:00Z" })).StatusCode
             .Should().BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.UnprocessableEntity);
-        (await Programar(Elenco.Brigada1, SobrePropuesta(150, responsable: Elenco.Brigada3))).StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
-    [Caso("CP-SEG-03", "El líder de un proyecto de tipo brigada programa seguimientos de ese proyecto; el de un organizacional no")]
+    [Caso("CP-SEG-03", "Los seguimientos de proyecto están deshabilitados: la API rechaza idProyecto, también al líder del proyecto")]
     public async Task Seg03()
     {
         var deBrigada = await CrearProyecto("Taller semanal", "brigada", Elenco.Lider3);
-        var organizacional = await CrearProyecto("Macro Ahorro", "organizacional", Elenco.Lider3);
 
-        (await Programar(Elenco.Lider3, SobreProyecto(deBrigada))).StatusCode.Should().Be(HttpStatusCode.Created);
-        (await Programar(Elenco.Lider3, SobreProyecto(organizacional))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await Programar(Elenco.Lider1, SobreProyecto(deBrigada))).StatusCode.Should().Be(HttpStatusCode.Forbidden, "no es el líder de ese proyecto");
-        (await Programar(Elenco.Brigada1, SobreProyecto(organizacional))).StatusCode.Should().Be(HttpStatusCode.Created, "la brigada puede sobre cualquiera");
+        foreach (var quien in new[] { Elenco.Brigada1, Elenco.Lider3 })
+        {
+            var respuesta = await Programar(quien, SobreProyecto(deBrigada));
+            respuesta.StatusCode.Should().BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.Forbidden);
+        }
+
+        await Error(await Programar(Elenco.Brigada1, SobreProyecto(deBrigada)), HttpStatusCode.BadRequest, "VALIDATION_ERROR");
+        (await Calendario(Elenco.Brigada1)).Should().BeEmpty();
     }
 
     [Caso("CP-SEG-04", "Estados: se reprograma mientras está programado; realizado (con nota) y cancelado ya no se modifican")]
@@ -94,23 +104,26 @@ public class SeguimientosE2E : E2EBase
             .Should().BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.UnprocessableEntity, HttpStatusCode.Conflict);
     }
 
-    [Caso("CP-SEG-06", "Calendario: la brigada ve todos; el líder de un proyecto de brigada ve solo los de su proyecto; filtra por fechas")]
+    [Caso("CP-SEG-06", "Calendario: la brigada ve todos; el líder ve en solo lectura los de sus propuestas en los que está involucrado; filtra por fechas")]
     public async Task Seg06()
     {
-        Respuesta(150, Elenco.Autor1);
-        var tallerDeLider3 = await CrearProyecto("Taller de Lider Tres", "brigada", Elenco.Lider3);
-        var tallerDeLider1 = await CrearProyecto("Taller de Lider Uno", "brigada", Elenco.Lider1);
-        var s1 = (await Leer(await Programar(Elenco.Brigada1, SobrePropuesta(150, fecha: "2026-12-22T15:00:00Z")))).GetProperty("id").GetInt64();
-        var s2 = (await Leer(await Programar(Elenco.Lider3, SobreProyecto(tallerDeLider3)))).GetProperty("id").GetInt64();
-        var s3 = (await Leer(await Programar(Elenco.Brigada1, SobreProyecto(tallerDeLider1)))).GetProperty("id").GetInt64();
+        Respuesta(150, Elenco.Autor1);        // líder 1
+        Respuesta(151, Elenco.Autor3);        // líder 2
+        var s1 = (await Leer(await Programar(Elenco.Brigada1, SobrePropuesta(150, fecha: "2026-12-22T15:00:00Z", incluyeLider: true)))).GetProperty("id").GetInt64();
+        var s2 = (await Leer(await Programar(Elenco.Brigada1, SobrePropuesta(150, fecha: "2026-12-29T15:00:00Z", incluyeLider: false)))).GetProperty("id").GetInt64();
+        var s3 = (await Leer(await Programar(Elenco.Brigada1, SobrePropuesta(151, fecha: "2026-12-30T15:00:00Z", incluyeLider: true)))).GetProperty("id").GetInt64();
 
         (await Calendario(Elenco.Brigada1)).Should().BeEquivalentTo(new[] { s1, s2, s3 });
-        (await Calendario(Elenco.Lider3)).Should().BeEquivalentTo(new[] { s2 });
-        (await Calendario(Elenco.Lider1)).Should().BeEquivalentTo(new[] { s3 });
+        (await Calendario(Elenco.Lider1)).Should().BeEquivalentTo(new[] { s1 }, "solo los de su propuesta en los que está involucrado");
+        (await Calendario(Elenco.Lider2)).Should().BeEquivalentTo(new[] { s3 });
+        (await Calendario(Elenco.Lider3)).Should().BeEmpty();
         (await Calendario(Elenco.Colaborador)).Should().BeEmpty();
         (await Calendario(Elenco.Brigada1, "?desde=2026-12-23&hasta=2026-12-31")).Should().BeEquivalentTo(new[] { s2, s3 }, "el seguimiento del 22 queda fuera del rango");
-        (await Calendario(Elenco.Brigada1, $"?propuesta=150")).Should().BeEquivalentTo(new[] { s1 });
-        (await Calendario(Elenco.Brigada1, $"?proyecto={tallerDeLider3}")).Should().BeEquivalentTo(new[] { s2 });
+        (await Calendario(Elenco.Brigada1, "?propuesta=150")).Should().BeEquivalentTo(new[] { s1, s2 });
+
+        // El líder solo lee: no reprograma ni resuelve.
+        (await Cliente(Elenco.Lider1).PutAsync($"/api/seguimientos/{s1}", Json(SobrePropuesta(150)))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Cliente(Elenco.Lider1).PatchAsync($"/api/seguimientos/{s1}/estado", Json(new { estado = "realizado" }))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Caso("CP-SEG-07", "Los seguimientos de una propuesta quedan en la línea de tiempo de la brigada y no en la del líder")]
@@ -167,5 +180,22 @@ public class SeguimientosE2E : E2EBase
         seguimiento.GetProperty("fechaProgramada").GetDateTime().ToUniversalTime().Should().Be(DateTime.SpecifyKind(elegida, DateTimeKind.Utc));
         (await TiposDeEventos(Elenco.Lider1, 150)).Should().Contain("pasada_a_seguimiento").And.NotContain("seguimiento_programado");
         await Error(await PasarASeguimiento(Elenco.Brigada1, 150), HttpStatusCode.UnprocessableEntity, "TRANSICION_INVALIDA");
+    }
+
+    [Caso("CP-SEG-10", "No se programan seguimientos sobre una propuesta cerrada y «Reprogramar» puede cambiar si involucra al líder")]
+    public async Task Seg10()
+    {
+        Respuesta(150, Elenco.Autor1, "Eliminar");
+        await Exito(await DecidirLider(Elenco.Lider1, 150, "eliminar"));          // en seguimiento
+        var automatico = (await Exito(await Cliente(Elenco.Brigada1).GetAsync("/api/seguimientos?propuesta=150"))).GetProperty("items")[0];
+
+        var reprogramado = await Exito(await Cliente(Elenco.Brigada1).PutAsync($"/api/seguimientos/{automatico.GetProperty("id").GetInt64()}",
+            Json(SobrePropuesta(150, titulo: "Seguimiento a 30 días", fecha: "2027-02-10T21:30:00Z", incluyeLider: false))));
+        reprogramado.GetProperty("incluyeLider").GetBoolean().Should().BeFalse();
+        reprogramado.GetProperty("fechaProgramada").GetDateTime().ToUniversalTime().Hour.Should().Be(21, "la hora es editable");
+        (await Calendario(Elenco.Lider1)).Should().BeEmpty("el líder ya no está involucrado");
+
+        await Exito(await Cerrar(Elenco.Brigada1, 150));
+        await Error(await Programar(Elenco.Brigada1, SobrePropuesta(150)), HttpStatusCode.Conflict, "PROPUESTA_CERRADA");
     }
 }

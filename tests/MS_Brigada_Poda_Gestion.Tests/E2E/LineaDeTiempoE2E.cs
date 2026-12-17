@@ -19,7 +19,6 @@ public class LineaDeTiempoE2E : E2EBase
         await Exito(await DecidirBrigada(Elenco.Brigada1, id, "eliminar"));
         await Exito(await DecidirBrigada(Elenco.Brigada2, id, "simplificar"));
         await Exito(await PasarASeguimiento(Elenco.Brigada1, id));
-        await Exito(await RegistrarImpacto(Elenco.Brigada1, id, 3, 12m));
         await Exito(await Cerrar(Elenco.Brigada1, id));
     }
 
@@ -32,7 +31,7 @@ public class LineaDeTiempoE2E : E2EBase
         eventos.Where(e => e.GetProperty("tipo").GetString() != "notificacion_slack").Select(e => e.GetProperty("tipo").GetString()).Should().Equal(
             "ingresada_formulario", "lider_asignado", "responsable_asignado", "decision_lider",
             "decision_brigada", "decision_brigada", "decision_final", "pasada_a_seguimiento", "seguimiento_programado",
-            "impacto_registrado", "cerrada");
+            "impacto_registrado", "seguimiento_cancelado", "cerrada");
 
         var fechas = eventos.Select(e => e.GetProperty("fechaEvento").GetDateTime()).ToList();
         fechas.Should().BeInAscendingOrder("la línea de tiempo se ordena por fecha del evento");
@@ -197,7 +196,7 @@ public class LineaDeTiempoE2E : E2EBase
         await Error(await DecidirBrigada(Elenco.Brigada1, 150, "simplificar"), HttpStatusCode.Conflict, "DECISION_FINAL_EXISTENTE");
         await Error(await AsignarLider(Elenco.Brigada1, 150, Elenco.Lider3), HttpStatusCode.Conflict, "DECISION_FINAL_EXISTENTE");
         await Error(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Lider1), HttpStatusCode.UnprocessableEntity, "RESPONSABLE_INVALIDO");
-        await Error(await Cerrar(Elenco.Brigada1, 150), HttpStatusCode.UnprocessableEntity, "IMPACTO_REQUERIDO");
+        await Error(await Cerrar(Elenco.Brigada1, 150, null, null), HttpStatusCode.UnprocessableEntity, "IMPACTO_REQUERIDO");
 
         EnBase(db => db.EventoPropuesta.Count()).Should().Be(eventosAntes, "los intentos rechazados no dejan eventos");
         (await Instantanea(150)).Should().Be(detalleAntes);

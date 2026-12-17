@@ -12,20 +12,17 @@ public sealed record ResultadoCierre(bool Permitido, string? Codigo = null, stri
 }
 
 /// <summary>
-/// Reglas de cierre de la tanda 3 (R-CIERRE-01 a R-CIERRE-03). Puro: sin base de datos.
+/// Reglas de cierre (tanda 4, R-IMP-01 y R-IMP-02). Puro: sin base de datos. Impacto y cierre es un solo paso de la brigada, solo desde
+/// <c>en_seguimiento</c>, y <b>siempre</b> exige personas y horas/mes por persona, también con <c>mantener</c>.
 /// </summary>
 public static class ReglasCierre
 {
     public const string TransicionInvalida = "TRANSICION_INVALIDA";
     public const string ImpactoRequerido = "IMPACTO_REQUERIDO";
 
-    /// <summary>Indica si la decisión final exige registrar personas y horas/mes antes de cerrar.</summary>
-    public static bool ExigeImpacto(string? decisionFinal) => CaminoCodigo.EsAccion(decisionFinal);
-
     /// <summary>
-    /// Valida el cierre manual por la brigada. Solo se cierra desde <c>en_seguimiento</c> y con decisión
-    /// final; si es una acción (eliminar o simplificar) hacen falta personas (entero &gt; 0)
-    /// y horas/mes (decimal &gt; 0).
+    /// Valida el cierre por la brigada: solo desde <c>en_seguimiento</c>, con decisión final y con personas (entero &gt; 0) y horas/mes por
+    /// persona (decimal &gt; 0), cualquiera que sea la decisión final.
     /// </summary>
     public static ResultadoCierre ValidarCierre(
         string estado,
@@ -45,10 +42,10 @@ public static class ReglasCierre
                 "La propuesta no tiene decisión final: falta la confirmación de la brigada.");
         }
 
-        if (ExigeImpacto(decisionFinal) && !ImpactoValido(personas, horasMes))
+        if (!ImpactoValido(personas, horasMes))
         {
             return new ResultadoCierre(false, ImpactoRequerido,
-                "Registre la cantidad de personas y las horas/mes antes de cerrar.");
+                "Registre la cantidad de personas y las horas/mes por persona antes de cerrar.");
         }
 
         return ResultadoCierre.Ok;

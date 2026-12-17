@@ -205,21 +205,16 @@ public class PropuestasGestionController : ControllerBase
         return await DetalleAsync(id, ct);
     }
 
-    [HttpPatch("{id:long}/impacto")]
-    [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
-    [Authorize(Policy = Permisos.PropuestaGestionar)]
-    public async Task<ActionResult> Impacto(long id, [FromBody] ImpactoGestionRequest solicitud, CancellationToken ct = default)
-    {
-        await _gestion.RegistrarImpactoAsync(id, solicitud.CantidadPersonas, solicitud.HorasMes, ct);
-        return await DetalleAsync(id, ct);
-    }
-
+    /// <summary>
+    /// Impacto y cierre (tanda 4, R-IMP-01): registra personas y horas/mes por persona (obligatorias siempre) y cierra la propuesta en un solo
+    /// paso, solo desde <c>en_seguimiento</c>. Cancela los seguimientos pendientes. <c>PATCH …/impacto</c> se retiró.
+    /// </summary>
     [HttpPost("{id:long}/cerrar")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionar)]
-    public async Task<ActionResult> Cerrar(long id, CancellationToken ct = default)
+    public async Task<ActionResult> Cerrar(long id, [FromBody] CerrarGestionRequest? solicitud, CancellationToken ct = default)
     {
-        await _gestion.CerrarAsync(id, ct);
+        await _gestion.CerrarAsync(id, solicitud?.CantidadPersonas, solicitud?.HorasMes, ct);
         return await DetalleAsync(id, ct);
     }
 

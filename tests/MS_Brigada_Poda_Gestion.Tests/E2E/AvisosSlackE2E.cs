@@ -104,13 +104,12 @@ public class AvisosSlackE2E : E2EBase
     public async Task Slk06()
     {
         await ConDecisionFinal(150);
-        await Exito(await RegistrarImpacto(Elenco.Brigada2, 150, 3, 12.5m));
         Slack.Limpiar();
 
-        await Exito(await Cerrar(Elenco.Brigada2, 150));
+        await Exito(await Cerrar(Elenco.Brigada2, 150, 3, 12.5m));
 
         var lider = Unico(SlackPara(CorreoLider1));
-        lider.Should().Contain("cerrada").And.Contain("3 persona(s)").And.Contain("12.5");
+        lider.Should().Contain("cerrada").And.Contain("3 persona(s)").And.Contain("12.5").And.Contain("por persona");
         Unico(SlackPara(CorreoAutor1)).Should().Contain("cerrada");
         Unico(SlackPara(CorreoBrigada1)).Should().Contain("3 persona(s)");
     }

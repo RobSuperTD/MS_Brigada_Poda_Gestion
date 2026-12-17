@@ -135,7 +135,7 @@ public class MotorDecisionTests
     }
 }
 
-/// <summary>Pruebas de las reglas de cierre (R-CIERRE).</summary>
+/// <summary>Pruebas de las reglas de cierre (tanda 4, R-IMP-01 y R-IMP-02).</summary>
 public class ReglasCierreTests
 {
     [Fact]
@@ -152,7 +152,7 @@ public class ReglasCierreTests
     [InlineData(3, null)]
     [InlineData(3, 0.0)]
     [InlineData(3, -2.0)]
-    public void Cierre_ConAccion_SinImpactoValido_ExigeImpacto(int? personas, double? horas)
+    public void Cierre_SinImpactoValido_ExigeImpacto(int? personas, double? horas)
     {
         var resultado = ReglasCierre.ValidarCierre(
             EstadoPropuesta.EnSeguimiento, CaminoCodigo.Eliminar, personas, horas is null ? null : (decimal)horas);
@@ -183,11 +183,17 @@ public class ReglasCierreTests
         resultado.Codigo.Should().Be(ReglasCierre.TransicionInvalida);
     }
 
-    [Fact]
-    public void Cierre_ConMantener_NoExigeImpacto()
+    [Theory]
+    [InlineData(CaminoCodigo.Eliminar)]
+    [InlineData(CaminoCodigo.Simplificar)]
+    [InlineData(CaminoCodigo.Mantener)]
+    public void Cierre_SiempreExigeImpacto_TambienConMantener(string decisionFinal)
     {
-        ReglasCierre.ExigeImpacto(CaminoCodigo.Mantener).Should().BeFalse();
-        ReglasCierre.ValidarCierre(EstadoPropuesta.EnSeguimiento, CaminoCodigo.Mantener, null, null)
-            .Permitido.Should().BeTrue();
+        var sinImpacto = ReglasCierre.ValidarCierre(EstadoPropuesta.EnSeguimiento, decisionFinal, null, null);
+        var conImpacto = ReglasCierre.ValidarCierre(EstadoPropuesta.EnSeguimiento, decisionFinal, 2, 3.5m);
+
+        sinImpacto.Permitido.Should().BeFalse();
+        sinImpacto.Codigo.Should().Be(ReglasCierre.ImpactoRequerido);
+        conImpacto.Permitido.Should().BeTrue();
     }
 }

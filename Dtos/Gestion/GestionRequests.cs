@@ -39,7 +39,11 @@ public sealed class PasarSeguimientoRequest
     public DateTime? FechaSeguimiento { get; set; }
 }
 
-public sealed class ImpactoGestionRequest
+/// <summary>
+/// Impacto y cierre (tanda 4, R-IMP-01): personas afectadas y horas al mes <b>por persona</b>, obligatorias siempre (incluida la decisión
+/// final «mantener»). Se registran y la propuesta se cierra en un solo paso.
+/// </summary>
+public sealed class CerrarGestionRequest
 {
     public int? CantidadPersonas { get; set; }
     public decimal? HorasMes { get; set; }
