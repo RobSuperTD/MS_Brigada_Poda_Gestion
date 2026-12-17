@@ -20,6 +20,15 @@ public class ConsultaPropuestasService
 {
     private const string NombreBrigada = "Brigada de Poda";
 
+    /// <summary>Valor especial del filtro de líder: las propuestas con la marca «Asignación rechazada».</summary>
+    public const string FiltroRechazada = "__rechazada";
+
+    /// <summary>Tipos de evento que no cuentan para el indicador de reproceso: no cambian nada de la gestión.</summary>
+    private static readonly string[] EventosQueNoCuentan =
+    {
+        TipoEventoPropuesta.Lectura, TipoEventoPropuesta.NotificacionSlack, TipoEventoPropuesta.Comentario
+    };
+
     private readonly AppDbContext _db;
     private readonly IRespuestaFormularioRepository _formulario;
     private readonly MapeadorFormulario _mapeador;
@@ -28,6 +37,7 @@ public class ConsultaPropuestasService
     private readonly ICurrentUser _usuario;
     private readonly TimeProvider _reloj;
     private readonly OpcionesSeguimiento _seguimiento;
+    private readonly int _umbralEventos;
 
     public ConsultaPropuestasService(
         AppDbContext db,
@@ -37,8 +47,10 @@ public class ConsultaPropuestasService
         ResolutorLider resolutorLider,
         ICurrentUser usuario,
         TimeProvider reloj,
-        Microsoft.Extensions.Options.IOptions<OpcionesSeguimiento> seguimiento)
+        Microsoft.Extensions.Options.IOptions<OpcionesSeguimiento> seguimiento,
+        Microsoft.Extensions.Options.IOptions<OpcionesPropuestas> propuestas)
     {
+        _umbralEventos = Math.Max(1, propuestas.Value.UmbralEventosAlerta);
         _db = db;
         _formulario = formulario;
         _mapeador = mapeador;
@@ -113,6 +125,7 @@ public class ConsultaPropuestasService
                                                   && v.Ficha?.PreCamCaminoLider is null
                                                   && Estado(v) != EstadoPropuesta.Cerrada),
             ConfirmacionPendiente = filas.Count(v => v.Ficha?.PreConfirmacionPendiente == true),
+            PorReasignar = paraLider ? 0 : filas.Count(v => v.Ficha?.PreRechazoPendiente == true),
             ConProyecto = filas.Count(v => v.Ficha?.PrePropuestaProyectos.Any(x => x.PprEstado) == true),
             HorasMesTotal = filas.Sum(v => v.Contenido.HorasMes),
             HorasAnoTotal = filas.Sum(v => v.Contenido.HorasAno),
@@ -132,6 +145,8 @@ public class ConsultaPropuestasService
             .OrderBy(o => o.Etiqueta, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
+        // «Asignación rechazada» (R-DEC-14) va primero: las propuestas devueltas a la brigada no tienen líder y no aparecen en ninguna otra opción.
+        lideres.Insert(0, new OpcionFiltroResponse(FiltroRechazada, "Asignación rechazada"));
         return new OpcionesFiltroGestionResponse { Lideres = lideres };
     }
 
@@ -167,6 +182,10 @@ public class ConsultaPropuestasService
             LiderNoDisponible = fila.LiderNoDisponible, Responsable = fila.Responsable,
             Proyecto = fila.Proyecto, Impacto = fila.Impacto, FechaCierre = fila.FechaCierre,
             EstimacionLider = fila.EstimacionLider, JustificacionLider = vista.Ficha?.PreJustificacionLider,
+            AsignacionRechazada = fila.AsignacionRechazada,
+            AsignacionRechazadaDetalle = fila.AsignacionRechazada ? await LeerRechazoAsync(vista.Ficha!, ct) : null,
+            CantidadEventos = await ContarEventosAsync(vista.Ficha, paraLider, ct),
+            UmbralEventosAlerta = _umbralEventos,
             QuePasa = c.QuePasa, Veces = c.Veces, EventosAlMes = c.EventosAlMes, MinutosPorVez = c.MinutosPorVez,
             Personas = c.Personas, FactorMensual = c.FactorMensual, Afectacion = c.Afectacion,
             OtrasAreas = c.OtrasAreas, Herramientas = c.Herramientas, Control = c.Control, IdeaMejora = c.IdeaMejora,
@@ -178,6 +197,58 @@ public class ConsultaPropuestasService
                 : null,
             Fuente = fuente
         };
+    }
+
+    /// <summary>Eventos que ve el usuario, sin los que no cambian la gestión (R-EVT-08 aplicado al contador).</summary>
+    private async Task<int> ContarEventosAsync(Propuesta? ficha, bool paraLider, CancellationToken ct)
+    {
+        if (ficha is null)
+        {
+            return 0;
+        }
+
+        var consulta = _db.EventoPropuesta.AsNoTracking()
+            .Where(e => e.EvtPreIdPropuesta == ficha.PreIdPropuesta && e.EvtEstado
+                        && !EventosQueNoCuentan.Contains(e.EvtTieTipoEvento!.TieTipoEvento));
+        if (paraLider)
+        {
+            consulta = consulta.Where(e => e.EvtVisibleParaLider);
+        }
+
+        return await consulta.CountAsync(ct);
+    }
+
+    /// <summary>El último evento <c>asignacion_rechazada</c>: quién, en qué proyecto y con qué justificación (solo la brigada lo ve).</summary>
+    private async Task<AsignacionRechazadaResponse?> LeerRechazoAsync(Propuesta ficha, CancellationToken ct)
+    {
+        var evento = await _db.EventoPropuesta.AsNoTracking()
+            .Where(e => e.EvtPreIdPropuesta == ficha.PreIdPropuesta && e.EvtEstado
+                        && e.EvtTieTipoEvento!.TieTipoEvento == TipoEventoPropuesta.AsignacionRechazada)
+            .OrderByDescending(e => e.EvtFechaEvento).ThenByDescending(e => e.EvtIdEvento)
+            .FirstOrDefaultAsync(ct);
+        if (evento is null)
+        {
+            return null;
+        }
+
+        string? proyecto = null;
+        string? justificacion = null;
+        if (!string.IsNullOrWhiteSpace(evento.EvtDatos))
+        {
+            using var documento = JsonDocument.Parse(evento.EvtDatos);
+            if (documento.RootElement.TryGetProperty("proyecto", out var p) && p.ValueKind == JsonValueKind.String)
+            {
+                proyecto = p.GetString();
+            }
+
+            if (documento.RootElement.TryGetProperty("justificacion", out var j) && j.ValueKind == JsonValueKind.String)
+            {
+                justificacion = j.GetString();
+            }
+        }
+
+        return new AsignacionRechazadaResponse(
+            evento.EvtFechaEvento, new PersonaResponse(evento.EvtIdDocumentoActor, evento.EvtNombreActor ?? evento.EvtIdDocumentoActor), proyecto, justificacion);
     }
 
     /// <summary>
@@ -364,6 +435,7 @@ public class ConsultaPropuestasService
             Impacto = paraLider || f?.PreCantidadPersonasImpacto is null && f?.PreValorHorasMesImpacto is null
                 ? null
                 : new ImpactoResponse(f!.PreCantidadPersonasImpacto, f.PreValorHorasMesImpacto),
+            AsignacionRechazada = !paraLider && f?.PreRechazoPendiente == true,
             EstimacionLider = f?.PreCantidadPersonasEstimacion is null && f?.PreValorHorasMesEstimacion is null
                 ? null
                 : new EstimacionResponse(f!.PreCantidadPersonasEstimacion, f.PreValorHorasMesEstimacion),
@@ -464,7 +536,9 @@ public class ConsultaPropuestasService
             .Where(v => Coincide(f.DecisionBrigada, Cod(v.Ficha?.PreCamCaminoBrigada)))
             .Where(v => Coincide(f.DecisionLider, Cod(v.Ficha?.PreCamCaminoLider)))
             .Where(v => Coincide(f.DecisionFinal, Cod(v.Ficha?.PreCamCaminoFinal)))
-            .Where(v => Coincide(f.Lider, v.Lider.Documento))
+            .Where(v => f.Lider.Length == 0
+                        || Coincide(f.Lider, v.Lider.Documento)
+                        || (f.Lider.Contains(FiltroRechazada) && v.Ficha?.PreRechazoPendiente == true))
             .Where(v => Coincide(f.Responsable, v.Ficha?.PreDocumentoResponsable));
 
         if (f.Proyecto.Length > 0)

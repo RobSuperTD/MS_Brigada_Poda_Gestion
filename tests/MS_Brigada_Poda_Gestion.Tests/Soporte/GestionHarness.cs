@@ -243,7 +243,8 @@ public sealed class GestionHarness : IDisposable
             new ResolutorLider(Organizacion, Personas, NullLogger<ResolutorLider>.Instance),
             Usuario,
             Reloj,
-            Options.Create(new OpcionesSeguimiento()));
+            Options.Create(new OpcionesSeguimiento()),
+            Options.Create(new BrigadaDePoda.Api.Servicios.Externos.Formulario.OpcionesPropuestas()));
 
     public void ComoUsuario(string documento, string nombre = "Usuario")
     {

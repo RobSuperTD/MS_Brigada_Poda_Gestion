@@ -15,6 +15,12 @@ public sealed record ProyectoResponse(long Id, string Nombre, string Tipo);
 
 public sealed record ImpactoResponse(int? Personas, decimal? HorasMes);
 
+/// <summary>
+/// Aviso «Asignación rechazada» de la brigada (tanda 4, R-DEC-14): quién rechazó, en qué proyecto y por qué. Se lee del último evento
+/// <c>asignacion_rechazada</c>.
+/// </summary>
+public sealed record AsignacionRechazadaResponse(DateTime Fecha, PersonaResponse Lider, string? Proyecto, string? Justificacion);
+
 /// <summary>Estimación de coste laboral del líder (tanda 4): personas afectadas y horas/mes <b>por persona</b>.</summary>
 public sealed record EstimacionResponse(int? Personas, decimal? HorasMes);
 
@@ -65,6 +71,12 @@ public record PropuestaGestionResponse
     public EstimacionResponse? EstimacionLider { get; init; }
 
     public DateTime? FechaCierre { get; init; }
+
+    /// <summary>
+    /// Solo para la brigada: <c>true</c> si el líder de un proyecto devolvió la propuesta y sigue sin líder (R-DEC-14). Es la marca
+    /// «Asignación rechazada» de las listas.
+    /// </summary>
+    public bool AsignacionRechazada { get; init; }
 }
 
 /// <summary>Clasificación interna de la brigada (proceso, criticidad, duplicado, análisis).</summary>
@@ -94,6 +106,18 @@ public sealed record PropuestaDetalleGestionResponse : PropuestaGestionResponse
 
     /// <summary>Justificación de la decisión del líder (la ven la brigada y el líder).</summary>
     public string? JustificacionLider { get; init; }
+
+    /// <summary>Solo para la brigada y mientras la propuesta tenga la marca «Asignación rechazada»: quién rechazó, el proyecto y la justificación.</summary>
+    public AsignacionRechazadaResponse? AsignacionRechazadaDetalle { get; init; }
+
+    /// <summary>
+    /// Eventos de la línea de tiempo que ve el usuario, sin <c>lectura</c>, <c>notificacion_slack</c> ni <c>comentario</c>: un indicador de reproceso
+    /// (tanda 4 §8.1). El líder cuenta solo los que ve.
+    /// </summary>
+    public int CantidadEventos { get; init; }
+
+    /// <summary>Desde esta cantidad de eventos el contador se pone en alerta («Posible reproceso»).</summary>
+    public int UmbralEventosAlerta { get; init; }
 
     /// <summary>
     /// Fecha y hora (UTC) que propone «Pasar a seguimiento»: hoy + 30 días, primer día hábil igual o posterior. Solo para la brigada, con la
@@ -133,6 +157,9 @@ public sealed class ResumenGestionResponse
 
     /// <summary>Esperan la confirmación de otro miembro de la brigada.</summary>
     public int ConfirmacionPendiente { get; init; }
+
+    /// <summary>Con la marca «Asignación rechazada»: la brigada debe asignarles un líder o un proyecto. Solo para la brigada.</summary>
+    public int PorReasignar { get; init; }
 
     public int ConProyecto { get; init; }
     public decimal HorasMesTotal { get; init; }
