@@ -109,7 +109,7 @@ public class BloqueFuentesYListadosE2E : E2EBase
     [Caso("CP-LST-01", "El backlog filtra por estado, decisiones, líder, responsable y proyecto, y los filtros se combinan")]
     public async Task Lst01()
     {
-        Respuesta(150, Elenco.Autor1, "Eliminar");               // en proceso, final eliminar, líder 1
+        Respuesta(150, Elenco.Autor1, "Eliminar");               // en seguimiento, final eliminar, líder 1
         Respuesta(151, Elenco.Autor1, "Simplificar - Optimizar");   // en revisión, líder 1
         Respuesta(152, Elenco.Autor3, "Eliminar");               // nueva (sin tocar), líder 2
         await Exito(await DecidirLider(Elenco.Lider1, 150, "eliminar"));
@@ -120,7 +120,8 @@ public class BloqueFuentesYListadosE2E : E2EBase
         await Exito(await AsignarResponsable(Elenco.Brigada1, 151, Elenco.Brigada2));
 
         Ids(await Lista(Elenco.Brigada1, "alcance=backlog&estado=nueva")).Should().BeEquivalentTo(new[] { 152L });
-        Ids(await Lista(Elenco.Brigada1, "alcance=backlog&estado=en_revision&estado=en_proceso")).Should().BeEquivalentTo(new[] { 150L, 151L });
+        Ids(await Lista(Elenco.Brigada1, "alcance=backlog&estado=en_revision&estado=en_seguimiento")).Should().BeEquivalentTo(new[] { 150L, 151L });
+        Ids(await Lista(Elenco.Brigada1, "alcance=backlog&estado=en_proceso")).Should().BeEmpty();
         Ids(await Lista(Elenco.Brigada1, "alcance=backlog&decisionFinal=eliminar")).Should().BeEquivalentTo(new[] { 150L });
         Ids(await Lista(Elenco.Brigada1, "alcance=backlog&decisionBrigada=eliminar")).Should().BeEquivalentTo(new[] { 151L });
         Ids(await Lista(Elenco.Brigada1, "alcance=backlog&decisionLider=eliminar")).Should().BeEquivalentTo(new[] { 150L });
@@ -190,9 +191,12 @@ public class BloqueFuentesYListadosE2E : E2EBase
         var porEstado = resumen.GetProperty("porEstado");
         porEstado.GetProperty("nueva").GetInt32().Should().Be(1);
         porEstado.GetProperty("en_revision").GetInt32().Should().Be(1);
-        porEstado.GetProperty("en_proceso").GetInt32().Should().Be(1);
+        porEstado.GetProperty("en_proceso").GetInt32().Should().Be(0);
+        porEstado.GetProperty("en_seguimiento").GetInt32().Should().Be(1);
+        porEstado.GetProperty("cerrada").GetInt32().Should().Be(0);
+        porEstado.EnumerateObject().Select(e => e.Name).Should().Equal("nueva", "en_revision", "en_proceso", "en_seguimiento", "cerrada");
 
-        var filtrado = await Exito(await Cliente(Elenco.Brigada1).GetAsync("/api/propuestas/resumen?alcance=backlog&estado=en_proceso"));
+        var filtrado = await Exito(await Cliente(Elenco.Brigada1).GetAsync("/api/propuestas/resumen?alcance=backlog&estado=en_seguimiento"));
         filtrado.GetProperty("total").GetInt32().Should().Be(1);
 
         var delLider = await Exito(await Cliente(Elenco.Lider1).GetAsync("/api/propuestas/resumen?alcance=lider"));

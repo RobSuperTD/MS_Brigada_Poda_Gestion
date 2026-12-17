@@ -22,7 +22,7 @@ public static class ReglaDecision
 }
 
 /// <summary>Estado de gestión resultante de evaluar las tres decisiones.</summary>
-/// <param name="Estado"><c>nueva</c>, <c>en_revision</c>, <c>en_proceso</c> o <c>cerrada</c>.</param>
+/// <param name="Estado"><c>nueva</c>, <c>en_revision</c>, <c>en_proceso</c> o <c>en_seguimiento</c> (el cierre es siempre manual).</param>
 /// <param name="DecisionFinal">Decisión final calculada, o <c>null</c> si todavía no existe.</param>
 /// <param name="ConfirmacionPendiente"><c>true</c> si la brigada pidió aclarar el procedimiento (R-DEC-05).</param>
 /// <param name="Regla">Regla que determinó el resultado.</param>
@@ -95,17 +95,23 @@ public static class MotorDecision
                 nameof(decision));
         }
 
-        return decision == CaminoCodigo.Mantener
-            ? new ResultadoDecision(EstadoPropuesta.Cerrada, decision, false, ReglaDecision.Mantener, Concordancia.Confirmacion)
-            : new ResultadoDecision(EstadoPropuesta.EnProceso, decision, false, ReglaDecision.Accion, Concordancia.Confirmacion);
+        return ConDecisionFinal(decision, Concordancia.Confirmacion);
     }
 
     /// <summary>Indica si un valor puede registrarse como decisión de brigada o de líder.</summary>
     public static bool EsDecisionValida(string? valor)
         => valor is not null && CaminoCodigo.DecisionesDeGestion.Contains(valor);
 
-    private static ResultadoDecision Final(string decision, string concordancia)
+    private static ResultadoDecision Final(string decision, string concordancia) => ConDecisionFinal(decision, concordancia);
+
+    /// <summary>
+    /// Estado con decisión final (tanda 4 §3.4): «eliminar» y «mantener» pasan a <c>en_seguimiento</c>; «simplificar» queda en
+    /// <c>en_proceso</c> hasta que la brigada lo pase a seguimiento. Ninguna decisión cierra sola.
+    /// </summary>
+    private static ResultadoDecision ConDecisionFinal(string decision, string concordancia)
         => decision == CaminoCodigo.Mantener
-            ? new ResultadoDecision(EstadoPropuesta.Cerrada, decision, false, ReglaDecision.Mantener, concordancia)
-            : new ResultadoDecision(EstadoPropuesta.EnProceso, decision, false, ReglaDecision.Accion, concordancia);
+            ? new ResultadoDecision(EstadoPropuesta.EnSeguimiento, decision, false, ReglaDecision.Mantener, concordancia)
+            : new ResultadoDecision(
+                decision == CaminoCodigo.Simplificar ? EstadoPropuesta.EnProceso : EstadoPropuesta.EnSeguimiento,
+                decision, false, ReglaDecision.Accion, concordancia);
 }

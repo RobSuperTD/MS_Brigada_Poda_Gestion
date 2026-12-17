@@ -31,6 +31,7 @@ public static class ConstructorMensajesSlack
         TipoAviso.ResponsableAsignado => "Te asignaron como responsable",
         TipoAviso.AclararProcedimiento => "Aclarar procedimiento",
         TipoAviso.Cierre => "Propuesta cerrada",
+        TipoAviso.PasoSeguimiento => "Pasó a seguimiento",
         _ => "Decisión final"
     };
 
@@ -43,6 +44,7 @@ public static class ConstructorMensajesSlack
         TipoAviso.Cierre => 5,
         TipoAviso.DecisionFinal => 4,
         TipoAviso.AclararProcedimiento => 3,
+        TipoAviso.PasoSeguimiento => 3,
         TipoAviso.LiderAsignado => 2,
         _ => 1
     };
@@ -69,6 +71,11 @@ public static class ConstructorMensajesSlack
                      .Append("Queda pendiente la confirmación de otro miembro de la brigada.");
                 break;
 
+            case TipoAviso.PasoSeguimiento:
+                texto.Append($":mag: La propuesta *#{a.IdRespuestaFormulario}* (_{actividad}_) pasó a *seguimiento*.")
+                     .Append(PrimerSeguimiento(a, "\n"));
+                break;
+
             default:
                 var decision = Etiqueta(a.DecisionFinal);
                 texto.Append(a.Cerrada
@@ -79,6 +86,8 @@ public static class ConstructorMensajesSlack
                 {
                     texto.Append($"\nConcordaron: {Concordaron(a.Concordancia)}.");
                 }
+
+                texto.Append(PrimerSeguimiento(a, "\n"));
 
                 if (tipoAviso == TipoAviso.Cierre && a.Personas is not null && a.HorasMes is not null)
                 {
@@ -112,6 +121,7 @@ public static class ConstructorMensajesSlack
             TipoAviso.LiderAsignado => $":bust_in_silhouette: Eres el *líder* de *{n}* propuestas nuevas y te toca registrar tu decisión: {lista}.",
             TipoAviso.ResponsableAsignado => $":clipboard: Quedaste como *responsable* de *{n}* propuestas: {lista}.",
             TipoAviso.AclararProcedimiento => $":question: La brigada pidió *aclarar el procedimiento* de *{n}* propuestas y queda pendiente su confirmación: {lista}.",
+            TipoAviso.PasoSeguimiento => $":mag: *{n}* propuestas pasaron a *seguimiento*: {lista}.",
             TipoAviso.Cierre => destinatario == TipoDestinatario.Autor
                 ? $":white_check_mark: *{n}* de tus propuestas quedaron cerradas."
                 : $":white_check_mark: Se cerraron *{n}* propuestas: {lista}.",
@@ -127,6 +137,12 @@ public static class ConstructorMensajesSlack
 
         return texto.ToString();
     }
+
+    /// <summary>«En seguimiento: el primer seguimiento es el dd/MM/yyyy.» (fecha de Bogotá), o nada si no hay seguimiento.</summary>
+    private static string PrimerSeguimiento(AvisoPropuesta a, string separador)
+        => a.FechaSeguimiento is { } fecha
+            ? $"{separador}En seguimiento: el primer seguimiento es el {CalendarioLaboral.FechaEnBogota(fecha):dd/MM/yyyy}."
+            : string.Empty;
 
     private static string EnlacePropuesta(string urlApp, long id)
         => $"<{urlApp.TrimEnd('/')}/propuesta/{id}|Ir a la propuesta>";

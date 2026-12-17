@@ -13,8 +13,11 @@ public static class EstadoPropuesta
     public const string EnRevision = "en_revision";
     public const string EnProceso = "en_proceso";
 
-    /// <summary>Estados que produce el flujo nuevo (los demás se conservan solo por compatibilidad).</summary>
-    public static readonly IReadOnlyList<string> FlujoNuevo = new[] { Nueva, EnRevision, EnProceso, Cerrada };
+    /// <summary>Tanda 4 §5: decisión final «eliminar» o «mantener», o la brigada pasó la propuesta a seguimiento.</summary>
+    public const string EnSeguimiento = "en_seguimiento";
+
+    /// <summary>Estados que produce el flujo nuevo, en orden (los demás se conservan solo por compatibilidad).</summary>
+    public static readonly IReadOnlyList<string> FlujoNuevo = new[] { Nueva, EnRevision, EnProceso, EnSeguimiento, Cerrada };
 
     /// <summary>Transiciones permitidas (estado origen -> estados destino).</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Transiciones = new Dictionary<string, string[]>
@@ -60,6 +63,9 @@ public static class TipoEventoPropuesta
     public const string SeguimientoRealizado = "seguimiento_realizado";
     public const string SeguimientoCancelado = "seguimiento_cancelado";
     public const string NotificacionSlack = "notificacion_slack";
+
+    // Tanda 4.
+    public const string PasadaASeguimiento = "pasada_a_seguimiento";
 }
 
 /// <summary>Códigos de los caminos (decisiones) de una propuesta.</summary>

@@ -124,4 +124,48 @@ public class SeguimientosE2E : E2EBase
         (await TiposDeEventos(Elenco.Brigada1, 150)).Should().Contain(new[] { "seguimiento_programado", "seguimiento_realizado" });
         (await TiposDeEventos(Elenco.Lider1, 150)).Should().NotContain(t => t.StartsWith("seguimiento_"));
     }
+    [Caso("CP-SEG-08", "Al entrar a «En seguimiento» (final «eliminar») se programa solo el seguimiento a 30 días o más, en día hábil, con el líder involucrado")]
+    public async Task Seg08()
+    {
+        Respuesta(150, Elenco.Autor1, "Eliminar");
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Brigada2));
+
+        await Exito(await DecidirLider(Elenco.Lider1, 150, "eliminar"));
+
+        var lista = await Exito(await Cliente(Elenco.Brigada1).GetAsync("/api/seguimientos?propuesta=150"));
+        var seguimiento = lista.GetProperty("items").EnumerateArray().Single();
+        seguimiento.GetProperty("origen").GetString().Should().Be("automatico");
+        seguimiento.GetProperty("incluyeLider").GetBoolean().Should().BeTrue();
+        seguimiento.GetProperty("estado").GetString().Should().Be("programado");
+        seguimiento.GetProperty("documentoResponsable").GetString().Should().Be(Elenco.Brigada2, "el responsable de la propuesta");
+        seguimiento.GetProperty("titulo").GetString().Should().Be("Seguimiento a 30 días");
+
+        var fecha = seguimiento.GetProperty("fechaProgramada").GetDateTime().ToUniversalTime();
+        fecha.Hour.Should().Be(14, "09:00 de Bogotá");
+        fecha.DayOfWeek.Should().NotBe(DayOfWeek.Saturday).And.NotBe(DayOfWeek.Sunday);
+        DateOnly.FromDateTime(fecha).Should().BeOnOrAfter(DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-5)).AddDays(30));
+        (await TiposDeEventos(Elenco.Brigada1, 150)).Should().Contain("seguimiento_programado");
+    }
+
+    [Caso("CP-SEG-09", "«Pasar a seguimiento»: solo la brigada, solo desde «En proceso» con decisión final; la fecha y la hora se pueden editar")]
+    public async Task Seg09()
+    {
+        Respuesta(150, Elenco.Autor1, "Simplificar - Optimizar");
+        await Exito(await DecidirLider(Elenco.Lider1, 150, "simplificar"));          // usuario = líder: final «simplificar», en proceso
+        (await Detalle(Elenco.Brigada1, 150)).GetProperty("estado").GetString().Should().Be("en_proceso");
+        (await Exito(await Cliente(Elenco.Brigada1).GetAsync("/api/seguimientos?propuesta=150"))).GetProperty("total").GetInt32().Should().Be(0);
+
+        (await PasarASeguimiento(Elenco.Lider1, 150)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await PasarASeguimiento(Elenco.Colaborador, 150)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await PasarASeguimiento(Elenco.Brigada1, 150, DateTime.UtcNow.AddDays(-2))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var elegida = DateTime.UtcNow.Date.AddDays(45).AddHours(21).AddMinutes(30);
+        var detalle = await Exito(await PasarASeguimiento(Elenco.Brigada1, 150, elegida));
+
+        detalle.GetProperty("estado").GetString().Should().Be("en_seguimiento");
+        var seguimiento = (await Exito(await Cliente(Elenco.Brigada1).GetAsync("/api/seguimientos?propuesta=150"))).GetProperty("items").EnumerateArray().Single();
+        seguimiento.GetProperty("fechaProgramada").GetDateTime().ToUniversalTime().Should().Be(DateTime.SpecifyKind(elegida, DateTimeKind.Utc));
+        (await TiposDeEventos(Elenco.Lider1, 150)).Should().Contain("pasada_a_seguimiento").And.NotContain("seguimiento_programado");
+        await Error(await PasarASeguimiento(Elenco.Brigada1, 150), HttpStatusCode.UnprocessableEntity, "TRANSICION_INVALIDA");
+    }
 }

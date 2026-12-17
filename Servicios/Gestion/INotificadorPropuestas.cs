@@ -8,6 +8,9 @@ public static class TipoAviso
     public const string AclararProcedimiento = "aclarar_procedimiento";
     public const string DecisionFinal = "decision_final";
     public const string Cierre = "cierre";
+
+    /// <summary>Tanda 4: la propuesta pasó a «En seguimiento» por decisión de la brigada.</summary>
+    public const string PasoSeguimiento = "paso_seguimiento";
 }
 
 /// <summary>
@@ -24,6 +27,9 @@ public sealed record AvisoPropuesta
     public string? DecisionFinal { get; init; }
     public string? Concordancia { get; init; }
     public bool Cerrada { get; init; }
+    /// <summary>Fecha (UTC) del primer seguimiento cuando el aviso corresponde a una propuesta que entra a «En seguimiento».</summary>
+    public DateTime? FechaSeguimiento { get; init; }
+
     public int? Personas { get; init; }
     public decimal? HorasMes { get; init; }
 

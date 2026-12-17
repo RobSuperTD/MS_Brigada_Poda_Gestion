@@ -66,7 +66,7 @@ public class AppDbContext : DbContext
         // Se amplía el CHECK de estados: los anteriores siguen siendo válidos.
         modelBuilder.Entity<Propuesta>().ToTable(t => t.HasCheckConstraint(
             "ck_bpg_propuesta_estado_propuesta",
-            "pre_estado_propuesta IN ('nueva','revisada','en_progreso','ejecutada','en_revision','en_proceso','cerrada')"));
+            "pre_estado_propuesta IN ('nueva','revisada','en_progreso','ejecutada','en_revision','en_proceso','en_seguimiento','cerrada')"));
 
         // Una propuesta tiene a lo sumo UN proyecto activo (las relaciones desasociadas quedan inactivas).
         modelBuilder.Entity<PropuestaProyecto>()
@@ -82,7 +82,11 @@ public class AppDbContext : DbContext
                 "(seg_pre_id_propuesta IS NOT NULL) <> (seg_pry_id_proyecto IS NOT NULL)");
             t.HasCheckConstraint("ck_bpg_seguimiento_estado",
                 "seg_estado_seguimiento IN ('programado','realizado','cancelado')");
+            t.HasCheckConstraint("ck_bpg_seguimiento_tipo_origen", "seg_origen IN ('manual','automatico')");
         });
+
+        modelBuilder.Entity<Seguimiento>().Property(s => s.SegOrigen).HasDefaultValue(OrigenSeguimiento.Manual);
+        modelBuilder.Entity<Seguimiento>().Property(s => s.SegIncluyeLider).HasDefaultValue(false);
 
         // El índice único de nombre de proyecto activo (case-insensitive) es una expresión; lo crea la
         // migración con SQL, porque EF Core no modela índices de expresión.

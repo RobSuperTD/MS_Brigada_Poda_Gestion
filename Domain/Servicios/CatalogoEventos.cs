@@ -30,7 +30,8 @@ public static class CatalogoEventos
         new DefinicionEvento(TipoEventoPropuesta.SeguimientoReprogramado, "Seguimiento reprogramado", "Se reprogramó un seguimiento.", false),
         new DefinicionEvento(TipoEventoPropuesta.SeguimientoRealizado, "Seguimiento realizado", "Se marcó un seguimiento como realizado.", false),
         new DefinicionEvento(TipoEventoPropuesta.SeguimientoCancelado, "Seguimiento cancelado", "Se canceló un seguimiento.", false),
-        new DefinicionEvento(TipoEventoPropuesta.NotificacionSlack, "Aviso por Slack", "Resultado del envío de un aviso por Slack.", false)
+        new DefinicionEvento(TipoEventoPropuesta.NotificacionSlack, "Aviso por Slack", "Resultado del envío de un aviso por Slack.", false),
+        new DefinicionEvento(TipoEventoPropuesta.PasadaASeguimiento, "Pasada a seguimiento", "La brigada pasó la propuesta a seguimiento.", true)
     };
 
     /// <summary>

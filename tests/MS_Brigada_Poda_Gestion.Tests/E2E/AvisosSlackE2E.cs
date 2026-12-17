@@ -85,7 +85,7 @@ public class AvisosSlackE2E : E2EBase
         Unico(SlackPara(CorreoLider1)).Should().Contain("decisión final").And.Contain("/propuesta/150");
     }
 
-        [Caso("CP-SLK-05", "«Mantener» por brigada y líder: el aviso dice que la propuesta se cerró")]
+        [Caso("CP-SLK-05", "«Mantener» por brigada y líder: el aviso dice que pasó a seguimiento y cuándo es el primero")]
     public async Task Slk05()
     {
         Respuesta(150, Elenco.Autor1, "Eliminar");
@@ -95,9 +95,9 @@ public class AvisosSlackE2E : E2EBase
 
         await Exito(await DecidirLider(Elenco.Lider1, 150, "mantener"));
 
-        Unico(SlackPara(CorreoAutor1)).Should().Contain("cerrada").And.Contain("mantener");
-        Unico(SlackPara(CorreoBrigada1)).Should().Contain("cerrada");
-        Unico(SlackPara(CorreoLider1)).Should().Contain("cerrada");
+        Unico(SlackPara(CorreoAutor1)).Should().Contain("decisión final").And.Contain("mantener").And.Contain("En seguimiento").And.NotContain("cerrada");
+        Unico(SlackPara(CorreoBrigada1)).Should().Contain("En seguimiento: el primer seguimiento es el");
+        Unico(SlackPara(CorreoLider1)).Should().Contain("En seguimiento: el primer seguimiento es el");
     }
 
     [Caso("CP-SLK-06", "Cierre manual: el aviso incluye las personas y las horas/mes registradas")]

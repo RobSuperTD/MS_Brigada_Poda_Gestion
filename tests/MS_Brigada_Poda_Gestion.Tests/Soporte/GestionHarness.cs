@@ -182,7 +182,8 @@ public sealed class GestionHarness : IDisposable
             eventos,
             notificador ?? Notificador,
             Usuario,
-            Reloj);
+            Reloj,
+            Options.Create(new OpcionesSeguimiento()));
     }
 
     public NotificadorPropuestas CrearNotificadorReal(ISlackNotifier slack, string urlApp = "https://app.ejemplo.invalid/Brigada/")
@@ -220,7 +221,8 @@ public sealed class GestionHarness : IDisposable
             new CatalogosVacios(),
             new ResolutorLider(Organizacion, Personas, NullLogger<ResolutorLider>.Instance),
             Usuario,
-            Reloj);
+            Reloj,
+            Options.Create(new OpcionesSeguimiento()));
 
     public void ComoUsuario(string documento, string nombre = "Usuario")
     {

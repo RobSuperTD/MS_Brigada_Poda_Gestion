@@ -23,7 +23,7 @@ public static class ReglasCierre
     public static bool ExigeImpacto(string? decisionFinal) => CaminoCodigo.EsAccion(decisionFinal);
 
     /// <summary>
-    /// Valida el cierre manual por la brigada. Solo se cierra desde <c>en_proceso</c> y con decisión
+    /// Valida el cierre manual por la brigada. Solo se cierra desde <c>en_seguimiento</c> y con decisión
     /// final; si es una acción (eliminar o simplificar) hacen falta personas (entero &gt; 0)
     /// y horas/mes (decimal &gt; 0).
     /// </summary>
@@ -33,10 +33,10 @@ public static class ReglasCierre
         int? personas,
         decimal? horasMes)
     {
-        if (estado != EstadoPropuesta.EnProceso)
+        if (estado != EstadoPropuesta.EnSeguimiento)
         {
             return new ResultadoCierre(false, TransicionInvalida,
-                $"Solo se puede cerrar una propuesta en proceso (estado actual: {estado}).");
+                $"Solo se puede cerrar una propuesta en seguimiento (estado actual: {estado}).");
         }
 
         if (decisionFinal is null)

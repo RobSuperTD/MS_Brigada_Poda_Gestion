@@ -27,6 +27,7 @@ public class ConsultaPropuestasService
     private readonly ResolutorLider _resolutorLider;
     private readonly ICurrentUser _usuario;
     private readonly TimeProvider _reloj;
+    private readonly OpcionesSeguimiento _seguimiento;
 
     public ConsultaPropuestasService(
         AppDbContext db,
@@ -35,7 +36,8 @@ public class ConsultaPropuestasService
         ICatalogosFormularioProvider catalogos,
         ResolutorLider resolutorLider,
         ICurrentUser usuario,
-        TimeProvider reloj)
+        TimeProvider reloj,
+        Microsoft.Extensions.Options.IOptions<OpcionesSeguimiento> seguimiento)
     {
         _db = db;
         _formulario = formulario;
@@ -44,6 +46,7 @@ public class ConsultaPropuestasService
         _resolutorLider = resolutorLider;
         _usuario = usuario;
         _reloj = reloj;
+        _seguimiento = seguimiento.Value;
     }
 
     // ======================================================================================
@@ -99,8 +102,7 @@ public class ConsultaPropuestasService
         var filas = Filtrar(consulta, paraLider ? SaneadoParaLider(filtro) : filtro, paraLider).ToList();
         string Estado(Vista v) => v.Ficha?.PreEstadoPropuesta ?? EstadoPropuesta.Nueva;
 
-        var porEstado = new[] { EstadoPropuesta.Nueva, EstadoPropuesta.EnRevision, EstadoPropuesta.EnProceso, EstadoPropuesta.Cerrada }
-            .ToDictionary(e => e, e => filas.Count(v => Estado(v) == e));
+        var porEstado = EstadoPropuesta.FlujoNuevo.ToDictionary(e => e, e => filas.Count(v => Estado(v) == e));
 
         return new ResumenGestionResponse
         {
@@ -168,6 +170,11 @@ public class ConsultaPropuestasService
             Personas = c.Personas, FactorMensual = c.FactorMensual, Afectacion = c.Afectacion,
             OtrasAreas = c.OtrasAreas, Herramientas = c.Herramientas, Control = c.Control, IdeaMejora = c.IdeaMejora,
             Clasificacion = paraLider ? null : MapearClasificacion(vista.Ficha),
+            // Lo que propone el modal de «Pasar a seguimiento» (solo la brigada, §5.3); la hora es editable.
+            FechaSeguimientoSugerida = !paraLider && fila.Estado == EstadoPropuesta.EnProceso && fila.DecisionFinal is not null
+                                       && !fila.ConfirmacionPendiente
+                ? _seguimiento.FechaPropuesta(_reloj.GetUtcNow().UtcDateTime)
+                : null,
             Fuente = fuente
         };
     }

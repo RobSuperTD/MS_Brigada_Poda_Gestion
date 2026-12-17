@@ -211,6 +211,7 @@ builder.Services.AddScoped<CalculadoraHoras>(sp =>
 // Contenido del formulario: se lee de Snowflake (sin sincronizar a PostgreSQL), tanda 3 §3.3.
 // `ExternalServices:RespuestasFormulario` elige `mock` (datos sintéticos) o `snowflake`.
 // ---------------------------------------------------------------------------
+builder.Services.Configure<BrigadaDePoda.Api.Servicios.Gestion.OpcionesSeguimiento>(builder.Configuration.GetSection(BrigadaDePoda.Api.Servicios.Gestion.OpcionesSeguimiento.Seccion));
 builder.Services.Configure<OpcionesSnowflake>(builder.Configuration.GetSection(OpcionesSnowflake.Seccion));
 builder.Services.Configure<OpcionesPropuestas>(builder.Configuration.GetSection(OpcionesPropuestas.Seccion));
 builder.Services.AddSingleton<ISnowflakeClient, SnowflakeClient>();

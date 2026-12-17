@@ -18,6 +18,7 @@ public class LineaDeTiempoE2E : E2EBase
         await Exito(await DecidirLider(Elenco.Lider1, id, "simplificar"));
         await Exito(await DecidirBrigada(Elenco.Brigada1, id, "eliminar"));
         await Exito(await DecidirBrigada(Elenco.Brigada2, id, "simplificar"));
+        await Exito(await PasarASeguimiento(Elenco.Brigada1, id));
         await Exito(await RegistrarImpacto(Elenco.Brigada1, id, 3, 12m));
         await Exito(await Cerrar(Elenco.Brigada1, id));
     }
@@ -30,7 +31,8 @@ public class LineaDeTiempoE2E : E2EBase
         var eventos = await Eventos(Elenco.Brigada1, 150);
         eventos.Where(e => e.GetProperty("tipo").GetString() != "notificacion_slack").Select(e => e.GetProperty("tipo").GetString()).Should().Equal(
             "ingresada_formulario", "lider_asignado", "responsable_asignado", "decision_lider",
-            "decision_brigada", "decision_brigada", "decision_final", "impacto_registrado", "cerrada");
+            "decision_brigada", "decision_brigada", "decision_final", "pasada_a_seguimiento", "seguimiento_programado",
+            "impacto_registrado", "cerrada");
 
         var fechas = eventos.Select(e => e.GetProperty("fechaEvento").GetDateTime()).ToList();
         fechas.Should().BeInAscendingOrder("la línea de tiempo se ordena por fecha del evento");
@@ -41,7 +43,8 @@ public class LineaDeTiempoE2E : E2EBase
         Resultante("decision_lider").Should().Be("en_revision");
         Resultante("decision_brigada", 0).Should().Be("en_revision", "coincide con el autor pero no con el líder");
         Resultante("decision_brigada", 1).Should().Be("en_proceso");
-        Resultante("decision_final").Should().Be("en_proceso");
+        Resultante("decision_final").Should().Be("en_proceso", "simplificar espera «Pasar a seguimiento»");
+        Resultante("pasada_a_seguimiento").Should().Be("en_seguimiento");
         Resultante("cerrada").Should().Be("cerrada");
         eventos.Select(e => e.GetProperty("origen").GetString()).Should().Contain(new[] { "sistema", "usuario" });
     }
@@ -133,7 +136,7 @@ public class LineaDeTiempoE2E : E2EBase
         visibles.Should().BeSubsetOf(new[]
         {
             "ingresada_formulario", "contenido_modificado", "lider_asignado", "decision_lider_descartada", "decision_lider",
-            "decision_final", "confirmacion_final", "cerrada", "proyecto_asociado", "proyecto_desasociado"
+            "decision_final", "confirmacion_final", "cerrada", "proyecto_asociado", "proyecto_desasociado", "pasada_a_seguimiento"
         });
         visibles.Should().Contain(new[] { "ingresada_formulario", "lider_asignado", "decision_lider", "decision_final", "cerrada" });
         visibles.Should().NotContain(new[] { "responsable_asignado", "decision_brigada", "impacto_registrado", "comentario", "notificacion_slack" });

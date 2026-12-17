@@ -38,6 +38,7 @@ public class GestionPropuestaService
     private readonly INotificadorPropuestas _notificador;
     private readonly ICurrentUser _usuario;
     private readonly TimeProvider _reloj;
+    private readonly OpcionesSeguimiento _seguimiento;
 
     private Dictionary<string, Camino>? _caminos;
 
@@ -55,7 +56,8 @@ public class GestionPropuestaService
         IRegistradorEventos eventos,
         INotificadorPropuestas notificador,
         ICurrentUser usuario,
-        TimeProvider reloj)
+        TimeProvider reloj,
+        Microsoft.Extensions.Options.IOptions<OpcionesSeguimiento> seguimiento)
     {
         _db = db;
         _formulario = formulario;
@@ -68,6 +70,7 @@ public class GestionPropuestaService
         _notificador = notificador;
         _usuario = usuario;
         _reloj = reloj;
+        _seguimiento = seguimiento.Value;
     }
 
     // ======================================================================================
@@ -184,10 +187,9 @@ public class GestionPropuestaService
                 new { decisionFinal = camino, documentoQuienAclaro = ficha.PreIdDocumentoDecisorBrigada },
                 op), ct);
 
-            await CerrarSiCorrespondeAsync(ficha, resultado, estadoAnterior, op, ct);
+            var primerSeguimiento = await ProgramarSiEntraASeguimientoAsync(ficha, resultado, op, ct);
             avisos.Add(ConstruirAviso(
-                TipoAviso.DecisionFinal, ctx, ficha, op, resultado.DecisionFinal, resultado.Concordancia,
-                resultado.Estado == EstadoPropuesta.Cerrada));
+                TipoAviso.DecisionFinal, ctx, ficha, op, resultado.DecisionFinal, resultado.Concordancia, false, primerSeguimiento));
         }, ct);
 
     // ======================================================================================
@@ -205,12 +207,12 @@ public class GestionPropuestaService
 
             var ctx = await CargarContextoAsync(id, ct);
             var ficha = ctx.Ficha;
-            if (ficha is null || ficha.PreEstadoPropuesta != EstadoPropuesta.EnProceso
+            if (ficha is null || ficha.PreEstadoPropuesta != EstadoPropuesta.EnSeguimiento
                 || !ReglasCierre.ExigeImpacto(CodigoDe(ficha.PreCamCaminoFinal)))
             {
                 throw new ErrorNegocioException(
                     ReglasCierre.TransicionInvalida,
-                    "Solo se registra el impacto de una propuesta en proceso con decisión final eliminar o simplificar.",
+                    "Solo se registra el impacto de una propuesta en seguimiento con decisión final eliminar o simplificar.",
                     422);
             }
 
@@ -228,7 +230,7 @@ public class GestionPropuestaService
                 op), ct);
         }, ct);
 
-    /// <summary>Cierra la propuesta (solo desde <c>en_proceso</c>, con impacto si corresponde).</summary>
+    /// <summary>Cierra la propuesta (solo desde <c>en_seguimiento</c>, con impacto si corresponde).</summary>
     public Task CerrarAsync(long id, CancellationToken ct = default)
         => EjecutarAsync(async (op, avisos) =>
         {
@@ -665,26 +667,89 @@ public class GestionPropuestaService
             new { decisionFinal = resultado.DecisionFinal, regla = resultado.Regla, concordancia = resultado.Concordancia, usuario, brigada, lider },
             op, Sistema: true), ct);
 
-        await CerrarSiCorrespondeAsync(ficha, resultado, estadoAnterior, op, ct);
+        var primerSeguimiento = await ProgramarSiEntraASeguimientoAsync(ficha, resultado, op, ct);
         avisos.Add(ConstruirAviso(
-            TipoAviso.DecisionFinal, ctx, ficha, op, resultado.DecisionFinal, resultado.Concordancia,
-            resultado.Estado == EstadoPropuesta.Cerrada));
+            TipoAviso.DecisionFinal, ctx, ficha, op, resultado.DecisionFinal, resultado.Concordancia, false, primerSeguimiento));
     }
 
-    /// <summary>Con decisión final <c>mantener</c> la propuesta se cierra sola, sin personas ni horas (R-CIERRE-03).</summary>
-    private async Task CerrarSiCorrespondeAsync(
-        Propuesta ficha, ResultadoDecision resultado, string estadoAnterior, Guid op, CancellationToken ct)
-    {
-        if (resultado.Estado != EstadoPropuesta.Cerrada)
+    // ======================================================================================
+    // En seguimiento (tanda 4 §5)
+    // ======================================================================================
+
+    /// <summary>Fecha y hora (UTC) que se propone hoy para un seguimiento a 30 días (primer día hábil igual o posterior).</summary>
+    internal DateTime FechaSeguimientoSugerida() => _seguimiento.FechaPropuesta(Ahora());
+
+    /// <summary>
+    /// Pasa la propuesta de <c>en_proceso</c> con decisión final a <c>en_seguimiento</c> y programa su seguimiento (la brigada).
+    /// <paramref name="fecha"/> es opcional: si falta, la calcula §5.3; si viene, solo debe ser futura.
+    /// </summary>
+    public Task PasarASeguimientoAsync(long id, DateTime? fecha, CancellationToken ct = default)
+        => EjecutarAsync(async (op, avisos) =>
         {
-            return;
+            var ctx = await CargarContextoAsync(id, ct);
+            var ficha = ctx.Ficha;
+            var decisionFinal = CodigoDe(ficha?.PreCamCaminoFinal);
+            if (ficha is null || ficha.PreEstadoPropuesta != EstadoPropuesta.EnProceso || decisionFinal is null || ficha.PreConfirmacionPendiente)
+            {
+                throw new ErrorNegocioException(
+                    ReglasCierre.TransicionInvalida, "Solo se pasa a seguimiento una propuesta en proceso con decisión final.", 422);
+            }
+
+            var programada = fecha is null ? FechaSeguimientoSugerida() : RegistradorEventos.EnUtc(fecha.Value);
+            if (programada <= Ahora())
+            {
+                throw ValidacionInvalida("fechaSeguimiento", "La fecha y la hora del seguimiento deben ser futuras.");
+            }
+
+            var estadoAnterior = ficha.PreEstadoPropuesta;
+            ficha.PreEstadoPropuesta = EstadoPropuesta.EnSeguimiento;
+            Auditar(ficha);
+
+            await _eventos.RegistrarAsync(new RegistroEvento(
+                ficha, TipoEventoPropuesta.PasadaASeguimiento, "La brigada pasó la propuesta a seguimiento.",
+                estadoAnterior, EstadoPropuesta.EnSeguimiento,
+                new { decisionFinal, fechaSeguimiento = programada }, op), ct);
+
+            await ProgramarSeguimientoAutomaticoAsync(ficha, programada, op, ct);
+            avisos.Add(ConstruirAviso(TipoAviso.PasoSeguimiento, ctx, ficha, op, decisionFinal, null, false, programada));
+        }, ct);
+
+    /// <summary>Si la decisión final deja la propuesta en <c>en_seguimiento</c>, programa su seguimiento automático (§5.3).</summary>
+    private async Task<DateTime?> ProgramarSiEntraASeguimientoAsync(
+        Propuesta ficha, ResultadoDecision resultado, Guid op, CancellationToken ct)
+    {
+        if (resultado.Estado != EstadoPropuesta.EnSeguimiento)
+        {
+            return null;
         }
 
-        ficha.PreFechaCierre = Ahora();
+        var fecha = FechaSeguimientoSugerida();
+        await ProgramarSeguimientoAutomaticoAsync(ficha, fecha, op, ct);
+        return fecha;
+    }
+
+    /// <summary>Crea el seguimiento que genera el sistema: con el responsable de la propuesta (si lo hay) y el líder involucrado.</summary>
+    private async Task ProgramarSeguimientoAutomaticoAsync(Propuesta ficha, DateTime fecha, Guid op, CancellationToken ct)
+    {
+        var titulo = $"Seguimiento a {Math.Max(1, _seguimiento.Dias)} días";
+        _db.Seguimiento.Add(new Seguimiento
+        {
+            SegPrePropuesta = ficha,
+            SegTitulo = titulo,
+            SegFechaProgramada = fecha,
+            SegIdDocumentoResponsable = ficha.PreDocumentoResponsable,
+            SegNombreResponsable = ficha.PreResponsable,
+            SegIncluyeLider = true,
+            SegOrigen = OrigenSeguimiento.Automatico,
+            SegUsuarioCreacion = NuloSiVacio(_usuario.Documento) ?? "sistema",
+            SegFechaCreacion = Ahora()
+        });
+
         await _eventos.RegistrarAsync(new RegistroEvento(
-            ficha, TipoEventoPropuesta.Cerrada, "La propuesta se cerró automáticamente: decisión final «mantener».",
-            estadoAnterior, EstadoPropuesta.Cerrada,
-            new { modo = "automatico", decisionFinal = resultado.DecisionFinal }, op, Sistema: true), ct);
+            ficha, TipoEventoPropuesta.SeguimientoProgramado, $"Seguimiento programado: {titulo}.",
+            ficha.PreEstadoPropuesta, ficha.PreEstadoPropuesta,
+            new { idSeguimiento = (long?)null, titulo, fechaProgramada = fecha, origen = OrigenSeguimiento.Automatico },
+            op, Sistema: true), ct);
     }
 
     // ======================================================================================
@@ -803,9 +868,11 @@ public class GestionPropuestaService
     }
 
     internal AvisoPropuesta ConstruirAviso(
-        string tipo, ContextoGestion ctx, Propuesta ficha, Guid op, string? decisionFinal, string? concordancia, bool cerrada)
+        string tipo, ContextoGestion ctx, Propuesta ficha, Guid op, string? decisionFinal, string? concordancia, bool cerrada,
+        DateTime? fechaSeguimiento = null)
         => new()
         {
+            FechaSeguimiento = fechaSeguimiento,
             Tipo = tipo,
             IdRespuestaFormulario = ctx.Contenido.IdRespuestaFormulario,
             Operacion = op,

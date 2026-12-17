@@ -9,6 +9,12 @@ public sealed class DecisionGestionRequest
     public string Camino { get; set; } = string.Empty;
 }
 
+/// <summary>«Pasar a seguimiento»: fecha y hora del seguimiento (opcional; si falta la calcula el backend).</summary>
+public sealed class PasarSeguimientoRequest
+{
+    public DateTime? FechaSeguimiento { get; set; }
+}
+
 public sealed class ImpactoGestionRequest
 {
     public int? CantidadPersonas { get; set; }

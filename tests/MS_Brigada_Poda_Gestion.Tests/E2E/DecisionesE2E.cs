@@ -25,14 +25,14 @@ public class DecisionesE2E : E2EBase
     {
         //     caso  usuario     brigada                 líder                   estado        final         pendiente
         new object?[] { 1, Eliminar,   null,                   null,                   "nueva",       null,         false },
-        new object?[] { 2, Eliminar,   null,                   "eliminar",             "en_proceso",  "eliminar",   false },
+        new object?[] { 2, Eliminar,   null,                   "eliminar",             "en_seguimiento",  "eliminar",   false },
         new object?[] { 3, Eliminar,   null,                   "simplificar",          "en_revision", null,         false },
         new object?[] { 4, Aclarar,    null,                   "aclarar_procedimiento","en_revision", null,         false },
         new object?[] { 5, Eliminar,   null,                   "aclarar_procedimiento","en_revision", null,         false },
         new object?[] { 6, Eliminar,   null,                   "mantener",             "en_revision", null,         false },
         new object?[] { 7, Eliminar,   "eliminar",             null,                   "en_revision", null,         false },
-        new object?[] { 8, Eliminar,   "eliminar",             "eliminar",             "en_proceso",  "eliminar",   false },
-        new object?[] { 9, NoSe,       "eliminar",             "eliminar",             "en_proceso",  "eliminar",   false },
+        new object?[] { 8, Eliminar,   "eliminar",             "eliminar",             "en_seguimiento",  "eliminar",   false },
+        new object?[] { 9, NoSe,       "eliminar",             "eliminar",             "en_seguimiento",  "eliminar",   false },
         new object?[] { 10, Simplificar,"eliminar",            "simplificar",          "en_proceso",  "simplificar",false },
         new object?[] { 11, Simplificar,"simplificar",         "eliminar",             "en_revision", null,         false },
         new object?[] { 12, Aclarar,   "eliminar",             "aclarar_procedimiento","en_revision", null,         false },
@@ -45,11 +45,11 @@ public class DecisionesE2E : E2EBase
         new object?[] { 19, Eliminar,  "aclarar_procedimiento","aclarar_procedimiento","en_proceso",  null,         true  },
         new object?[] { 20, Eliminar,  "aclarar_procedimiento","mantener",             "en_proceso",  null,         true  },
         new object?[] { 21, Eliminar,  "mantener",             null,                   "en_revision", null,         false },
-        new object?[] { 22, Eliminar,  "mantener",             "eliminar",             "en_proceso",  "eliminar",   false },
+        new object?[] { 22, Eliminar,  "mantener",             "eliminar",             "en_seguimiento",  "eliminar",   false },
         new object?[] { 23, Eliminar,  "mantener",             "simplificar",          "en_revision", null,         false },
         new object?[] { 24, Aclarar,   "mantener",             "aclarar_procedimiento","en_revision", null,         false },
         new object?[] { 25, Eliminar,  "mantener",             "aclarar_procedimiento","en_revision", null,         false },
-        new object?[] { 26, Eliminar,  "mantener",             "mantener",             "cerrada",     "mantener",   false }
+        new object?[] { 26, Eliminar,  "mantener",             "mantener",             "en_seguimiento",     "mantener",   false }
     };
 
     [CasoTeoria("CP-DEC-01", "Tabla de decisión: cada combinación de usuario, brigada y líder da el estado y la decisión final esperados")]
@@ -183,17 +183,17 @@ public class DecisionesE2E : E2EBase
         detalle.GetProperty("confirmacionPendiente").GetBoolean().Should().BeTrue();
     }
 
-    [Caso("CP-DEC-08", "Confirmar «mantener» cierra la propuesta sin pedir personas ni horas")]
+    [Caso("CP-DEC-08", "Confirmar «mantener» pasa la propuesta a «En seguimiento» (ya no cierra sola)")]
     public async Task Dec08()
     {
         Respuesta(150, Elenco.Autor1, Eliminar);
         await Exito(await DecidirBrigada(Elenco.Brigada1, 150, "aclarar_procedimiento"));
 
-        var cerrada = await Exito(await Confirmar(Elenco.Brigada2, 150, "mantener"));
+        var enSeguimiento = await Exito(await Confirmar(Elenco.Brigada2, 150, "mantener"));
 
-        cerrada.GetProperty("estado").GetString().Should().Be("cerrada");
-        cerrada.GetProperty("decisionFinal").GetString().Should().Be("mantener");
-        (await TiposDeEventos(Elenco.Brigada1, 150)).Should().EndWith(new[] { "confirmacion_final", "cerrada" });
+        enSeguimiento.GetProperty("estado").GetString().Should().Be("en_seguimiento");
+        enSeguimiento.GetProperty("decisionFinal").GetString().Should().Be("mantener");
+        (await TiposDeEventos(Elenco.Brigada1, 150)).Should().EndWith(new[] { "confirmacion_final", "seguimiento_programado" });
     }
 
     [Caso("CP-DEC-09", "No se confirma sin una confirmación pendiente, con un valor inválido ni sin líder")]

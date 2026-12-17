@@ -179,6 +179,19 @@ public class PropuestasGestionController : ControllerBase
         return await DetalleAsync(id, ct);
     }
 
+    /// <summary>
+    /// «Pasar a seguimiento» (tanda 4 §5.2): de <c>en_proceso</c> con decisión final a <c>en_seguimiento</c>, programando el seguimiento
+    /// (la fecha del cuerpo es opcional y editable; si falta, la calcula el backend).
+    /// </summary>
+    [HttpPost("{id:long}/pasar-seguimiento")]
+    [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
+    [Authorize(Policy = Permisos.PropuestaGestionar)]
+    public async Task<ActionResult> PasarSeguimiento(long id, [FromBody] PasarSeguimientoRequest? solicitud, CancellationToken ct = default)
+    {
+        await _gestion.PasarASeguimientoAsync(id, solicitud?.FechaSeguimiento, ct);
+        return await DetalleAsync(id, ct);
+    }
+
     [HttpPatch("{id:long}/impacto")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionar)]

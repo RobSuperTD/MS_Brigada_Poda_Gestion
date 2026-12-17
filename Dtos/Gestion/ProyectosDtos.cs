@@ -69,5 +69,7 @@ public sealed record SeguimientoResponse(
     DateTime FechaProgramada,
     string Estado,
     string? Resultado,
-    string DocumentoResponsable,
-    string? NombreResponsable);
+    string? DocumentoResponsable,
+    string? NombreResponsable,
+    bool IncluyeLider,
+    string Origen);

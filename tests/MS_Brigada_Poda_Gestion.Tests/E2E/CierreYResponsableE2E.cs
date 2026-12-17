@@ -7,8 +7,8 @@ namespace MS_Brigada_Poda_Gestion.Tests.E2E;
 /// <summary>CP-CIE (impacto y cierre, R-CIERRE) y CP-RES (responsable de la brigada, R-RESP).</summary>
 public class CierreYResponsableE2E : E2EBase
 {
-    /// <summary>Deja la propuesta en proceso con decisión final «eliminar» (el usuario y el líder coinciden).</summary>
-    private async Task EnProceso(long id)
+    /// <summary>Deja la propuesta «En seguimiento» con decisión final «eliminar» (el usuario y el líder coinciden: pasa sola).</summary>
+    private async Task EnSeguimiento(long id)
     {
         Respuesta(id, Elenco.Autor1, "Eliminar");
         await Exito(await DecidirLider(Elenco.Lider1, id, "eliminar"));
@@ -19,7 +19,7 @@ public class CierreYResponsableE2E : E2EBase
     [Caso("CP-CIE-01", "Cerrar exige personas y horas/mes; con ellos la propuesta se cierra y queda el impacto")]
     public async Task Cie01()
     {
-        await EnProceso(150);
+        await EnSeguimiento(150);
 
         await Error(await Cerrar(Elenco.Brigada1, 150), HttpStatusCode.UnprocessableEntity, "IMPACTO_REQUERIDO");
         foreach (var (personas, horas) in new (int?, decimal?)[] { (0, 5m), (3, 0m), (-1, 5m), (3, -2m), (null, 5m), (3, null) })
@@ -38,7 +38,7 @@ public class CierreYResponsableE2E : E2EBase
 
         (await TiposDeEventos(Elenco.Brigada1, 150)).Should().EndWith(new[] { "impacto_registrado", "cerrada" });
         var evento = (await Eventos(Elenco.Brigada1, 150, "cerrada")).Single();
-        evento.GetProperty("estadoAnterior").GetString().Should().Be("en_proceso");
+        evento.GetProperty("estadoAnterior").GetString().Should().Be("en_seguimiento");
         evento.GetProperty("estadoResultante").GetString().Should().Be("cerrada");
         Datos(evento)!.Value.GetProperty("modo").GetString().Should().Be("manual");
         Datos(evento)!.Value.GetProperty("personas").GetInt32().Should().Be(3);
@@ -47,7 +47,7 @@ public class CierreYResponsableE2E : E2EBase
     [Caso("CP-CIE-02", "El impacto se puede corregir antes de cerrar y el evento guarda el valor anterior y el nuevo")]
     public async Task Cie02()
     {
-        await EnProceso(150);
+        await EnSeguimiento(150);
 
         await Exito(await RegistrarImpacto(Elenco.Brigada1, 150, 2, 8m));
         await Exito(await RegistrarImpacto(Elenco.Brigada2, 150, 5, 20m));
@@ -61,7 +61,7 @@ public class CierreYResponsableE2E : E2EBase
         (await Detalle(Elenco.Brigada1, 150)).GetProperty("impacto").GetProperty("personas").GetInt32().Should().Be(5);
     }
 
-    [Caso("CP-CIE-03", "Solo se cierra (y se registra el impacto) desde «En proceso» con decisión final")]
+    [Caso("CP-CIE-03", "Solo se cierra (y se registra el impacto) desde «En seguimiento»")]
     public async Task Cie03()
     {
         Respuesta(150, Elenco.Autor1, "Simplificar - Optimizar");   // en revisión: el líder pidió otra cosa
@@ -84,7 +84,7 @@ public class CierreYResponsableE2E : E2EBase
     [Caso("CP-CIE-04", "Solo la brigada registra el impacto y cierra: el líder y un colaborador reciben 403")]
     public async Task Cie04()
     {
-        await EnProceso(150);
+        await EnSeguimiento(150);
 
         foreach (var quien in new[] { Elenco.Lider1, Elenco.Colaborador })
         {
@@ -92,10 +92,10 @@ public class CierreYResponsableE2E : E2EBase
             (await Cerrar(quien, 150)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
-        (await Detalle(Elenco.Brigada1, 150)).GetProperty("estado").GetString().Should().Be("en_proceso");
+        (await Detalle(Elenco.Brigada1, 150)).GetProperty("estado").GetString().Should().Be("en_seguimiento");
     }
 
-    [Caso("CP-CIE-05", "Brigada y líder coinciden en «mantener»: se cierra sola, sin personas ni horas")]
+    [Caso("CP-CIE-05", "Brigada y líder coinciden en «mantener»: pasa a «En seguimiento» con su seguimiento automático; ya no se cierra sola")]
     public async Task Cie05()
     {
         Respuesta(150, Elenco.Autor1, "Eliminar");
@@ -103,20 +103,21 @@ public class CierreYResponsableE2E : E2EBase
         await Exito(await DecidirLider(Elenco.Lider1, 150, "mantener"));
 
         var detalle = await Detalle(Elenco.Brigada1, 150);
-        detalle.GetProperty("estado").GetString().Should().Be("cerrada");
+        detalle.GetProperty("estado").GetString().Should().Be("en_seguimiento");
         detalle.GetProperty("decisionFinal").GetString().Should().Be("mantener");
         detalle.GetProperty("impacto").ValueKind.Should().Be(JsonValueKind.Null);
 
-        var cierre = (await Eventos(Elenco.Brigada1, 150, "cerrada")).Single();
-        cierre.GetProperty("origen").GetString().Should().Be("sistema");
-        Datos(cierre)!.Value.GetProperty("modo").GetString().Should().Be("automatico");
+        (await Eventos(Elenco.Brigada1, 150, "cerrada")).Should().BeEmpty("ninguna decisión cierra sola");
+        var seguimiento = (await Eventos(Elenco.Brigada1, 150, "seguimiento_programado")).Single();
+        seguimiento.GetProperty("origen").GetString().Should().Be("sistema");
+        Datos(seguimiento)!.Value.GetProperty("origen").GetString().Should().Be("automatico");
         await Error(await RegistrarImpacto(Elenco.Brigada1, 150, 3, 5m), HttpStatusCode.UnprocessableEntity, "TRANSICION_INVALIDA");
     }
 
     [Caso("CP-CIE-06", "«Cerrada» es terminal: no admite más decisiones, impacto ni cierre")]
     public async Task Cie06()
     {
-        await EnProceso(150);
+        await EnSeguimiento(150);
         await Exito(await RegistrarImpacto(Elenco.Brigada1, 150, 3, 12m));
         await Exito(await Cerrar(Elenco.Brigada1, 150));
 
@@ -154,7 +155,7 @@ public class CierreYResponsableE2E : E2EBase
         [Caso("CP-RES-02", "Ni el impacto, ni el cierre, ni un comentario asignan responsable: sigue sin responsable hasta que la brigada lo asigne")]
     public async Task Res02()
     {
-        await EnProceso(150);
+        await EnSeguimiento(150);
         await Exito(await RegistrarImpacto(Elenco.Brigada1, 150, 3, 12m));
         await Exito(await Cerrar(Elenco.Brigada1, 150));
         Respuesta(151, Elenco.Autor1);

@@ -152,6 +152,13 @@ public class PropuestaProyecto
     public DateTime PprFechaInsercion { get; set; } = DateTime.UtcNow;
 }
 
+/// <summary>Cómo nació un seguimiento (tanda 4).</summary>
+public static class OrigenSeguimiento
+{
+    public const string Manual = "manual";
+    public const string Automatico = "automatico";
+}
+
 /// <summary>Estados de un seguimiento (R-SEG-03).</summary>
 public static class EstadoSeguimiento
 {
@@ -197,10 +204,10 @@ public class Seguimiento
     [Column("seg_fecha_programada", TypeName = "timestamp with time zone")]
     public DateTime SegFechaProgramada { get; set; }
 
-    [Required]
+    /// <summary>Responsable (cédula). Desde la tanda 4 es el de la propuesta y puede faltar: la propuesta puede no tener responsable.</summary>
     [MaxLength(20)]
     [Column("seg_id_documento_responsable")]
-    public string SegIdDocumentoResponsable { get; set; } = string.Empty;
+    public string? SegIdDocumentoResponsable { get; set; }
 
     [MaxLength(200)]
     [Column("seg_responsable")]
@@ -210,6 +217,16 @@ public class Seguimiento
     [MaxLength(20)]
     [Column("seg_estado_seguimiento")]
     public string SegEstadoSeguimiento { get; set; } = EstadoSeguimiento.Programado;
+
+    /// <summary>Si el seguimiento involucra al líder de la propuesta (tanda 4, R-SEG-08): el líder lo ve, en solo lectura.</summary>
+    [Column("seg_incluye_lider")]
+    public bool SegIncluyeLider { get; set; }
+
+    /// <summary><c>manual</c> (lo programa la brigada) o <c>automatico</c> (lo crea el sistema al pasar a «En seguimiento»).</summary>
+    [Required]
+    [MaxLength(20)]
+    [Column("seg_origen")]
+    public string SegOrigen { get; set; } = OrigenSeguimiento.Manual;
 
     /// <summary>Nota de resultado, opcional, al marcarlo como realizado.</summary>
     [Column("seg_resultado")]

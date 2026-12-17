@@ -67,7 +67,7 @@ public class LiderE2E : E2EBase
 
         detalle.GetProperty("lider").GetProperty("confirmado").GetBoolean().Should().BeTrue();
         (await TiposDeEventos(Elenco.Brigada1, 150)).Should().Equal(
-            "ingresada_formulario", "lider_asignado", "decision_lider", "decision_final");
+            "ingresada_formulario", "lider_asignado", "decision_lider", "decision_final", "seguimiento_programado");
         SlackPara(CorreoLider1).Should().HaveCount(1, "el aviso de líder asignado y el de decisión final se funden en uno");
         SlackPara(CorreoLider1)[0].Texto.Should().Contain("decisión final");
         SlackPara(CorreoAutor1).Should().HaveCount(1, "el autor también se entera de la decisión final");

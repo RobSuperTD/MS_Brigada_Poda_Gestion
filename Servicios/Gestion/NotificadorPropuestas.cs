@@ -114,7 +114,7 @@ public sealed class NotificadorPropuestas : INotificadorPropuestas
     /// (por ejemplo, una propuesta sin responsable no avisa a ninguno); una persona con dos papeles recibe un solo mensaje.
     /// <list type="bullet">
     /// <item>Responsable asignado: el responsable. Líder asignado: el líder.</item>
-    /// <item>Pidieron aclarar el procedimiento: el líder y el responsable (no el autor).</item>
+    /// <item>Pidieron aclarar el procedimiento, o la propuesta pasó a seguimiento: el líder y el responsable (no el autor).</item>
     /// <item>Decisión final (y cierre): el autor, el líder y el responsable.</item>
     /// </list>
     /// </summary>
@@ -124,7 +124,7 @@ public sealed class NotificadorPropuestas : INotificadorPropuestas
         {
             TipoAviso.LiderAsignado => new[] { (a.DocumentoLider, TipoDestinatario.Lider) },
             TipoAviso.ResponsableAsignado => new[] { (a.DocumentoResponsable, TipoDestinatario.Brigada) },
-            TipoAviso.AclararProcedimiento => new[]
+            TipoAviso.AclararProcedimiento or TipoAviso.PasoSeguimiento => new[]
             {
                 (a.DocumentoLider, TipoDestinatario.Lider),
                 (a.DocumentoResponsable, TipoDestinatario.Brigada)

@@ -380,5 +380,7 @@ public class SeguimientoService
         s.SegEstadoSeguimiento,
         s.SegResultado,
         s.SegIdDocumentoResponsable,
-        s.SegNombreResponsable);
+        s.SegNombreResponsable,
+        s.SegIncluyeLider,
+        s.SegOrigen);
 }

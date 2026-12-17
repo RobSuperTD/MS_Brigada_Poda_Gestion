@@ -86,6 +86,12 @@ public sealed record PropuestaDetalleGestionResponse : PropuestaGestionResponse
     /// <summary>Solo para la brigada.</summary>
     public ClasificacionResponse? Clasificacion { get; init; }
 
+    /// <summary>
+    /// Fecha y hora (UTC) que propone «Pasar a seguimiento»: hoy + 30 días, primer día hábil igual o posterior. Solo para la brigada, con la
+    /// propuesta en <c>en_proceso</c> y con decisión final.
+    /// </summary>
+    public DateTime? FechaSeguimientoSugerida { get; init; }
+
     public FuenteResponse? Fuente { get; init; }
 }
 
@@ -107,7 +113,7 @@ public sealed class ResumenGestionResponse
 {
     public int Total { get; init; }
 
-    /// <summary>Cantidad por estado (<c>nueva</c>, <c>en_revision</c>, <c>en_proceso</c>, <c>cerrada</c>); siempre las cuatro claves.</summary>
+    /// <summary>Cantidad por estado (<c>nueva</c>, <c>en_revision</c>, <c>en_proceso</c>, <c>en_seguimiento</c>, <c>cerrada</c>); siempre las cinco claves.</summary>
     public IReadOnlyDictionary<string, int> PorEstado { get; init; } = new Dictionary<string, int>();
 
     /// <summary>Con decisión final registrada.</summary>

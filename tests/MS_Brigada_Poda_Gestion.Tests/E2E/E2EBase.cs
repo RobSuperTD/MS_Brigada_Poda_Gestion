@@ -116,6 +116,10 @@ public abstract class E2EBase : IAsyncLifetime
     protected Task<HttpResponseMessage> Confirmar(string quien, long id, string camino)
         => Cliente(quien).PostAsync($"/api/propuestas/{id}/confirmacion", Json(new { camino }));
 
+    /// <summary>«Pasar a seguimiento» (tanda 4): de «En proceso» con decisión final a «En seguimiento»; la fecha es opcional.</summary>
+    protected Task<HttpResponseMessage> PasarASeguimiento(string quien, long id, DateTime? fecha = null)
+        => Cliente(quien).PostAsync($"/api/propuestas/{id}/pasar-seguimiento", Json(fecha is null ? new { } : new { fechaSeguimiento = fecha }));
+
     protected Task<HttpResponseMessage> RegistrarImpacto(string quien, long id, int? personas, decimal? horasMes)
         => Cliente(quien).PatchAsync($"/api/propuestas/{id}/impacto", Json(new { cantidadPersonas = personas, horasMes }));
 

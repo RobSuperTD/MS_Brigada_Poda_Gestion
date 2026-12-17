@@ -209,7 +209,7 @@ public class GestionEndpointTests : IAsyncLifetime
         var decision = await Cliente(Lider).PatchAsync("/api/propuestas/500/decision-lider", Json(new { camino = "eliminar" }));
         decision.StatusCode.Should().Be(HttpStatusCode.OK);
         var detalle = await Leer(decision);
-        detalle.GetProperty("estado").GetString().Should().Be("en_proceso");
+        detalle.GetProperty("estado").GetString().Should().Be("en_seguimiento");
         detalle.GetProperty("decisionFinal").GetString().Should().Be("eliminar");
         detalle.GetProperty("lider").GetProperty("confirmado").GetBoolean().Should().BeTrue();
         detalle.GetProperty("autor").ValueKind.Should().Be(JsonValueKind.Null, "la vista del líder no trae al autor");
@@ -222,7 +222,7 @@ public class GestionEndpointTests : IAsyncLifetime
         // Los avisos por Slack (simulados aquí) también quedan en la línea de tiempo de la brigada.
         var tiposBrigada = brigada.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("tipo").GetString())
             .Where(t => t != "notificacion_slack").ToList();
-        tiposBrigada.Should().Equal("ingresada_formulario", "lider_asignado", "decision_lider", "decision_final");
+        tiposBrigada.Should().Equal("ingresada_formulario", "lider_asignado", "decision_lider", "decision_final", "seguimiento_programado");
 
         var lider = await Leer(await Cliente(Lider).GetAsync("/api/propuestas/500/eventos"));
         var tiposLider = lider.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("tipo").GetString()).ToList();
@@ -310,7 +310,16 @@ public class GestionEndpointTests : IAsyncLifetime
     {
         var brigada = Cliente(Brigada);
         await Cliente(Lider).PatchAsync("/api/propuestas/501/decision-lider", Json(new { camino = "simplificar" }));
-        // Usuario = líder = simplificar → decisión final; ahora la brigada registra el impacto y cierra.
+        // Usuario = líder = simplificar → decisión final «en proceso»; la brigada la pasa a seguimiento, registra el impacto y cierra.
+        var sinSeguimiento = await brigada.PostAsync("/api/propuestas/501/cerrar", Json(new { }));
+        (await Leer(sinSeguimiento)).GetProperty("error").GetProperty("code").GetString().Should().Be("TRANSICION_INVALIDA", "primero se pasa a seguimiento");
+        var sugerida = (await Leer(await brigada.GetAsync("/api/propuestas/501"))).GetProperty("fechaSeguimientoSugerida");
+        sugerida.ValueKind.Should().Be(JsonValueKind.String, "el modal de «Pasar a seguimiento» propone fecha y hora");
+        (await Leer(await Cliente(Lider).GetAsync("/api/propuestas/501"))).GetProperty("fechaSeguimientoSugerida").ValueKind
+            .Should().Be(JsonValueKind.Null, "solo la brigada la ve");
+        var pasada = await brigada.PostAsync("/api/propuestas/501/pasar-seguimiento", Json(new { }));
+        pasada.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Leer(pasada)).GetProperty("estado").GetString().Should().Be("en_seguimiento");
 
         var sinImpacto = await brigada.PostAsync("/api/propuestas/501/cerrar", Json(new { }));
         sinImpacto.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
