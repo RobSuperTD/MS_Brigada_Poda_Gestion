@@ -66,6 +66,7 @@ public static class TipoEventoPropuesta
 
     // Tanda 4.
     public const string PasadaASeguimiento = "pasada_a_seguimiento";
+    public const string AsignacionRechazada = "asignacion_rechazada";
 }
 
 /// <summary>Códigos de los caminos (decisiones) de una propuesta.</summary>

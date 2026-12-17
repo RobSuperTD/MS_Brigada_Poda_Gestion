@@ -15,6 +15,9 @@ public sealed record ProyectoResponse(long Id, string Nombre, string Tipo);
 
 public sealed record ImpactoResponse(int? Personas, decimal? HorasMes);
 
+/// <summary>Estimación de coste laboral del líder (tanda 4): personas afectadas y horas/mes <b>por persona</b>.</summary>
+public sealed record EstimacionResponse(int? Personas, decimal? HorasMes);
+
 public sealed record FuenteResponse(DateTime ActualizadoEnUtc, bool Desactualizada);
 
 /// <summary>
@@ -58,6 +61,9 @@ public record PropuestaGestionResponse
     /// <summary>Solo para la brigada.</summary>
     public ImpactoResponse? Impacto { get; init; }
 
+    /// <summary>Estimación de coste laboral del líder (la ven la brigada y el líder).</summary>
+    public EstimacionResponse? EstimacionLider { get; init; }
+
     public DateTime? FechaCierre { get; init; }
 }
 
@@ -85,6 +91,9 @@ public sealed record PropuestaDetalleGestionResponse : PropuestaGestionResponse
 
     /// <summary>Solo para la brigada.</summary>
     public ClasificacionResponse? Clasificacion { get; init; }
+
+    /// <summary>Justificación de la decisión del líder (la ven la brigada y el líder).</summary>
+    public string? JustificacionLider { get; init; }
 
     /// <summary>
     /// Fecha y hora (UTC) que propone «Pasar a seguimiento»: hoy + 30 días, primer día hábil igual o posterior. Solo para la brigada, con la

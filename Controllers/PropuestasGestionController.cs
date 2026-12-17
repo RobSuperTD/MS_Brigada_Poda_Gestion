@@ -164,10 +164,23 @@ public class PropuestasGestionController : ControllerBase
     [HttpPatch("{id:long}/decision-lider")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionarLider)]
-    public async Task<ActionResult> DecisionLider(long id, [FromBody] DecisionGestionRequest solicitud, CancellationToken ct = default)
+    public async Task<ActionResult> DecisionLider(long id, [FromBody] DecisionLiderRequest solicitud, CancellationToken ct = default)
     {
-        await _gestion.RegistrarDecisionLiderAsync(id, solicitud.Camino, ct);
+        await _gestion.RegistrarDecisionLiderAsync(id, solicitud.Camino, solicitud.Justificacion, solicitud.CantidadPersonas, solicitud.HorasMes, ct);
         return await DetalleAsync(id, ct);
+    }
+
+    /// <summary>
+    /// El líder rechaza la asignación (tanda 4, R-DEC-13 y R-DEC-14). Responde <c>{ rechazada: true }</c> y no el detalle: quien rechazó
+    /// deja de ser el líder y ya no ve la propuesta.
+    /// </summary>
+    [HttpPost("{id:long}/rechazar-asignacion")]
+    [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
+    [Authorize(Policy = Permisos.PropuestaGestionarLider)]
+    public async Task<ActionResult> RechazarAsignacion(long id, [FromBody] RechazarAsignacionRequest solicitud, CancellationToken ct = default)
+    {
+        await _gestion.RechazarAsignacionAsync(id, solicitud.Justificacion, solicitud.DocumentoNuevoLider, ct);
+        return Ok(new { rechazada = true });
     }
 
     [HttpPost("{id:long}/confirmacion")]

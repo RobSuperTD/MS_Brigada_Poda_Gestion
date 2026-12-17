@@ -9,6 +9,30 @@ public sealed class DecisionGestionRequest
     public string Camino { get; set; } = string.Empty;
 }
 
+/// <summary>
+/// Decisión del líder (tanda 4): la justificación y la estimación de coste laboral son obligatorias con cualquier decisión
+/// (R-DEC-11 y R-DEC-12); las horas son <b>por persona</b>.
+/// </summary>
+public sealed class DecisionLiderRequest
+{
+    [Required]
+    public string Camino { get; set; } = string.Empty;
+
+    public string? Justificacion { get; set; }
+    public int? CantidadPersonas { get; set; }
+    public decimal? HorasMes { get; set; }
+}
+
+/// <summary>
+/// Rechazar la asignación como líder (R-DEC-13 y R-DEC-14): la justificación es obligatoria; el nuevo líder, salvo si el líder llegó por un
+/// proyecto (entonces la propuesta vuelve a la brigada y no se envía).
+/// </summary>
+public sealed class RechazarAsignacionRequest
+{
+    public string? Justificacion { get; set; }
+    public string? DocumentoNuevoLider { get; set; }
+}
+
 /// <summary>«Pasar a seguimiento»: fecha y hora del seguimiento (opcional; si falta la calcula el backend).</summary>
 public sealed class PasarSeguimientoRequest
 {

@@ -229,6 +229,28 @@ public class Propuesta
     [Column("pre_fecha_decision_lider")]
     public DateTime? PreFechaDecisionLider { get; set; }
 
+    /// <summary>Justificación obligatoria de la decisión del líder (tanda 4, R-DEC-11). Se descarta con la decisión.</summary>
+    [Column("pre_justificacion_lider")]
+    public string? PreJustificacionLider { get; set; }
+
+    /// <summary>Estimación de coste laboral del líder (tanda 4, R-DEC-12): personas afectadas.</summary>
+    [Column("pre_cantidad_persona_estimacion")]
+    public int? PreCantidadPersonasEstimacion { get; set; }
+
+    /// <summary>Estimación de coste laboral del líder: horas al mes <b>por persona</b>.</summary>
+    [Column("pre_valor_hora_mes_estimacion", TypeName = "numeric(10,2)")]
+    public decimal? PreValorHorasMesEstimacion { get; set; }
+
+    [Column("pre_fecha_estimacion")]
+    public DateTime? PreFechaEstimacion { get; set; }
+
+    /// <summary>
+    /// <c>true</c> cuando el líder de un proyecto rechazó la asignación y la propuesta volvió a la brigada (R-DEC-14): queda sin líder y no se vuelve a
+    /// derivar por jerarquía hasta que la brigada asigne un líder o asocie un proyecto con líder.
+    /// </summary>
+    [Column("pre_rechazo_pendiente")]
+    public bool PreRechazoPendiente { get; set; }
+
     /// <summary>Decisión final: la calcula el backend (R-DEC) o la fija la confirmación; nunca se edita.</summary>
     [Column("pre_cam_id_camino_final")]
     public long? PreCamIdCaminoFinal { get; set; }

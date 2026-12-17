@@ -9,6 +9,9 @@ public static class OrigenLider
     public const string Jerarquia = "jerarquia";
     public const string Proyecto = "proyecto";
     public const string Brigada = "brigada";
+
+    /// <summary>El líder anterior rechazó la asignación y eligió a este (tanda 4, R-DEC-13).</summary>
+    public const string Rechazo = "rechazo";
 }
 
 /// <summary>
@@ -30,7 +33,7 @@ public sealed record LiderEfectivo(
 }
 
 /// <summary>
-/// Calcula el líder efectivo: el guardado en la ficha o el jefe inmediato vigente del autor (R-LID-01).
+/// Calcula el líder efectivo: el guardado en la ficha o el jefe inmediato vigente del autor (R-LID-01), salvo que la propuesta esté marcada como «asignación rechazada».
 /// <b>Nunca escribe.</b> Si la estructura no está disponible, devuelve «no disponible» en vez de fallar.
 /// </summary>
 public class ResolutorLider
@@ -51,7 +54,8 @@ public class ResolutorLider
         string? documentoLiderGuardado,
         string? nombreLiderGuardado,
         string? origenGuardado,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool rechazoPendiente = false)
     {
         if (!string.IsNullOrWhiteSpace(documentoLiderGuardado))
         {
@@ -64,7 +68,8 @@ public class ResolutorLider
                 true);
         }
 
-        if (string.IsNullOrWhiteSpace(documentoAutor))
+        // R-DEC-14: el líder de un proyecto devolvió la propuesta a la brigada; no se vuelve a derivar el jefe del autor.
+        if (rechazoPendiente || string.IsNullOrWhiteSpace(documentoAutor))
         {
             return LiderEfectivo.Ninguno;
         }

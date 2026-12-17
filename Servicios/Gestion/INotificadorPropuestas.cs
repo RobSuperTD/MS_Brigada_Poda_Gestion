@@ -11,6 +11,12 @@ public static class TipoAviso
 
     /// <summary>Tanda 4: la propuesta pasó a «En seguimiento» por decisión de la brigada.</summary>
     public const string PasoSeguimiento = "paso_seguimiento";
+
+    /// <summary>R-DEC-13: el líder rechazó la asignación y eligió a otro. Se avisa al responsable (el nuevo líder recibe «líder asignado»).</summary>
+    public const string RechazoAsignacion = "rechazo_asignacion";
+
+    /// <summary>R-DEC-14: el líder de un proyecto devolvió la propuesta a la brigada.</summary>
+    public const string RechazoProyecto = "rechazo_proyecto";
 }
 
 /// <summary>
@@ -29,6 +35,16 @@ public sealed record AvisoPropuesta
     public bool Cerrada { get; init; }
     /// <summary>Fecha (UTC) del primer seguimiento cuando el aviso corresponde a una propuesta que entra a «En seguimiento».</summary>
     public DateTime? FechaSeguimiento { get; init; }
+
+    /// <summary>Justificación del rechazo (solo para la brigada; nunca viaja al nuevo líder).</summary>
+    public string? Justificacion { get; init; }
+
+    /// <summary>Nombre del nuevo líder (R-DEC-13) o del proyecto del que se devolvió la propuesta (R-DEC-14).</summary>
+    public string? NombreLiderNuevo { get; init; }
+    public string? NombreProyecto { get; init; }
+
+    /// <summary>Miembros de la brigada que reciben el aviso cuando la propuesta no tiene responsable (R-DEC-14).</summary>
+    public IReadOnlyList<string> DocumentosBrigada { get; init; } = Array.Empty<string>();
 
     public int? Personas { get; init; }
     public decimal? HorasMes { get; init; }

@@ -166,6 +166,7 @@ public class ConsultaPropuestasService
             DocumentoDecisorBrigada = fila.DocumentoDecisorBrigada, Lider = fila.Lider,
             LiderNoDisponible = fila.LiderNoDisponible, Responsable = fila.Responsable,
             Proyecto = fila.Proyecto, Impacto = fila.Impacto, FechaCierre = fila.FechaCierre,
+            EstimacionLider = fila.EstimacionLider, JustificacionLider = vista.Ficha?.PreJustificacionLider,
             QuePasa = c.QuePasa, Veces = c.Veces, EventosAlMes = c.EventosAlMes, MinutosPorVez = c.MinutosPorVez,
             Personas = c.Personas, FactorMensual = c.FactorMensual, Afectacion = c.Afectacion,
             OtrasAreas = c.OtrasAreas, Herramientas = c.Herramientas, Control = c.Control, IdeaMejora = c.IdeaMejora,
@@ -259,6 +260,10 @@ public class ConsultaPropuestasService
                 lider = await _resolutorLider.ResolverAsync(
                     contenido.Autor.Documento, ficha.PreIdDocumentoLider, ficha.PreNombreLider, ficha.PreOrigenLider, ct);
             }
+            else if (ficha?.PreRechazoPendiente == true)
+            {
+                lider = LiderEfectivo.Ninguno;   // R-DEC-14: devuelta a la brigada, sin líder hasta que se asigne uno
+            }
             else if (estructuraCaida)
             {
                 lider = LiderEfectivo.Ninguno with { NoDisponible = true };
@@ -295,7 +300,8 @@ public class ConsultaPropuestasService
         var contenido = _mapeador.Mapear(respuesta, catalogos);
         var ficha = await ConsultaFichas().FirstOrDefaultAsync(p => p.PreIdRespuestaFormulario == id, ct);
         var lider = await _resolutorLider.ResolverAsync(
-            contenido.Autor.Documento, ficha?.PreIdDocumentoLider, ficha?.PreNombreLider, ficha?.PreOrigenLider, ct);
+            contenido.Autor.Documento, ficha?.PreIdDocumentoLider, ficha?.PreNombreLider, ficha?.PreOrigenLider, ct,
+            ficha?.PreRechazoPendiente == true);
 
         return (new Vista { Contenido = contenido, Ficha = ficha, Lider = lider }, fuente);
     }
@@ -358,6 +364,9 @@ public class ConsultaPropuestasService
             Impacto = paraLider || f?.PreCantidadPersonasImpacto is null && f?.PreValorHorasMesImpacto is null
                 ? null
                 : new ImpactoResponse(f!.PreCantidadPersonasImpacto, f.PreValorHorasMesImpacto),
+            EstimacionLider = f?.PreCantidadPersonasEstimacion is null && f?.PreValorHorasMesEstimacion is null
+                ? null
+                : new EstimacionResponse(f!.PreCantidadPersonasEstimacion, f.PreValorHorasMesEstimacion),
             FechaCierre = f?.PreFechaCierre
         };
     }

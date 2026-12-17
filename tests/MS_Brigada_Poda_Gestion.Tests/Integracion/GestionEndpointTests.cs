@@ -206,7 +206,7 @@ public class GestionEndpointTests : IAsyncLifetime
     public async Task FlujoCompleto_LiderDecide_BrigadaQuedaBloqueada_YLaLineaDeTiempoRespetaLosRoles()
     {
         // El autor sugirió «eliminar»: el líder (derivado) decide «eliminar» → decisión final sin la brigada.
-        var decision = await Cliente(Lider).PatchAsync("/api/propuestas/500/decision-lider", Json(new { camino = "eliminar" }));
+        var decision = await Cliente(Lider).PatchAsync("/api/propuestas/500/decision-lider", Json(new { camino = "eliminar", justificacion = "Justificación de prueba del líder.", cantidadPersonas = 2, horasMes = 4.5 }));
         decision.StatusCode.Should().Be(HttpStatusCode.OK);
         var detalle = await Leer(decision);
         detalle.GetProperty("estado").GetString().Should().Be("en_seguimiento");
@@ -232,7 +232,7 @@ public class GestionEndpointTests : IAsyncLifetime
     [Fact]
     public async Task DecisionDelLider_UnoQueNoEsElLider_Recibe403()
     {
-        var respuesta = await Cliente(Ajeno).PatchAsync("/api/propuestas/500/decision-lider", Json(new { camino = "eliminar" }));
+        var respuesta = await Cliente(Ajeno).PatchAsync("/api/propuestas/500/decision-lider", Json(new { camino = "eliminar", justificacion = "Justificación de prueba del líder.", cantidadPersonas = 2, horasMes = 4.5 }));
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Leer(respuesta)).GetProperty("error").GetProperty("code").GetString().Should().Be("FORBIDDEN");
@@ -309,7 +309,7 @@ public class GestionEndpointTests : IAsyncLifetime
     public async Task ImpactoYCierre_ElFlujoCompletoPorHttp()
     {
         var brigada = Cliente(Brigada);
-        await Cliente(Lider).PatchAsync("/api/propuestas/501/decision-lider", Json(new { camino = "simplificar" }));
+        await Cliente(Lider).PatchAsync("/api/propuestas/501/decision-lider", Json(new { camino = "simplificar", justificacion = "Justificación de prueba del líder.", cantidadPersonas = 2, horasMes = 4.5 }));
         // Usuario = líder = simplificar → decisión final «en proceso»; la brigada la pasa a seguimiento, registra el impacto y cierra.
         var sinSeguimiento = await brigada.PostAsync("/api/propuestas/501/cerrar", Json(new { }));
         (await Leer(sinSeguimiento)).GetProperty("error").GetProperty("code").GetString().Should().Be("TRANSICION_INVALIDA", "primero se pasa a seguimiento");
@@ -358,7 +358,7 @@ public class GestionEndpointTests : IAsyncLifetime
         (await Cliente(Solo924).GetAsync("/api/propuestas?alcance=backlog")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         (await Cliente(SinPermisoDeLider).GetAsync("/api/propuestas?alcance=lider")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await Cliente(SinPermisoDeLider).PatchAsync("/api/propuestas/500/decision-lider", Json(new { camino = "eliminar" })))
+        (await Cliente(SinPermisoDeLider).PatchAsync("/api/propuestas/500/decision-lider", Json(new { camino = "eliminar", justificacion = "Justificación de prueba del líder.", cantidadPersonas = 2, horasMes = 4.5 })))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Cliente(SinPermisoDeLider).GetAsync("/api/propuestas/500")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Cliente(SinPermisoDeLider).GetAsync("/api/seguimientos")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -524,7 +524,7 @@ public class GestionEndpointTests : IAsyncLifetime
         var detalle = await Leer(respuesta);
         detalle.GetProperty("proyecto").GetProperty("id").GetInt64().Should().Be(id.GetInt64());
         detalle.GetProperty("lider").GetProperty("documento").GetString().Should().Be("1000000101");
-        (await Cliente(Lider).PatchAsync("/api/propuestas/500/decision-lider", Json(new { camino = "eliminar" })))
+        (await Cliente(Lider).PatchAsync("/api/propuestas/500/decision-lider", Json(new { camino = "eliminar", justificacion = "Justificación de prueba del líder.", cantidadPersonas = 2, horasMes = 4.5 })))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden, "el líder anterior ya no lo es");
     }
 
@@ -554,7 +554,7 @@ public class GestionEndpointTests : IAsyncLifetime
     public async Task Comentario_QuedaEnLaLineaDeTiempoDeLaBrigada_NoEnLaDelLider()
     {
         await Cliente(Brigada).PostAsync("/api/propuestas/500/comentarios", Json(new { comentario = "Revisar con calidad." }));
-        await Cliente(Lider).PatchAsync("/api/propuestas/500/decision-lider", Json(new { camino = "simplificar" }));
+        await Cliente(Lider).PatchAsync("/api/propuestas/500/decision-lider", Json(new { camino = "simplificar", justificacion = "Justificación de prueba del líder.", cantidadPersonas = 2, horasMes = 4.5 }));
 
         var brigada = await Leer(await Cliente(Brigada).GetAsync("/api/propuestas/500/eventos?tipos=comentario"));
         var lider = await Leer(await Cliente(Lider).GetAsync("/api/propuestas/500/eventos?tipos=comentario"));

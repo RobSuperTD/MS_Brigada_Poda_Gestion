@@ -111,7 +111,11 @@ public abstract class E2EBase : IAsyncLifetime
         => Cliente(quien).PatchAsync($"/api/propuestas/{id}/decision-brigada", Json(new { camino }));
 
     protected Task<HttpResponseMessage> DecidirLider(string quien, long id, string camino)
-        => Cliente(quien).PatchAsync($"/api/propuestas/{id}/decision-lider", Json(new { camino }));
+        => Cliente(quien).PatchAsync($"/api/propuestas/{id}/decision-lider",
+            Json(new { camino, justificacion = "Justificación de prueba del líder.", cantidadPersonas = 2, horasMes = 4.5m }));
+
+    protected Task<HttpResponseMessage> RechazarAsignacion(string quien, long id, string? justificacion = "No corresponde a mi área.", string? nuevoLider = null)
+        => Cliente(quien).PostAsync($"/api/propuestas/{id}/rechazar-asignacion", Json(new { justificacion, documentoNuevoLider = nuevoLider }));
 
     protected Task<HttpResponseMessage> Confirmar(string quien, long id, string camino)
         => Cliente(quien).PostAsync($"/api/propuestas/{id}/confirmacion", Json(new { camino }));

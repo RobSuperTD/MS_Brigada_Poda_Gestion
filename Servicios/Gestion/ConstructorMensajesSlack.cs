@@ -32,6 +32,7 @@ public static class ConstructorMensajesSlack
         TipoAviso.AclararProcedimiento => "Aclarar procedimiento",
         TipoAviso.Cierre => "Propuesta cerrada",
         TipoAviso.PasoSeguimiento => "Pasó a seguimiento",
+        TipoAviso.RechazoAsignacion or TipoAviso.RechazoProyecto => "Asignación rechazada",
         _ => "Decisión final"
     };
 
@@ -45,6 +46,7 @@ public static class ConstructorMensajesSlack
         TipoAviso.DecisionFinal => 4,
         TipoAviso.AclararProcedimiento => 3,
         TipoAviso.PasoSeguimiento => 3,
+        TipoAviso.RechazoAsignacion or TipoAviso.RechazoProyecto => 3,
         TipoAviso.LiderAsignado => 2,
         _ => 1
     };
@@ -69,6 +71,17 @@ public static class ConstructorMensajesSlack
             case TipoAviso.AclararProcedimiento:
                 texto.Append($":question: La brigada pidió *aclarar el procedimiento* de la propuesta *#{a.IdRespuestaFormulario}*: _{actividad}_.\n")
                      .Append("Queda pendiente la confirmación de otro miembro de la brigada.");
+                break;
+
+            case TipoAviso.RechazoAsignacion:
+                texto.Append($":no_entry: El líder rechazó la asignación de la propuesta *#{a.IdRespuestaFormulario}* (_{actividad}_) y quedó a cargo de *{Escapar(a.NombreLiderNuevo)}*.")
+                     .Append($"\nJustificación: _{Escapar(a.Justificacion)}_");
+                break;
+
+            case TipoAviso.RechazoProyecto:
+                texto.Append($":no_entry: El líder del proyecto *{Escapar(a.NombreProyecto)}* rechazó la asignación de la propuesta *#{a.IdRespuestaFormulario}* (_{actividad}_).")
+                     .Append("\nQueda sin líder y sin proyecto: asigna un líder o asocia otro proyecto.")
+                     .Append($"\nJustificación: _{Escapar(a.Justificacion)}_");
                 break;
 
             case TipoAviso.PasoSeguimiento:
@@ -122,6 +135,7 @@ public static class ConstructorMensajesSlack
             TipoAviso.ResponsableAsignado => $":clipboard: Quedaste como *responsable* de *{n}* propuestas: {lista}.",
             TipoAviso.AclararProcedimiento => $":question: La brigada pidió *aclarar el procedimiento* de *{n}* propuestas y queda pendiente su confirmación: {lista}.",
             TipoAviso.PasoSeguimiento => $":mag: *{n}* propuestas pasaron a *seguimiento*: {lista}.",
+            TipoAviso.RechazoAsignacion or TipoAviso.RechazoProyecto => $":no_entry: El líder rechazó la asignación de *{n}* propuestas: {lista}.",
             TipoAviso.Cierre => destinatario == TipoDestinatario.Autor
                 ? $":white_check_mark: *{n}* de tus propuestas quedaron cerradas."
                 : $":white_check_mark: Se cerraron *{n}* propuestas: {lista}.",

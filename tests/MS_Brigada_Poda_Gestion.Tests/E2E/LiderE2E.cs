@@ -240,4 +240,129 @@ public class LiderE2E : E2EBase
 
         (await Detalle(Elenco.Lider1, 150)).GetProperty("decisionBrigada").GetString().Should().Be("simplificar");
     }
+    [Caso("CP-LID-13", "La decisión del líder exige justificación y estimación de coste laboral; las ven la brigada y el líder, nunca revelan al autor")]
+    public async Task Lid13()
+    {
+        Respuesta(150, Elenco.Autor1, "Simplificar - Optimizar");
+        var cliente = Cliente(Elenco.Lider1);
+        string Ruta(long id) => $"/api/propuestas/{id}/decision-lider";
+
+        await Error(await cliente.PatchAsync(Ruta(150), Json(new { camino = "eliminar", cantidadPersonas = 2, horasMes = 3m })), HttpStatusCode.UnprocessableEntity, "JUSTIFICACION_REQUERIDA");
+        await Error(await cliente.PatchAsync(Ruta(150), Json(new { camino = "eliminar", justificacion = "corta", cantidadPersonas = 2, horasMes = 3m })), HttpStatusCode.UnprocessableEntity, "JUSTIFICACION_REQUERIDA");
+        await Error(await cliente.PatchAsync(Ruta(150), Json(new { camino = "eliminar", justificacion = "Una justificación suficiente." })), HttpStatusCode.UnprocessableEntity, "ESTIMACION_REQUERIDA");
+        await Error(await cliente.PatchAsync(Ruta(150), Json(new { camino = "eliminar", justificacion = "Una justificación suficiente.", cantidadPersonas = 0, horasMes = 3m })), HttpStatusCode.UnprocessableEntity, "ESTIMACION_REQUERIDA");
+        FichasCreadas().Should().Be(0, "una decisión inválida no crea la ficha");
+
+        var detalle = await Exito(await cliente.PatchAsync(Ruta(150),
+            Json(new { camino = "mantener", justificacion = "Se hace una vez al mes y es necesaria.", cantidadPersonas = 4, horasMes = 2.5m })));
+
+        foreach (var vista in new[] { detalle, await Detalle(Elenco.Brigada1, 150) })
+        {
+            vista.GetProperty("justificacionLider").GetString().Should().Be("Se hace una vez al mes y es necesaria.");
+            vista.GetProperty("estimacionLider").GetProperty("personas").GetInt32().Should().Be(4);
+            vista.GetProperty("estimacionLider").GetProperty("horasMes").GetDecimal().Should().Be(2.5m);
+        }
+
+        var fila = Item(await Lista(Elenco.Lider1, "alcance=lider"), 150);
+        fila.GetProperty("estimacionLider").GetProperty("personas").GetInt32().Should().Be(4);
+        Item(await Lista(Elenco.Brigada1, "alcance=backlog"), 150).GetProperty("estimacionLider").GetProperty("horasMes").GetDecimal().Should().Be(2.5m);
+        var evento = (await Eventos(Elenco.Lider1, 150, "decision_lider")).Single();
+        Datos(evento)!.Value.GetProperty("justificacion").GetString().Should().Contain("una vez al mes");
+        TodoElSlack().Should().NotContain(Elenco.NombreAutor1);
+    }
+
+    [Caso("CP-LID-14", "Rechazar asignación (jerarquía): el líder elige a otro de la lista; el anterior deja de verla, el nuevo la ve y recibe el aviso")]
+    public async Task Lid14()
+    {
+        Respuesta(150, Elenco.Autor1, "Simplificar - Optimizar");
+        await Exito(await DecidirLider(Elenco.Lider1, 150, "mantener"));
+        Slack.Limpiar();
+
+        await Error(await RechazarAsignacion(Elenco.Lider1, 150, "corta", Elenco.Lider3), HttpStatusCode.UnprocessableEntity, "JUSTIFICACION_REQUERIDA");
+        await Error(await RechazarAsignacion(Elenco.Lider1, 150), HttpStatusCode.BadRequest, "VALIDATION_ERROR");
+        await Error(await RechazarAsignacion(Elenco.Lider1, 150, nuevoLider: Elenco.Autor2), HttpStatusCode.UnprocessableEntity, "LIDER_INVALIDO");
+        await Error(await RechazarAsignacion(Elenco.Lider1, 150, nuevoLider: Elenco.Lider1), HttpStatusCode.UnprocessableEntity, "LIDER_INVALIDO");
+        (await RechazarAsignacion(Elenco.Lider2, 150, nuevoLider: Elenco.Lider3)).StatusCode.Should().Be(HttpStatusCode.Forbidden, "no es el líder");
+        (await RechazarAsignacion(Elenco.Brigada1, 150, nuevoLider: Elenco.Lider3)).StatusCode.Should().Be(HttpStatusCode.Forbidden, "la brigada reasigna con «líder», no rechaza");
+
+        var respuesta = await Exito(await RechazarAsignacion(Elenco.Lider1, 150, "Esto lo lleva Logística, no Producción.", Elenco.Lider3));
+
+        respuesta.GetProperty("rechazada").GetBoolean().Should().BeTrue();
+        (await Cliente(Elenco.Lider1).GetAsync("/api/propuestas/150")).StatusCode.Should().Be(HttpStatusCode.NotFound, "quien rechazó deja de verla");
+        Ids(await Lista(Elenco.Lider1, "alcance=lider")).Should().BeEmpty();
+        Ids(await Lista(Elenco.Lider3, "alcance=lider")).Should().Equal(150);
+
+        var detalle = await Detalle(Elenco.Brigada1, 150);
+        detalle.GetProperty("lider").GetProperty("documento").GetString().Should().Be(Elenco.Lider3);
+        detalle.GetProperty("lider").GetProperty("origen").GetString().Should().Be("rechazo");
+        detalle.GetProperty("decisionLider").ValueKind.Should().Be(JsonValueKind.Null, "se descartó la decisión del líder anterior");
+        detalle.GetProperty("estimacionLider").ValueKind.Should().Be(JsonValueKind.Null);
+        detalle.GetProperty("justificacionLider").ValueKind.Should().Be(JsonValueKind.Null);
+
+        (await TiposDeEventos(Elenco.Brigada1, 150)).Should().Contain(new[] { "asignacion_rechazada", "decision_lider_descartada" });
+        (await TiposDeEventos(Elenco.Lider3, 150)).Should().NotContain("asignacion_rechazada", "la justificación es para la brigada");
+        SlackPara(CorreoLider3).Should().HaveCount(1);
+        SlackPara(CorreoLider3)[0].Texto.Should().Contain("líder").And.NotContain("Logística", "el nuevo líder no recibe la justificación");
+        SlackPara(CorreoLider1).Should().BeEmpty("a quien rechazó no se le avisa");
+    }
+
+    [Caso("CP-LID-15", "Rechazar asignación (proyecto): la propuesta vuelve a la brigada sin líder ni proyecto, no se re-deriva, se avisa a toda la brigada y se resuelve asignando un líder")]
+    public async Task Lid15()
+    {
+        Respuesta(150, Elenco.Autor1, "Simplificar - Optimizar");
+        var proyecto = await CrearProyecto("Macro Ahorro", "organizacional", Elenco.Lider3);
+        await Exito(await AsignarProyecto(Elenco.Brigada1, 150, proyecto));
+        (await Detalle(Elenco.Brigada1, 150)).GetProperty("lider").GetProperty("origen").GetString().Should().Be("proyecto");
+        Slack.Limpiar();
+
+        // El líder del proyecto puede rechazar; el de la propuesta anterior (Lider1) ya no es su líder.
+        await Error(await RechazarAsignacion(Elenco.Lider1, 150, nuevoLider: Elenco.Lider2), HttpStatusCode.Forbidden, "FORBIDDEN");
+        var respuesta = await Exito(await RechazarAsignacion(Elenco.Lider3, 150, "Este proceso no pertenece al proyecto."));
+        respuesta.GetProperty("rechazada").GetBoolean().Should().BeTrue();
+
+        var detalle = await Detalle(Elenco.Brigada1, 150);
+        detalle.GetProperty("lider").ValueKind.Should().Be(JsonValueKind.Null, "queda sin líder");
+        detalle.GetProperty("liderNoDisponible").GetBoolean().Should().BeFalse();
+        detalle.GetProperty("proyecto").ValueKind.Should().Be(JsonValueKind.Null, "se desasoció el proyecto");
+        Ids(await Lista(Elenco.Lider1, "alcance=lider")).Should().BeEmpty("el jefe del autor no la recibe por jerarquía: vuelve a la brigada");
+        Ids(await Lista(Elenco.Lider3, "alcance=lider")).Should().BeEmpty();
+        (await TiposDeEventos(Elenco.Brigada1, 150)).Should().EndWith(new[] { "asignacion_rechazada", "proyecto_desasociado" });
+        (await Cliente(Elenco.Lider1).GetAsync("/api/propuestas/150/eventos")).StatusCode.Should().Be(HttpStatusCode.NotFound, "ya no es su propuesta");
+
+        // Sin responsable: lo reciben todos los miembros de la brigada, con la justificación; nadie más.
+        foreach (var correo in new[] { CorreoBrigada1, CorreoBrigada2, CorreoBrigada3 })
+        {
+            SlackPara(correo).Should().ContainSingle().Which.Texto
+                .Should().Contain("rechazó la asignación").And.Contain("Macro Ahorro").And.Contain("Este proceso no pertenece al proyecto.");
+        }
+
+        SlackPara(CorreoLider1).Should().BeEmpty();
+        SlackPara(CorreoAutor1).Should().BeEmpty();
+        TodoElSlack().Should().NotContain(Elenco.NombreAutor1);
+
+        // Otra actualización de gestión no vuelve a derivar al jefe del autor.
+        await Exito(await DecidirBrigada(Elenco.Brigada1, 150, "eliminar"));
+        (await Detalle(Elenco.Brigada1, 150)).GetProperty("lider").ValueKind.Should().Be(JsonValueKind.Null);
+
+        // La brigada la resuelve asignando un líder: vuelve a fluir.
+        var resuelta = await Exito(await AsignarLider(Elenco.Brigada1, 150, Elenco.Lider1));
+        resuelta.GetProperty("lider").GetProperty("documento").GetString().Should().Be(Elenco.Lider1);
+        Ids(await Lista(Elenco.Lider1, "alcance=lider")).Should().Equal(150);
+    }
+
+    [Caso("CP-LID-16", "Rechazar asignación (proyecto) con responsable: el aviso va solo al responsable")]
+    public async Task Lid16()
+    {
+        Respuesta(150, Elenco.Autor1);
+        var proyecto = await CrearProyecto("Macro Ahorro", "organizacional", Elenco.Lider3);
+        await Exito(await AsignarResponsable(Elenco.Brigada1, 150, Elenco.Brigada2));
+        await Exito(await AsignarProyecto(Elenco.Brigada1, 150, proyecto));
+        Slack.Limpiar();
+
+        await Exito(await RechazarAsignacion(Elenco.Lider3, 150, "No es de este proyecto, revisen otro."));
+
+        SlackPara(CorreoBrigada2).Should().ContainSingle().Which.Texto.Should().Contain("No es de este proyecto");
+        SlackPara(CorreoBrigada1).Should().BeEmpty();
+        SlackPara(CorreoBrigada3).Should().BeEmpty();
+    }
 }

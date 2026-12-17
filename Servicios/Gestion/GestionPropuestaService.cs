@@ -106,38 +106,247 @@ public class GestionPropuestaService
     }
 
     /// <summary>
-    /// Registra o cambia la decisión del líder. Solo el líder de la propuesta, guardado o derivado por
-    /// jerarquía; sobre una propuesta sin ficha, esta primera acción la crea con ese líder (§3.3).
+    /// Registra o cambia la decisión del líder. Solo el líder de la propuesta, guardado o derivado por jerarquía; sobre una
+    /// propuesta sin ficha, esta primera acción la crea con ese líder (§3.3). Tanda 4: la <b>justificación</b> (R-DEC-11) y la
+    /// <b>estimación de coste laboral</b> (R-DEC-12, personas y horas/mes por persona) son obligatorias con cualquier decisión.
     /// </summary>
-    public Task RegistrarDecisionLiderAsync(long id, string camino, CancellationToken ct = default)
+    public Task RegistrarDecisionLiderAsync(
+        long id, string camino, string? justificacion, int? personas, decimal? horasMes, CancellationToken ct = default)
     {
         ValidarDecision(camino);
+        var texto = ValidarJustificacion(justificacion);
+        if (!ReglasCierre.ImpactoValido(personas, horasMes))
+        {
+            throw new ErrorNegocioException(
+                "ESTIMACION_REQUERIDA",
+                "Indique la estimación de coste laboral: personas afectadas (un entero mayor que 0) y horas al mes por persona (mayor que 0).",
+                422,
+                new[] { new Dtos.Comunes.ErrorCampo { Field = "estimacion", Message = "Personas y horas/mes son obligatorias y mayores que 0." } });
+        }
+
         return EjecutarAsync(async (op, avisos) =>
         {
             var ctx = await CargarContextoAsync(id, ct);
-            var lider = await ResolverLiderAsync(ctx, ct);
-
-            if (lider.NoDisponible)
-            {
-                throw FuenteNoDisponible("la estructura organizacional");
-            }
-
-            if (!lider.TieneLider || lider.Documento != _usuario.Documento)
-            {
-                throw new ErrorNegocioException("FORBIDDEN", "Solo el líder de la propuesta puede registrar esta decisión.", 403);
-            }
+            var lider = await ExigirLiderAsync(ctx, ct);
 
             var ficha = await AsegurarFichaAsync(ctx, op, avisos, new OpcionesFicha { LiderPrefijado = lider }, ct);
             ExigirSinDecisionFinal(ficha, soloFinal: true);
 
             var anterior = CodigoDe(ficha.PreCamCaminoLider);
+            var datos = new Dictionary<string, object?>
+            {
+                ["justificacion"] = texto,
+                ["personas"] = personas,
+                ["horasMes"] = horasMes,
+                ["personasAnterior"] = ficha.PreCantidadPersonasEstimacion,
+                ["horasMesAnterior"] = ficha.PreValorHorasMesEstimacion
+            };
+
             ficha.PreCamCaminoLider = await ObtenerCaminoAsync(camino, ct);
             ficha.PreFechaDecisionLider = Ahora();
+            ficha.PreJustificacionLider = texto;
+            ficha.PreCantidadPersonasEstimacion = personas;
+            ficha.PreValorHorasMesEstimacion = horasMes;
+            ficha.PreFechaEstimacion = Ahora();
 
             await AplicarMotorAsync(
                 ctx, ficha, op, avisos, TipoEventoPropuesta.DecisionLider,
-                $"El líder decidió «{camino}».", anterior, camino, ct);
+                $"El líder decidió «{camino}».", anterior, camino, ct, datos);
         }, ct);
+    }
+
+    /// <summary>El líder (guardado o derivado) de la propuesta; <c>403</c> si el usuario no lo es, <c>503</c> si la estructura no responde.</summary>
+    private async Task<LiderEfectivo> ExigirLiderAsync(ContextoGestion ctx, CancellationToken ct)
+    {
+        var lider = await ResolverLiderAsync(ctx, ct);
+        if (lider.NoDisponible)
+        {
+            throw FuenteNoDisponible("la estructura organizacional");
+        }
+
+        if (!lider.TieneLider || lider.Documento != _usuario.Documento)
+        {
+            throw new ErrorNegocioException("FORBIDDEN", "Solo el líder de la propuesta puede registrar esta decisión.", 403);
+        }
+
+        return lider;
+    }
+
+    private const int JustificacionMinima = 10;
+    private const int JustificacionMaxima = 2000;
+
+    /// <summary>R-DEC-11: texto de 10 a 2 000 caracteres (sin contar los espacios de los extremos).</summary>
+    private static string ValidarJustificacion(string? justificacion)
+    {
+        var texto = justificacion?.Trim() ?? string.Empty;
+        if (texto.Length < JustificacionMinima || texto.Length > JustificacionMaxima)
+        {
+            var mensaje = $"La justificación es obligatoria: de {JustificacionMinima} a {JustificacionMaxima} caracteres.";
+            throw new ErrorNegocioException(
+                "JUSTIFICACION_REQUERIDA", mensaje, 422,
+                new[] { new Dtos.Comunes.ErrorCampo { Field = "justificacion", Message = mensaje } });
+        }
+
+        return texto;
+    }
+
+    // ======================================================================================
+    // Rechazar la asignación como líder (tanda 4, R-DEC-13 y R-DEC-14)
+    // ======================================================================================
+
+    /// <summary>
+    /// El líder rechaza la asignación. Si llegó por jerarquía o lo asignó la brigada (R-DEC-13) elige a un nuevo líder de la lista; si llegó por un
+    /// proyecto (R-DEC-14) la propuesta vuelve a la brigada: sin proyecto, sin líder y con la marca «asignación rechazada». Siempre con
+    /// justificación, y solo mientras no haya decisión final.
+    /// </summary>
+    public Task RechazarAsignacionAsync(long id, string? justificacion, string? documentoNuevoLider, CancellationToken ct = default)
+    {
+        var texto = ValidarJustificacion(justificacion);
+        return EjecutarAsync(async (op, avisos) =>
+        {
+            var ctx = await CargarContextoAsync(id, ct);
+            var lider = await ExigirLiderAsync(ctx, ct);
+            var porProyecto = ctx.Ficha?.PreOrigenLider == OrigenLider.Proyecto && !string.IsNullOrWhiteSpace(ctx.Ficha.PreIdDocumentoLider);
+
+            PersonaActiva? nuevo = null;
+            if (!porProyecto)
+            {
+                if (string.IsNullOrWhiteSpace(documentoNuevoLider))
+                {
+                    throw ValidacionInvalida("documentoNuevoLider", "Elija al nuevo líder de la propuesta.");
+                }
+
+                nuevo = await ObtenerLiderValidoAsync(documentoNuevoLider, ctx, ct);
+                if (nuevo.Documento == lider.Documento)
+                {
+                    throw new ErrorNegocioException(
+                        "LIDER_INVALIDO", "Elija a una persona distinta de usted como nuevo líder.", 422);
+                }
+            }
+
+            // El líder derivado por jerarquía aún no tiene ficha: se crea con él antes de rechazar. A quien rechaza no se le avisa «eres el líder».
+            var avisosFicha = new List<AvisoPropuesta>();
+            var ficha = await AsegurarFichaAsync(ctx, op, avisosFicha, new OpcionesFicha { LiderPrefijado = lider }, ct);
+            avisos.AddRange(avisosFicha.Where(a => a.Tipo != TipoAviso.LiderAsignado));
+            ExigirSinDecisionFinal(ficha, soloFinal: true);
+
+            if (porProyecto)
+            {
+                await RechazarPorProyectoAsync(ctx, ficha, lider, texto, op, avisos, ct);
+            }
+            else
+            {
+                await RechazarConReasignacionAsync(ctx, ficha, lider, nuevo!, texto, op, avisos, ct);
+            }
+        }, ct);
+    }
+
+    /// <summary>R-DEC-13: el líder elige a otro; el nuevo líder queda con origen <c>rechazo</c> y se descarta lo que había decidido el anterior.</summary>
+    private async Task RechazarConReasignacionAsync(
+        ContextoGestion ctx, Propuesta ficha, LiderEfectivo lider, PersonaActiva nuevo, string justificacion,
+        Guid op, List<AvisoPropuesta> avisos, CancellationToken ct)
+    {
+        var estadoAnterior = ficha.PreEstadoPropuesta;
+        await _eventos.RegistrarAsync(new RegistroEvento(
+            ficha, TipoEventoPropuesta.AsignacionRechazada, "El líder rechazó la asignación de la propuesta.",
+            estadoAnterior, estadoAnterior,
+            new { origen = ficha.PreOrigenLider, liderAnterior = lider.Documento, liderNuevo = nuevo.Documento, justificacion },
+            op), ct);
+
+        await CambiarLiderAsync(ctx, ficha, nuevo, OrigenLider.Rechazo, null, op, avisos, ct);
+
+        avisos.Add(ConstruirAviso(TipoAviso.RechazoAsignacion, ctx, ficha, op, null, null, false) with
+        {
+            Justificacion = justificacion,
+            NombreLiderNuevo = nuevo.Nombre
+        });
+    }
+
+    /// <summary>R-DEC-14: la propuesta vuelve a la brigada. Sin proyecto, sin líder y con la marca; el estado se recalcula con «líder sin decidir».</summary>
+    private async Task RechazarPorProyectoAsync(
+        ContextoGestion ctx, Propuesta ficha, LiderEfectivo lider, string justificacion,
+        Guid op, List<AvisoPropuesta> avisos, CancellationToken ct)
+    {
+        var estadoAnterior = ficha.PreEstadoPropuesta;
+        var relacion = await _db.PropuestaProyecto
+            .Include(x => x.PprPryProyecto).ThenInclude(p => p!.PryTipTipoProyecto)
+            .FirstOrDefaultAsync(x => x.PprPrePropuestaId == ficha.PreIdPropuesta && x.PprEstado, ct);
+        var proyecto = relacion?.PprPryProyecto;
+
+        var resultado = MotorDecision.Evaluar(ctx.Contenido.DecisionUsuario, CodigoDe(ficha.PreCamCaminoBrigada), null);
+        await _eventos.RegistrarAsync(new RegistroEvento(
+            ficha, TipoEventoPropuesta.AsignacionRechazada, "El líder del proyecto rechazó la asignación: la propuesta vuelve a la brigada.",
+            estadoAnterior, resultado.Estado,
+            new
+            {
+                origen = OrigenLider.Proyecto,
+                liderAnterior = lider.Documento,
+                liderNuevo = (string?)null,
+                idProyecto = proyecto?.PryIdProyecto,
+                proyecto = proyecto?.PryProyecto,
+                justificacion
+            },
+            op), ct);
+
+        if (ficha.PreCamCaminoLider is not null || ficha.PreCamIdCaminoLider is not null)
+        {
+            await _eventos.RegistrarAsync(new RegistroEvento(
+                ficha, TipoEventoPropuesta.DecisionLiderDescartada,
+                "Se descartó la decisión del líder al devolver la propuesta a la brigada.",
+                estadoAnterior, estadoAnterior,
+                new { liderAnterior = lider.Documento, decisionDescartada = CodigoDe(ficha.PreCamCaminoLider) }, op, Sistema: true), ct);
+        }
+
+        if (relacion is not null)
+        {
+            relacion.PprEstado = false;
+            relacion.PprUsuarioModificacion = NuloSiVacio(_usuario.Documento) ?? "sistema";
+            relacion.PprFechaModificacion = Ahora();
+            await _eventos.RegistrarAsync(new RegistroEvento(
+                ficha, TipoEventoPropuesta.ProyectoDesasociado, $"Proyecto desasociado: {proyecto!.PryProyecto}.",
+                estadoAnterior, resultado.Estado,
+                new
+                {
+                    idProyecto = proyecto.PryIdProyecto,
+                    proyecto = proyecto.PryProyecto,
+                    tipoProyecto = proyecto.PryTipTipoProyecto?.TipTipoProyecto,
+                    cambioLider = false,
+                    motivo = "rechazo_lider"
+                },
+                op), ct);
+        }
+
+        LimpiarDecisionDelLider(ficha);
+        ficha.PreIdDocumentoLider = null;
+        ficha.PreNombreLider = null;
+        ficha.PreOrigenLider = null;
+        ficha.PreRechazoPendiente = true;
+        ficha.PreEstadoPropuesta = resultado.Estado;
+        ficha.PreConfirmacionPendiente = resultado.ConfirmacionPendiente;
+        Auditar(ficha);
+
+        // El responsable; si la propuesta no lo tiene, toda la brigada: alguien tiene que reasignarla.
+        IReadOnlyList<string> brigada = string.IsNullOrWhiteSpace(ficha.PreDocumentoResponsable)
+            ? (await _brigada.ObtenerAsync(ct)).Select(m => m.Documento).ToList()
+            : Array.Empty<string>();
+        avisos.Add(ConstruirAviso(TipoAviso.RechazoProyecto, ctx, ficha, op, null, null, false) with
+        {
+            Justificacion = justificacion,
+            NombreProyecto = proyecto?.PryProyecto,
+            DocumentosBrigada = brigada
+        });
+    }
+
+    /// <summary>Descarta la decisión del líder con su justificación y su estimación (se cambia o se rechaza al líder).</summary>
+    private static void LimpiarDecisionDelLider(Propuesta ficha)
+    {
+        ficha.PreCamCaminoLider = null;
+        ficha.PreCamIdCaminoLider = null;
+        ficha.PreFechaDecisionLider = null;
+        ficha.PreJustificacionLider = null;
+        ficha.PreCantidadPersonasEstimacion = null;
+        ficha.PreValorHorasMesEstimacion = null;
+        ficha.PreFechaEstimacion = null;
     }
 
     /// <summary>Confirmación de otro miembro de la brigada tras <c>aclarar_procedimiento</c> (R-DEC-05).</summary>
@@ -347,15 +556,16 @@ public class GestionPropuestaService
 
         if (ficha.PreCamCaminoLider is not null || ficha.PreCamIdCaminoLider is not null)
         {
-            ficha.PreCamCaminoLider = null;
-            ficha.PreCamIdCaminoLider = null;
-            ficha.PreFechaDecisionLider = null;
             await _eventos.RegistrarAsync(new RegistroEvento(
                 ficha, TipoEventoPropuesta.DecisionLiderDescartada,
                 "Se descartó la decisión del líder anterior al cambiar de líder.",
                 estadoAnterior, estadoAnterior,
                 new { liderAnterior, decisionDescartada }, op, Sistema: true), ct);
         }
+
+        // También se descartan la justificación y la estimación del líder anterior (R-DEC-13); asignar un líder apaga la marca de R-DEC-14.
+        LimpiarDecisionDelLider(ficha);
+        ficha.PreRechazoPendiente = false;
 
         ficha.PreIdDocumentoLider = persona.Documento;
         ficha.PreNombreLider = persona.Nombre;
@@ -635,7 +845,8 @@ public class GestionPropuestaService
         string descripcion,
         string? anterior,
         string nueva,
-        CancellationToken ct)
+        CancellationToken ct,
+        IDictionary<string, object?>? datosExtra = null)
     {
         var estadoAnterior = ficha.PreEstadoPropuesta;
         var usuario = ctx.Contenido.DecisionUsuario;
@@ -647,9 +858,19 @@ public class GestionPropuestaService
         ficha.PreConfirmacionPendiente = resultado.ConfirmacionPendiente;
         Auditar(ficha);
 
+        var datosDecision = new Dictionary<string, object?>
+        {
+            ["anterior"] = anterior,
+            ["nueva"] = nueva,
+            ["confirmacionPendiente"] = resultado.ConfirmacionPendiente
+        };
+        foreach (var (clave, valor) in datosExtra ?? new Dictionary<string, object?>())
+        {
+            datosDecision[clave] = valor;
+        }
+
         await _eventos.RegistrarAsync(new RegistroEvento(
-            ficha, tipoEventoDecision, descripcion, estadoAnterior, resultado.Estado,
-            new { anterior, nueva, confirmacionPendiente = resultado.ConfirmacionPendiente }, op), ct);
+            ficha, tipoEventoDecision, descripcion, estadoAnterior, resultado.Estado, datosDecision, op), ct);
 
         if (!resultado.TieneDecisionFinal)
         {
@@ -778,7 +999,8 @@ public class GestionPropuestaService
             ctx.Ficha?.PreIdDocumentoLider,
             ctx.Ficha?.PreNombreLider,
             ctx.Ficha?.PreOrigenLider,
-            ct);
+            ct,
+            ctx.Ficha?.PreRechazoPendiente == true);
 
     /// <summary>Ejecuta una operación: una sola transacción con cambios y eventos, y avisos después del commit.</summary>
     internal async Task EjecutarAsync(Func<Guid, List<AvisoPropuesta>, Task> operacion, CancellationToken ct)

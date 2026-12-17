@@ -31,7 +31,9 @@ public static class CatalogoEventos
         new DefinicionEvento(TipoEventoPropuesta.SeguimientoRealizado, "Seguimiento realizado", "Se marcó un seguimiento como realizado.", false),
         new DefinicionEvento(TipoEventoPropuesta.SeguimientoCancelado, "Seguimiento cancelado", "Se canceló un seguimiento.", false),
         new DefinicionEvento(TipoEventoPropuesta.NotificacionSlack, "Aviso por Slack", "Resultado del envío de un aviso por Slack.", false),
-        new DefinicionEvento(TipoEventoPropuesta.PasadaASeguimiento, "Pasada a seguimiento", "La brigada pasó la propuesta a seguimiento.", true)
+        new DefinicionEvento(TipoEventoPropuesta.PasadaASeguimiento, "Pasada a seguimiento", "La brigada pasó la propuesta a seguimiento.", true),
+        // La justificación del rechazo es para la brigada: el líder (el siguiente) no la ve.
+        new DefinicionEvento(TipoEventoPropuesta.AsignacionRechazada, "Asignación rechazada", "El líder rechazó la asignación de la propuesta.", false)
     };
 
     /// <summary>
