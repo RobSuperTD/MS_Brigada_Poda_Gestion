@@ -48,7 +48,10 @@ internal sealed class SnowflakeFalso : ISnowflakeClient
         return fila;
     }
 
-    public static FilaSnowflake Respuesta(long id) => Fila(
+    public static FilaSnowflake Respuesta(long id) => Respuesta(id.ToString());
+
+    /// <summary>RES_ID_RESPUESTA es VARCHAR: llega como texto («13», «EI-114»), o <c>null</c>.</summary>
+    public static FilaSnowflake Respuesta(string? id) => Fila(
         ("RES_ID_RESPUESTA", id), ("RES_FECHA_INICIO", new DateTime(2026, 11, 1)), ("RES_FECHA_FINALIZACION", new DateTime(2026, 11, 1)),
         ("RES_COLABORADOR", "Persona"), ("RES_ID_COLABORADOR", "1000000001"), ("RES_ACTIVIDAD", $"Actividad {id}"),
         ("RES_TIPO_SITUACION", null), ("RES_DESCRIPCION_SITUACION", null), ("RES_FRECUENCIA", "Cada mes"),
@@ -83,7 +86,7 @@ public class RepositorioFormularioTests
 
         instantanea.Respuestas.Should().HaveCount(2);
         instantanea.Desactualizada.Should().BeFalse();
-        var primera = instantanea.PorId[1];
+        var primera = instantanea.PorId["1"];
         primera.Frecuencia.Should().Be("Cada mes");
         primera.VecesMes.Should().Be(2m);
         primera.Personas.Should().Be(1m, "un NUMBER entero también se convierte a decimal");
@@ -93,13 +96,47 @@ public class RepositorioFormularioTests
     }
 
     [Fact]
+    public async Task IdsDeTexto_SeLeenTalCual_YSeOrdenanDeFormaNatural()
+    {
+        _cliente.Filas = () => new[]
+        {
+            SnowflakeFalso.Respuesta("NO-246"), SnowflakeFalso.Respuesta("100"), SnowflakeFalso.Respuesta("EI-114"),
+            SnowflakeFalso.Respuesta(" 13 "), SnowflakeFalso.Respuesta("EI-9")
+        };
+
+        var instantanea = await _repositorio.ObtenerTodasAsync();
+
+        // Los numéricos primero y por valor (13 antes que 100); luego los de prefijo, por prefijo y número.
+        instantanea.Respuestas.Select(r => r.Id).Should().Equal("13", "100", "EI-9", "EI-114", "NO-246");
+        (await _repositorio.ObtenerPorIdAsync("EI-114"))!.Actividad.Should().Be("Actividad EI-114");
+        (await _repositorio.ObtenerPorIdAsync("  13 "))!.Id.Should().Be("13", "se normalizan los espacios");
+        (await _repositorio.ObtenerPorIdAsync("ei-114")).Should().BeNull("el ID se compara tal cual, con mayúsculas");
+        (await _repositorio.ObtenerPorIdAsync("999")).Should().BeNull();
+        (await _repositorio.ObtenerPorIdAsync("  ")).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task UnaFilaSinId_OConIdRepetido_SeOmite_YElResto_SeLee()
+    {
+        _cliente.Filas = () => new[]
+        {
+            SnowflakeFalso.Respuesta("1"), SnowflakeFalso.Respuesta((string?)null), SnowflakeFalso.Respuesta("  "),
+            SnowflakeFalso.Respuesta("1"), SnowflakeFalso.Respuesta("EI-2")
+        };
+
+        var instantanea = await _repositorio.ObtenerTodasAsync();
+
+        instantanea.Respuestas.Select(r => r.Id).Should().Equal("1", "EI-2");
+    }
+
+    [Fact]
     public async Task DentroDeLaVigencia_NoConsultaSnowflake()
     {
         await _repositorio.ObtenerTodasAsync();
         _reloj.Avanzar(TimeSpan.FromMinutes(4));
 
         await _repositorio.ObtenerTodasAsync();
-        await _repositorio.ObtenerPorIdAsync(1);
+        await _repositorio.ObtenerPorIdAsync("1");
 
         _cliente.Firmas.Should().Be(1);
         _cliente.Lecturas.Should().Be(1);
@@ -201,8 +238,8 @@ public class RepositorioFormularioTests
     [Fact]
     public async Task ObtenerPorId_DevuelveLaRespuesta_ONuloSiNoExiste()
     {
-        (await _repositorio.ObtenerPorIdAsync(2))!.Actividad.Should().Be("Actividad 2");
-        (await _repositorio.ObtenerPorIdAsync(99)).Should().BeNull();
+        (await _repositorio.ObtenerPorIdAsync("2"))!.Actividad.Should().Be("Actividad 2");
+        (await _repositorio.ObtenerPorIdAsync("99")).Should().BeNull();
     }
 
     [Theory]

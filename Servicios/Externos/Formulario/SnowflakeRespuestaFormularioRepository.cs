@@ -97,10 +97,16 @@ public sealed class SnowflakeRespuestaFormularioRepository : IRespuestaFormulari
         }
     }
 
-    public async Task<RespuestaFormulario?> ObtenerPorIdAsync(long id, CancellationToken cancellationToken = default)
+    public async Task<RespuestaFormulario?> ObtenerPorIdAsync(string id, CancellationToken cancellationToken = default)
     {
+        var clave = IdRespuesta.Normalizar(id);
+        if (clave is null)
+        {
+            return null;
+        }
+
         var instantanea = await ObtenerTodasAsync(cancellationToken);
-        return instantanea.PorId.TryGetValue(id, out var respuesta) ? respuesta : null;
+        return instantanea.PorId.TryGetValue(clave, out var respuesta) ? respuesta : null;
     }
 
     public InstantaneaRespuestas? UltimaLectura => _estado?.Instantanea;
@@ -137,8 +143,9 @@ public sealed class SnowflakeRespuestaFormularioRepository : IRespuestaFormulari
             return igual.Instantanea;
         }
 
+        // Sin ORDER BY: RES_ID_RESPUESTA es texto y ordenaría «100» antes que «13». El orden natural se aplica abajo.
         var filas = await _cliente.ConsultarAsync(
-            $"SELECT {string.Join(", ", Columnas)} FROM {tabla} ORDER BY RES_ID_RESPUESTA", cancellationToken);
+            $"SELECT {string.Join(", ", Columnas)} FROM {tabla}", cancellationToken);
 
         // Lectura vacía mientras el caché tenía datos: el ETL externo está regenerando la tabla (§3.2).
         if (filas.Count == 0 && anterior is not null && anterior.Instantanea.Respuestas.Count > 0)
@@ -150,7 +157,7 @@ public sealed class SnowflakeRespuestaFormularioRepository : IRespuestaFormulari
             return conservado.Instantanea;
         }
 
-        var respuestas = filas.Select(Mapear).ToList();
+        var respuestas = MapearTodas(filas);
         var nueva = new Estado(new InstantaneaRespuestas(respuestas, ahora, false), firma, ahora + vigencia);
         _estado = nueva;
         return nueva.Instantanea;
@@ -163,9 +170,49 @@ public sealed class SnowflakeRespuestaFormularioRepository : IRespuestaFormulari
             ? string.Empty
             : $"{fila.GetValueOrDefault("N")}|{fila.GetValueOrDefault("HASH")}|{fila.GetValueOrDefault("INSERCION")}";
 
+    /// <summary>
+    /// Mapea las filas y las deja en orden natural por ID. Una fila sin ID no se puede gestionar (no tiene llave): se omite con aviso.
+    /// Un ID repetido tampoco es admisible: se conserva la primera y se avisa.
+    /// </summary>
+    private List<RespuestaFormulario> MapearTodas(IReadOnlyList<FilaSnowflake> filas)
+    {
+        var respuestas = new List<RespuestaFormulario>(filas.Count);
+        var vistos = new HashSet<string>(IdRespuesta.Comparador);
+        var sinId = 0;
+        var repetidos = 0;
+
+        foreach (var fila in filas)
+        {
+            var respuesta = Mapear(fila);
+            if (respuesta.Id.Length == 0)
+            {
+                sinId++;
+                continue;
+            }
+
+            if (!vistos.Add(respuesta.Id))
+            {
+                repetidos++;
+                continue;
+            }
+
+            respuestas.Add(respuesta);
+        }
+
+        if (sinId > 0 || repetidos > 0)
+        {
+            _log.LogWarning(
+                "Filas omitidas de la tabla de respuestas: {SinId} sin RES_ID_RESPUESTA y {Repetidas} con ID repetido.",
+                sinId, repetidos);
+        }
+
+        respuestas.Sort((a, b) => IdRespuesta.OrdenNatural.Compare(a.Id, b.Id));
+        return respuestas;
+    }
+
     private static RespuestaFormulario Mapear(FilaSnowflake f) => new()
     {
-        Id = Largo(f["RES_ID_RESPUESTA"]) ?? 0,
+        Id = IdRespuesta.Normalizar(Texto(f["RES_ID_RESPUESTA"])) ?? string.Empty,
         FechaInicio = Fecha(f["RES_FECHA_INICIO"]),
         FechaFinalizacion = Fecha(f["RES_FECHA_FINALIZACION"]),
         Colaborador = Texto(f["RES_COLABORADOR"]),
@@ -189,13 +236,6 @@ public sealed class SnowflakeRespuestaFormularioRepository : IRespuestaFormulari
     };
 
     private static string? Texto(object? valor) => valor?.ToString();
-
-    private static long? Largo(object? valor) => valor switch
-    {
-        null => null,
-        long l => l,
-        _ => Convert.ToInt64(valor, CultureInfo.InvariantCulture)
-    };
 
     private static decimal? Decimal(object? valor) => valor switch
     {

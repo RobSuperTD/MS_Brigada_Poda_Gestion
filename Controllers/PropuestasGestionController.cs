@@ -53,7 +53,7 @@ public class PropuestasGestionController : ControllerBase
             $"El alcance «{alcance}» solo existe en el modo «formulario dentro de la app». Use backlog o lider.", 400);
 
     /// <summary>Detalle refrescado después de una operación, con la vista que le corresponde al usuario.</summary>
-    private async Task<ActionResult> DetalleAsync(long id, CancellationToken ct)
+    private async Task<ActionResult> DetalleAsync(string id, CancellationToken ct)
     {
         var esBrigada = await EsBrigadaAsync();
         if (!esBrigada && !await PuedeVerComoLiderAsync())
@@ -123,17 +123,17 @@ public class PropuestasGestionController : ControllerBase
     public async Task<ActionResult<OpcionesFiltroGestionResponse>> OpcionesFiltro(CancellationToken ct = default)
         => Ok(await _consulta.OpcionesFiltroAsync(ct));
 
-    [HttpGet("{id:long}")]
+    [HttpGet("{id}")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize]
-    public Task<ActionResult> Obtener(long id, CancellationToken ct = default) => DetalleAsync(id, ct);
+    public Task<ActionResult> Obtener(string id, CancellationToken ct = default) => DetalleAsync(id, ct);
 
     /// <summary>Línea de tiempo de la propuesta (R-EVT), filtrada por rol en el backend.</summary>
-    [HttpGet("{id:long}/eventos")]
+    [HttpGet("{id}/eventos")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize]
     public async Task<ActionResult<object>> Eventos(
-        long id,
+        string id,
         [FromQuery] DateTime? desde = null,
         [FromQuery] DateTime? hasta = null,
         [FromQuery] string[]? tipos = null,
@@ -151,20 +151,20 @@ public class PropuestasGestionController : ControllerBase
 
     // ---------------------------------------------------------------- decisiones
 
-    [HttpPatch("{id:long}/decision-brigada")]
+    [HttpPatch("{id}/decision-brigada")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionar)]
-    public async Task<ActionResult> DecisionBrigada(long id, [FromBody] DecisionGestionRequest solicitud, CancellationToken ct = default)
+    public async Task<ActionResult> DecisionBrigada(string id, [FromBody] DecisionGestionRequest solicitud, CancellationToken ct = default)
     {
         await _gestion.RegistrarDecisionBrigadaAsync(id, solicitud.Camino, ct);
         return await DetalleAsync(id, ct);
     }
 
     /// <summary>Decisión del líder: solo quien es líder de la propuesta (guardado o derivado); si no, <c>403</c>.</summary>
-    [HttpPatch("{id:long}/decision-lider")]
+    [HttpPatch("{id}/decision-lider")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionarLider)]
-    public async Task<ActionResult> DecisionLider(long id, [FromBody] DecisionLiderRequest solicitud, CancellationToken ct = default)
+    public async Task<ActionResult> DecisionLider(string id, [FromBody] DecisionLiderRequest solicitud, CancellationToken ct = default)
     {
         await _gestion.RegistrarDecisionLiderAsync(id, solicitud.Camino, solicitud.Justificacion, solicitud.CantidadPersonas, solicitud.HorasMes, ct);
         return await DetalleAsync(id, ct);
@@ -174,10 +174,10 @@ public class PropuestasGestionController : ControllerBase
     /// El líder rechaza la asignación (tanda 4, R-DEC-13 y R-DEC-14). Responde <c>{ rechazada: true }</c> y no el detalle: quien rechazó
     /// deja de ser el líder y ya no ve la propuesta.
     /// </summary>
-    [HttpPost("{id:long}/rechazar-asignacion")]
+    [HttpPost("{id}/rechazar-asignacion")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionarLider)]
-    public async Task<ActionResult> RechazarAsignacion(long id, [FromBody] RechazarAsignacionRequest solicitud, CancellationToken ct = default)
+    public async Task<ActionResult> RechazarAsignacion(string id, [FromBody] RechazarAsignacionRequest solicitud, CancellationToken ct = default)
     {
         await _gestion.RechazarAsignacionAsync(id, solicitud.Justificacion, solicitud.DocumentoNuevoLider, ct);
         return Ok(new { rechazada = true });
@@ -187,10 +187,10 @@ public class PropuestasGestionController : ControllerBase
     /// «Pasar a seguimiento» (tanda 4 §5.2): de <c>en_proceso</c> con decisión final a <c>en_seguimiento</c>, programando el seguimiento
     /// (la fecha del cuerpo es opcional y editable; si falta, la calcula el backend).
     /// </summary>
-    [HttpPost("{id:long}/pasar-seguimiento")]
+    [HttpPost("{id}/pasar-seguimiento")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionar)]
-    public async Task<ActionResult> PasarSeguimiento(long id, [FromBody] PasarSeguimientoRequest? solicitud, CancellationToken ct = default)
+    public async Task<ActionResult> PasarSeguimiento(string id, [FromBody] PasarSeguimientoRequest? solicitud, CancellationToken ct = default)
     {
         await _gestion.PasarASeguimientoAsync(id, solicitud?.FechaSeguimiento, ct);
         return await DetalleAsync(id, ct);
@@ -200,10 +200,10 @@ public class PropuestasGestionController : ControllerBase
     /// Impacto y cierre (tanda 4, R-IMP-01): registra personas y horas/mes por persona (obligatorias siempre) y cierra la propuesta en un solo
     /// paso, solo desde <c>en_seguimiento</c>. Cancela los seguimientos pendientes. <c>PATCH …/impacto</c> se retiró.
     /// </summary>
-    [HttpPost("{id:long}/cerrar")]
+    [HttpPost("{id}/cerrar")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionar)]
-    public async Task<ActionResult> Cerrar(long id, [FromBody] CerrarGestionRequest? solicitud, CancellationToken ct = default)
+    public async Task<ActionResult> Cerrar(string id, [FromBody] CerrarGestionRequest? solicitud, CancellationToken ct = default)
     {
         await _gestion.CerrarAsync(id, solicitud?.CantidadPersonas, solicitud?.HorasMes, ct);
         return await DetalleAsync(id, ct);
@@ -211,28 +211,28 @@ public class PropuestasGestionController : ControllerBase
 
     // ---------------------------------------------------------------- responsable, líder, clasificación
 
-    [HttpPatch("{id:long}/responsable")]
+    [HttpPatch("{id}/responsable")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionar)]
-    public async Task<ActionResult> Responsable(long id, [FromBody] PersonaGestionRequest solicitud, CancellationToken ct = default)
+    public async Task<ActionResult> Responsable(string id, [FromBody] PersonaGestionRequest solicitud, CancellationToken ct = default)
     {
         await _gestion.AsignarResponsableAsync(id, solicitud.Documento, ct);
         return await DetalleAsync(id, ct);
     }
 
-    [HttpPatch("{id:long}/lider")]
+    [HttpPatch("{id}/lider")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionar)]
-    public async Task<ActionResult> Lider(long id, [FromBody] PersonaGestionRequest solicitud, CancellationToken ct = default)
+    public async Task<ActionResult> Lider(string id, [FromBody] PersonaGestionRequest solicitud, CancellationToken ct = default)
     {
         await _gestion.AsignarLiderAsync(id, solicitud.Documento, ct);
         return await DetalleAsync(id, ct);
     }
 
-    [HttpPatch("{id:long}/clasificacion")]
+    [HttpPatch("{id}/clasificacion")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionar)]
-    public async Task<ActionResult> Clasificacion(long id, [FromBody] ClasificacionGestionRequest solicitud, CancellationToken ct = default)
+    public async Task<ActionResult> Clasificacion(string id, [FromBody] ClasificacionGestionRequest solicitud, CancellationToken ct = default)
     {
         // El camino decidido depende de su flag; el resto de la clasificación sigue habilitada.
         if (solicitud.CaminoDecididoId.HasValue)
@@ -248,19 +248,19 @@ public class PropuestasGestionController : ControllerBase
     /// Asigna el proyecto de la propuesta (uno solo; <c>null</c> lo quita). Un proyecto organizacional con líder
     /// cambia el líder (R-PRY-02).
     /// </summary>
-    [HttpPut("{id:long}/proyecto")]
+    [HttpPut("{id}/proyecto")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionar)]
-    public async Task<ActionResult> Proyecto(long id, [FromBody] ProyectoGestionRequest solicitud, CancellationToken ct = default)
+    public async Task<ActionResult> Proyecto(string id, [FromBody] ProyectoGestionRequest solicitud, CancellationToken ct = default)
     {
         await _asociacion.AsignarAsync(id, solicitud.IdProyecto, ct);
         return await DetalleAsync(id, ct);
     }
 
-    [HttpPost("{id:long}/comentarios")]
+    [HttpPost("{id}/comentarios")]
     [SoloSiFuncionalidad(Funcionalidad.FormularioPoda, habilitada: false)]
     [Authorize(Policy = Permisos.PropuestaGestionar)]
-    public async Task<ActionResult> Comentar(long id, [FromBody] ComentarioGestionRequest solicitud, CancellationToken ct = default)
+    public async Task<ActionResult> Comentar(string id, [FromBody] ComentarioGestionRequest solicitud, CancellationToken ct = default)
     {
         await _gestion.ComentarAsync(id, solicitud.Comentario, ct);
         return await DetalleAsync(id, ct);
@@ -277,7 +277,7 @@ public class PropuestasGestionController : ControllerBase
     [Authorize(Policy = Permisos.PropuestaGestionar)]
     public async Task<ActionResult<object>> EnBloque(string accion, [FromBody] AccionEnBloqueRequest solicitud, CancellationToken ct = default)
     {
-        Func<long, Task> operacion = accion.ToLowerInvariant() switch
+        Func<string, Task> operacion = accion.ToLowerInvariant() switch
         {
             "responsable" => id => _gestion.AsignarResponsableAsync(id, solicitud.Documento ?? string.Empty, ct),
             "decision-brigada" => id => _gestion.RegistrarDecisionBrigadaAsync(id, solicitud.Camino ?? string.Empty, ct),

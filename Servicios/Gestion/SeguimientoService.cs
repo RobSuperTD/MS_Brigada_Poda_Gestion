@@ -1,6 +1,7 @@
 using BrigadaDePoda.Api.Data;
 using BrigadaDePoda.Api.Domain.Entidades;
 using BrigadaDePoda.Api.Domain.Enumeraciones;
+using BrigadaDePoda.Api.Domain.Formulario;
 using BrigadaDePoda.Api.Domain.Servicios;
 using BrigadaDePoda.Api.Dtos.Gestion;
 using BrigadaDePoda.Api.Seguridad;
@@ -55,7 +56,7 @@ public class SeguimientoService
     /// <c>SeguimientosProyecto</c> encendido, también los de los proyectos de tipo brigada que lidera.
     /// </summary>
     public async Task<IReadOnlyList<SeguimientoResponse>> ListarAsync(
-        DateTime? desde, DateTime? hasta, long? idPropuesta, long? idProyecto, bool esBrigada, CancellationToken ct = default)
+        DateTime? desde, DateTime? hasta, string? idPropuesta, long? idProyecto, bool esBrigada, CancellationToken ct = default)
     {
         var consulta = Base().AsNoTracking().Where(s => s.SegEstado);
         var documento = _usuario.Documento;
@@ -83,9 +84,9 @@ public class SeguimientoService
             consulta = consulta.Where(s => s.SegFechaProgramada <= h);
         }
 
-        if (idPropuesta is not null)
+        if (IdRespuesta.Normalizar(idPropuesta) is { } idFiltro)
         {
-            consulta = consulta.Where(s => s.SegPrePropuesta!.PreIdRespuestaFormulario == idPropuesta);
+            consulta = consulta.Where(s => s.SegPrePropuesta!.PreIdRespuestaFormulario == idFiltro);
         }
 
         if (idProyecto is not null)
@@ -122,7 +123,7 @@ public class SeguimientoService
             ExigirBrigada(esBrigada);
             await _gestion.EjecutarAsync(async (op, avisos) =>
             {
-                var ctx = await _gestion.CargarContextoAsync(solicitud.IdPropuesta.Value, ct);
+                var ctx = await _gestion.CargarContextoAsync(solicitud.IdPropuesta, ct);
                 if (ctx.Ficha?.PreEstadoPropuesta == EstadoPropuesta.Cerrada)
                 {
                     throw new ErrorNegocioException("PROPUESTA_CERRADA", "La propuesta está cerrada: ya no admite seguimientos.", 409);

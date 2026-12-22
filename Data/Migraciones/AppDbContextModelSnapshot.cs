@@ -1295,8 +1295,9 @@ namespace BrigadaDePoda.Api.Data.Migraciones
                         .HasColumnType("character varying(20)")
                         .HasColumnName("pre_id_documento_lider");
 
-                    b.Property<long?>("PreIdRespuestaFormulario")
-                        .HasColumnType("bigint")
+                    b.Property<string>("PreIdRespuestaFormulario")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
                         .HasColumnName("pre_id_respuesta_formulario");
 
                     b.Property<string>("PreIdeaMejora")

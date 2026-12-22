@@ -11,10 +11,11 @@ public sealed record InstantaneaRespuestas(
     DateTime ActualizadoEnUtc,
     bool Desactualizada)
 {
-    private IReadOnlyDictionary<long, RespuestaFormulario>? _porId;
+    private IReadOnlyDictionary<string, RespuestaFormulario>? _porId;
 
-    public IReadOnlyDictionary<long, RespuestaFormulario> PorId
-        => _porId ??= Respuestas.GroupBy(r => r.Id).ToDictionary(g => g.Key, g => g.First());
+    public IReadOnlyDictionary<string, RespuestaFormulario> PorId
+        => _porId ??= Respuestas.GroupBy(r => r.Id, IdRespuesta.Comparador)
+            .ToDictionary(g => g.Key, g => g.First(), IdRespuesta.Comparador);
 }
 
 /// <summary>
@@ -28,8 +29,8 @@ public interface IRespuestaFormularioRepository
     /// </summary>
     Task<InstantaneaRespuestas> ObtenerTodasAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Una respuesta por su ID de Forms, o <c>null</c> si no existe.</summary>
-    Task<RespuestaFormulario?> ObtenerPorIdAsync(long id, CancellationToken cancellationToken = default);
+    /// <summary>Una respuesta por su ID (texto: «13», «EI-114»), o <c>null</c> si no existe.</summary>
+    Task<RespuestaFormulario?> ObtenerPorIdAsync(string id, CancellationToken cancellationToken = default);
 
     /// <summary>Invalida el caché: la próxima lectura vuelve a consultar la fuente.</summary>
     void Invalidar();

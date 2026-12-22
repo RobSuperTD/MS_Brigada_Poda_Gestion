@@ -99,7 +99,7 @@ public class ApiFactoryGestion : ApiFactorySinFuncionalidades
 internal static class RespuestasFalsasExtensiones
 {
     public static void Agregar(this RespuestasFalsas repositorio, long id, string autor, string camino)
-        => repositorio.Respuestas[id] = GestionHarness.Respuesta(id, autor, camino);
+        => repositorio.Respuestas[id.ToString()] = GestionHarness.Respuesta(id, autor, camino);
 }
 
 public class GestionEndpointTests : IAsyncLifetime
@@ -153,7 +153,7 @@ public class GestionEndpointTests : IAsyncLifetime
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
         var cuerpo = await Leer(respuesta);
         cuerpo.GetProperty("total").GetInt32().Should().Be(2);
-        var item = cuerpo.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetInt64() == 500);
+        var item = cuerpo.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetString() == "500");
         item.TryGetProperty("sinGestionar", out _).Should().BeFalse("«sin gestionar» no es un estado: el estado por defecto es «nueva»");
         item.GetProperty("estado").GetString().Should().Be("nueva");
         item.GetProperty("autor").GetProperty("documento").GetString().Should().Be("20000002");
@@ -286,7 +286,7 @@ public class GestionEndpointTests : IAsyncLifetime
     public async Task Bloque_AsignaResponsable_YReportaElResultadoDeCadaPropuesta()
     {
         var respuesta = await Cliente(Brigada).PostAsync(
-            "/api/propuestas/bulk/responsable", Json(new { ids = new[] { 500, 501, 999 }, documento = "700002" }));
+            "/api/propuestas/bulk/responsable", Json(new { ids = new[] { "500", "501", "999" }, documento = "700002" }));
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
         var resultados = (await Leer(respuesta)).GetProperty("resultados").EnumerateArray().ToList();
@@ -298,9 +298,43 @@ public class GestionEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UnIdDeTexto_ComoEI114_FuncionaDePuntaAPunta()
+    {
+        // El histórico trae IDs con prefijo («EI-114», «NO-246»): llave de la ficha, de la ruta y de las acciones en bloque.
+        _factory.Respuestas.Respuestas["EI-114"] = GestionHarness.Respuesta("EI-114", "20000002", "Simplificar - Optimizar");
+        _factory.Respuestas.Respuestas["NO-246"] = GestionHarness.Respuesta("NO-246", "20000002", "Eliminar");
+
+        var lista = await Leer(await Cliente(Brigada).GetAsync("/api/propuestas?alcance=backlog&busqueda=EI-1"));
+        lista.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetString()).Should().Equal("EI-114");
+
+        var detalle = await Cliente(Brigada).GetAsync("/api/propuestas/EI-114");
+        detalle.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Leer(detalle)).GetProperty("id").GetString().Should().Be("EI-114");
+        (await Cliente(Brigada).GetAsync("/api/propuestas/XX-1")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var decision = await Cliente(Brigada).PatchAsync("/api/propuestas/EI-114/decision-brigada", Json(new { camino = "simplificar" }));
+        decision.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Leer(decision)).GetProperty("decisionBrigada").GetString().Should().Be("simplificar");
+
+        var bloque = await Cliente(Brigada).PostAsync(
+            "/api/propuestas/bulk/responsable", Json(new { ids = new[] { "EI-114", "NO-246", "ZZ-0" }, documento = "700002" }));
+        var resultados = (await Leer(bloque)).GetProperty("resultados").EnumerateArray().ToList();
+        resultados.Select(r => r.GetProperty("id").GetString()).Should().Equal("EI-114", "NO-246", "ZZ-0");
+        resultados.Select(r => r.GetProperty("ok").GetBoolean()).Should().Equal(true, true, false);
+
+        var seguimiento = await Cliente(Brigada).PostAsync(
+            "/api/seguimientos", Json(new { idPropuesta = "EI-114", titulo = "Llamar", fechaProgramada = "2026-12-22T15:00:00Z" }));
+        seguimiento.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await Leer(seguimiento)).GetProperty("idPropuesta").GetString().Should().Be("EI-114");
+        var filtrados = await Leer(await Cliente(Brigada).GetAsync("/api/seguimientos?propuesta=EI-114"));
+        filtrados.GetProperty("total").GetInt32().Should().Be(1);
+        (await Leer(await Cliente(Brigada).GetAsync("/api/seguimientos?propuesta=NO-246"))).GetProperty("total").GetInt32().Should().Be(0);
+    }
+
+    [Fact]
     public async Task Bloque_ConUnaAccionDesconocida_Responde409()
     {
-        var respuesta = await Cliente(Brigada).PostAsync("/api/propuestas/bulk/inventada", Json(new { ids = new[] { 500 } }));
+        var respuesta = await Cliente(Brigada).PostAsync("/api/propuestas/bulk/inventada", Json(new { ids = new[] { "500" } }));
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
@@ -458,14 +492,14 @@ public class GestionEndpointTests : IAsyncLifetime
 
         // Una ficha cuya respuesta ya no está en la fuente queda como huérfana (no se borra).
         await Cliente(Brigada).PostAsync("/api/propuestas/501/comentarios", Json(new { comentario = "x" }));
-        _factory.Respuestas.Respuestas.Remove(501);
+        _factory.Respuestas.Respuestas.Remove("501");
 
         var respuesta = await Cliente(Brigada).PostAsync("/api/admin/propuestas/refrescar", Json(new { }));
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
         var cuerpo = await Leer(respuesta);
         cuerpo.GetProperty("fichasHuerfanas").GetInt32().Should().Be(1);
-        cuerpo.GetProperty("idsHuerfanos")[0].GetInt64().Should().Be(501);
+        cuerpo.GetProperty("idsHuerfanos")[0].GetString().Should().Be("501");
     }
 
     private async Task<long> IdTipoAsync(string codigo)
@@ -528,7 +562,7 @@ public class GestionEndpointTests : IAsyncLifetime
     [Fact]
     public async Task Seguimientos_LaBrigadaProgramaYElLiderNoPuedeSobreUnaPropuesta()
     {
-        var nuevo = new { idPropuesta = 500, titulo = "Llamar", fechaProgramada = "2026-12-22T15:00:00Z" };
+        var nuevo = new { idPropuesta = "500", titulo = "Llamar", fechaProgramada = "2026-12-22T15:00:00Z" };
 
         (await Cliente(Lider).PostAsync("/api/seguimientos", Json(nuevo))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         var creado = await Cliente(Brigada).PostAsync("/api/seguimientos", Json(nuevo));

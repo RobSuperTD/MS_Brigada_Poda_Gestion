@@ -47,7 +47,7 @@ public class ProyectosSeguimientosTests : IDisposable
 
     private async Task<List<string>> TiposDeEvento(long id = 1)
     {
-        var ficha = await _h.Db.Propuesta.AsNoTracking().SingleAsync(p => p.PreIdRespuestaFormulario == id);
+        var ficha = await _h.Db.Propuesta.AsNoTracking().SingleAsync(p => p.PreIdRespuestaFormulario == id.ToString());
         return await _h.Db.EventoPropuesta.AsNoTracking()
             .Where(e => e.EvtPreIdPropuesta == ficha.PreIdPropuesta)
             .OrderBy(e => e.EvtIdEvento)
@@ -56,7 +56,7 @@ public class ProyectosSeguimientosTests : IDisposable
     }
 
     private async Task<Propuesta> FichaAsync(long id = 1)
-        => await _h.Db.Propuesta.AsNoTracking().Include(p => p.PreCamCaminoLider).SingleAsync(p => p.PreIdRespuestaFormulario == id);
+        => await _h.Db.Propuesta.AsNoTracking().Include(p => p.PreCamCaminoLider).SingleAsync(p => p.PreIdRespuestaFormulario == id.ToString());
 
     // ================================================================ tipos de proyecto
 
@@ -208,7 +208,7 @@ public class ProyectosSeguimientosTests : IDisposable
         var proyecto = await Proyecto("Macro A", "organizacional", "800002");
         _h.ComoUsuario("700001");
 
-        await _h.CrearAsociacion().AsignarAsync(1, proyecto.Id);
+        await _h.CrearAsociacion().AsignarAsync("1", proyecto.Id);
 
         var ficha = await FichaAsync();
         ficha.PreIdDocumentoLider.Should().Be("800002", "R-PRY-02 reemplaza al jefe del autor (800001)");
@@ -223,7 +223,7 @@ public class ProyectosSeguimientosTests : IDisposable
     {
         var proyecto = await Proyecto("Macro B", "organizacional", "800002");
         _h.ComoUsuario("700001");
-        await _h.CrearAsociacion().AsignarAsync(1, proyecto.Id);
+        await _h.CrearAsociacion().AsignarAsync("1", proyecto.Id);
 
         var evento = await _h.Db.EventoPropuesta.AsNoTracking()
             .SingleAsync(e => e.EvtTieTipoEvento!.TieTipoEvento == TipoEventoPropuesta.ProyectoAsociado);
@@ -237,7 +237,7 @@ public class ProyectosSeguimientosTests : IDisposable
         var proyecto = await Proyecto("Taller", "brigada", "800002");
         _h.ComoUsuario("700001");
 
-        await _h.CrearAsociacion().AsignarAsync(1, proyecto.Id);
+        await _h.CrearAsociacion().AsignarAsync("1", proyecto.Id);
 
         (await FichaAsync()).PreIdDocumentoLider.Should().Be("800001", "R-PRY-03: solo cuenta el tipo organizacional");
         (await TiposDeEvento()).Should().NotContain(TipoEventoPropuesta.DecisionLiderDescartada);
@@ -249,7 +249,7 @@ public class ProyectosSeguimientosTests : IDisposable
         var id = await ProyectoSinLider("Macro sin líder", "organizacional");
         _h.ComoUsuario("700001");
 
-        await _h.CrearAsociacion().AsignarAsync(1, id);
+        await _h.CrearAsociacion().AsignarAsync("1", id);
 
         (await FichaAsync()).PreIdDocumentoLider.Should().Be("800001");
     }
@@ -262,7 +262,7 @@ public class ProyectosSeguimientosTests : IDisposable
         var proyecto = await Proyecto("Macro C", "organizacional", "800002");
         _h.ComoUsuario("700001");
 
-        await _h.CrearAsociacion().AsignarAsync(1, proyecto.Id);
+        await _h.CrearAsociacion().AsignarAsync("1", proyecto.Id);
 
         var ficha = await FichaAsync();
         ficha.PreIdDocumentoLider.Should().Be("800002");
@@ -274,7 +274,7 @@ public class ProyectosSeguimientosTests : IDisposable
     public async Task ConDecisionFinal_NoSePuedeCambiarElLiderPorProyecto()
     {
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Eliminar);
+        await _h.CrearServicio().RegistrarDecisionBrigadaAsync("1", CaminoCodigo.Eliminar);
         _h.ComoUsuario("800001", "Líder Uno");
         await _h.CrearServicio().RegistrarDecisionLiderAsync(1, CaminoCodigo.Eliminar);
         (await FichaAsync()).PreCamIdCaminoFinal.Should().NotBeNull("brigada y líder coinciden");
@@ -282,7 +282,7 @@ public class ProyectosSeguimientosTests : IDisposable
         var proyecto = await Proyecto("Macro D", "organizacional", "800002");
         _h.ComoUsuario("700001");
 
-        var error = await Falla(() => _h.CrearAsociacion().AsignarAsync(1, proyecto.Id));
+        var error = await Falla(() => _h.CrearAsociacion().AsignarAsync("1", proyecto.Id));
 
         error.Codigo.Should().Be("DECISION_FINAL_EXISTENTE");
         (await FichaAsync()).PreIdDocumentoLider.Should().Be("800001");
@@ -294,13 +294,13 @@ public class ProyectosSeguimientosTests : IDisposable
     public async Task ConDecisionFinal_SiSePuedeAsociarUnProyectoQueNoCambiaElLider()
     {
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Eliminar);
+        await _h.CrearServicio().RegistrarDecisionBrigadaAsync("1", CaminoCodigo.Eliminar);
         _h.ComoUsuario("800001", "Líder Uno");
         await _h.CrearServicio().RegistrarDecisionLiderAsync(1, CaminoCodigo.Eliminar);
         var proyecto = await Proyecto("Taller 2", "brigada");
         _h.ComoUsuario("700001");
 
-        await _h.CrearAsociacion().AsignarAsync(1, proyecto.Id);
+        await _h.CrearAsociacion().AsignarAsync("1", proyecto.Id);
 
         (await _h.Db.PropuestaProyecto.CountAsync(x => x.PprEstado)).Should().Be(1);
     }
@@ -312,9 +312,9 @@ public class ProyectosSeguimientosTests : IDisposable
         var b = await Proyecto("B", "brigada");
         _h.ComoUsuario("700001");
 
-        await _h.CrearAsociacion().AsignarAsync(1, a.Id);
-        await _h.CrearAsociacion().AsignarAsync(1, b.Id);
-        await _h.CrearAsociacion().AsignarAsync(1, a.Id);
+        await _h.CrearAsociacion().AsignarAsync("1", a.Id);
+        await _h.CrearAsociacion().AsignarAsync("1", b.Id);
+        await _h.CrearAsociacion().AsignarAsync("1", a.Id);
 
         var filas = await _h.Db.PropuestaProyecto.AsNoTracking().ToListAsync();
         filas.Should().HaveCount(2, "la relación desasociada se reactiva, no se duplica");
@@ -328,9 +328,9 @@ public class ProyectosSeguimientosTests : IDisposable
     {
         var a = await Proyecto("A", "brigada");
         _h.ComoUsuario("700001");
-        await _h.CrearAsociacion().AsignarAsync(1, a.Id);
+        await _h.CrearAsociacion().AsignarAsync("1", a.Id);
 
-        await _h.CrearAsociacion().AsignarAsync(1, null);
+        await _h.CrearAsociacion().AsignarAsync("1", null);
 
         (await _h.Db.PropuestaProyecto.CountAsync(x => x.PprEstado)).Should().Be(0);
     }
@@ -340,7 +340,7 @@ public class ProyectosSeguimientosTests : IDisposable
     {
         _h.ComoUsuario("700001");
 
-        await _h.CrearAsociacion().AsignarAsync(1, null);
+        await _h.CrearAsociacion().AsignarAsync("1", null);
 
         (await _h.Db.Propuesta.CountAsync()).Should().Be(0);
         (await _h.Db.EventoPropuesta.CountAsync()).Should().Be(0);
@@ -353,8 +353,8 @@ public class ProyectosSeguimientosTests : IDisposable
         await _h.CrearProyectos().InactivarAsync(p.Id);
         _h.ComoUsuario("700001");
 
-        (await Falla(() => _h.CrearAsociacion().AsignarAsync(1, 9999L))).Codigo.Should().Be("PROYECTO_INVALIDO");
-        (await Falla(() => _h.CrearAsociacion().AsignarAsync(1, p.Id))).Codigo.Should().Be("PROYECTO_INVALIDO");
+        (await Falla(() => _h.CrearAsociacion().AsignarAsync("1", 9999L))).Codigo.Should().Be("PROYECTO_INVALIDO");
+        (await Falla(() => _h.CrearAsociacion().AsignarAsync("1", p.Id))).Codigo.Should().Be("PROYECTO_INVALIDO");
     }
 
     [Fact]
@@ -362,11 +362,11 @@ public class ProyectosSeguimientosTests : IDisposable
     {
         var p = await Proyecto("Vigente", "brigada");
         _h.ComoUsuario("700001");
-        await _h.CrearAsociacion().AsignarAsync(1, p.Id);
+        await _h.CrearAsociacion().AsignarAsync("1", p.Id);
 
         await _h.CrearProyectos().InactivarAsync(p.Id);
 
-        var detalle = await _h.CrearConsulta().ObtenerAsync(1, paraLider: false);
+        var detalle = await _h.CrearConsulta().ObtenerAsync("1", paraLider: false);
         detalle!.Proyecto!.Id.Should().Be(p.Id);
     }
 
@@ -379,7 +379,7 @@ public class ProyectosSeguimientosTests : IDisposable
         var gestion = _h.CrearServicio();
         var asociacion = _h.CrearAsociacion(gestion);
 
-        var resultados = await gestion.EnBloqueAsync(new long[] { 1, 99, 2 }, id => asociacion.AsignarAsync(id, proyecto.Id));
+        var resultados = await gestion.EnBloqueAsync(new[] { "1", "99", "2" }, id => asociacion.AsignarAsync(id, proyecto.Id));
 
         resultados.Select(r => r.Ok).Should().Equal(true, false, true);
         resultados[1].Codigo.Should().Be("NOT_FOUND");
@@ -391,7 +391,7 @@ public class ProyectosSeguimientosTests : IDisposable
     private static SeguimientoRequest Seg(
         long? propuesta = 1, long? proyecto = null, string? responsable = null, DateTime? fecha = null, bool incluyeLider = false) => new()
     {
-        IdPropuesta = propuesta,
+        IdPropuesta = propuesta?.ToString(),
         IdProyecto = proyecto,
         IncluyeLider = incluyeLider,
         Titulo = "Revisar avance",
@@ -408,7 +408,7 @@ public class ProyectosSeguimientosTests : IDisposable
         var seg = await _h.CrearSeguimientos().CrearAsync(Seg(), esBrigada: true);
 
         seg.Tipo.Should().Be("propuesta");
-        seg.IdPropuesta.Should().Be(1);
+        seg.IdPropuesta.Should().Be("1");
         seg.DocumentoResponsable.Should().BeNull("el responsable es el de la propuesta, y esta no tiene (R-SEG-08)");
         seg.IncluyeLider.Should().BeFalse();
         seg.Origen.Should().Be("manual");
@@ -494,15 +494,15 @@ public class ProyectosSeguimientosTests : IDisposable
     public async Task ElResponsableDelSeguimientoEsElDeLaPropuesta_SeIgnoraElDelCuerpo_YSigueLaReasignacion()
     {
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().AsignarResponsableAsync(1, "700002");
+        await _h.CrearServicio().AsignarResponsableAsync("1", "700002");
 
         var creado = await _h.CrearSeguimientos().CrearAsync(Seg(responsable: "800001"), true);   // se ignora: no falla
 
         creado.DocumentoResponsable.Should().Be("700002");
         creado.NombreResponsable.Should().Be("Miembro Dos");
 
-        await _h.CrearServicio().AsignarResponsableAsync(1, "700001");
-        (await _h.CrearSeguimientos().ListarAsync(null, null, 1, null, true)).Single().DocumentoResponsable
+        await _h.CrearServicio().AsignarResponsableAsync("1", "700001");
+        (await _h.CrearSeguimientos().ListarAsync(null, null, "1", null, true)).Single().DocumentoResponsable
             .Should().Be("700001", "si se reasigna la propuesta, el seguimiento lo sigue");
     }
 
@@ -554,11 +554,11 @@ public class ProyectosSeguimientosTests : IDisposable
     [Fact]
     public async Task NoSeProgramaSobreUnaPropuestaCerrada_409()
     {
-        await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Mantener);
+        await _h.CrearServicio().RegistrarDecisionBrigadaAsync("1", CaminoCodigo.Mantener);
         _h.ComoUsuario("800001", "Líder Uno");
         await _h.CrearServicio().RegistrarDecisionLiderAsync(1, CaminoCodigo.Mantener);     // en seguimiento
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().CerrarAsync(1, 2, 3m);
+        await _h.CrearServicio().CerrarAsync("1", 2, 3m);
 
         var error = await Falla(() => _h.CrearSeguimientos().CrearAsync(Seg(), true));
 
@@ -637,8 +637,8 @@ public class ProyectosSeguimientosTests : IDisposable
         await _h.CrearSeguimientos(proyectos: true).CrearAsync(Seg(null, proyecto.Id, fecha: new DateTime(2026, 12, 30, 8, 0, 0, DateTimeKind.Utc)), true);
 
         var s = _h.CrearSeguimientos(proyectos: true);
-        (await s.ListarAsync(new DateTime(2026, 12, 15), new DateTime(2026, 12, 25), null, null, true)).Should().ContainSingle().Which.IdPropuesta.Should().Be(2);
-        (await s.ListarAsync(null, null, 1, null, true)).Should().ContainSingle();
+        (await s.ListarAsync(new DateTime(2026, 12, 15), new DateTime(2026, 12, 25), null, null, true)).Should().ContainSingle().Which.IdPropuesta.Should().Be("2");
+        (await s.ListarAsync(null, null, "1", null, true)).Should().ContainSingle();
         (await s.ListarAsync(null, null, null, proyecto.Id, true)).Should().ContainSingle();
         (await s.ListarAsync(null, null, null, null, true)).Select(x => x.FechaProgramada).Should().BeInAscendingOrder();
     }

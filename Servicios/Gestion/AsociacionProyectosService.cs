@@ -39,10 +39,10 @@ public class AsociacionProyectosService
     /// Asigna el proyecto de la propuesta (una propuesta tiene a lo sumo uno): reemplaza el anterior, o lo quita si
     /// <paramref name="idProyecto"/> es <c>null</c>. Un proyecto organizacional con líder cambia el líder (R-PRY-02).
     /// </summary>
-    public Task AsignarAsync(long id, long? idProyecto, CancellationToken ct = default)
+    public Task AsignarAsync(string id, long? idProyecto, CancellationToken ct = default)
         => ReemplazarAsync(id, idProyecto is null ? Array.Empty<long>() : new[] { idProyecto.Value }, ct);
 
-    internal Task ReemplazarAsync(long id, IReadOnlyCollection<long> idsProyecto, CancellationToken ct = default)
+    internal Task ReemplazarAsync(string id, IReadOnlyCollection<long> idsProyecto, CancellationToken ct = default)
         => _gestion.EjecutarAsync(async (op, avisos) =>
         {
             var deseados = (idsProyecto ?? Array.Empty<long>()).Distinct().ToList();

@@ -22,7 +22,7 @@ public class GestionPropuestaServiceTests : IDisposable
     {
         var ficha = await _h.Db.Propuesta
             .Include(p => p.PreCamCaminoBrigada).Include(p => p.PreCamCaminoLider).Include(p => p.PreCamCaminoFinal)
-            .SingleAsync(p => p.PreIdRespuestaFormulario == id);
+            .SingleAsync(p => p.PreIdRespuestaFormulario == id.ToString());
         var eventos = await _h.Db.EventoPropuesta
             .Include(e => e.EvtTieTipoEvento)
             .Where(e => e.EvtPreIdPropuesta == ficha.PreIdPropuesta)
@@ -39,7 +39,7 @@ public class GestionPropuestaServiceTests : IDisposable
     private async Task Brigada(string camino, string documento = "700001")
     {
         _h.ComoUsuario(documento);
-        await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, camino);
+        await _h.CrearServicio().RegistrarDecisionBrigadaAsync("1", camino);
     }
 
     private async Task Lider(string camino)
@@ -100,9 +100,9 @@ public class GestionPropuestaServiceTests : IDisposable
         _h.Agregar(GestionHarness.Respuesta(3));
         _h.ComoUsuario("700001");
 
-        await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Eliminar);
-        await _h.CrearServicio().RegistrarDecisionBrigadaAsync(2, CaminoCodigo.Eliminar);
-        await _h.CrearServicio().ComentarAsync(3, "Una nota interna.");
+        await _h.CrearServicio().RegistrarDecisionBrigadaAsync("1", CaminoCodigo.Eliminar);
+        await _h.CrearServicio().RegistrarDecisionBrigadaAsync("2", CaminoCodigo.Eliminar);
+        await _h.CrearServicio().ComentarAsync("3", "Una nota interna.");
 
         foreach (var id in new long[] { 1, 2, 3 })
         {
@@ -116,7 +116,7 @@ public class GestionPropuestaServiceTests : IDisposable
     public async Task LaDecisionDeLaBrigadaNoCambiaAlResponsableYaAsignado()
     {
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().AsignarResponsableAsync(1, "700002");
+        await _h.CrearServicio().AsignarResponsableAsync("1", "700002");
 
         await Brigada(CaminoCodigo.Eliminar);
 
@@ -128,7 +128,7 @@ public class GestionPropuestaServiceTests : IDisposable
     {
         _h.ComoUsuario("700001");
 
-        await _h.CrearServicio().AsignarResponsableAsync(1, "700002");
+        await _h.CrearServicio().AsignarResponsableAsync("1", "700002");
 
         var p = await Ficha();
         p.F.PreDocumentoResponsable.Should().Be("700002");
@@ -144,10 +144,10 @@ public class GestionPropuestaServiceTests : IDisposable
     public async Task CambiarElResponsable_EsUnaReasignacion_YAvisaAlNuevo()
     {
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().AsignarResponsableAsync(1, "700002");
+        await _h.CrearServicio().AsignarResponsableAsync("1", "700002");
         _h.Notificador.Avisos.Clear();
 
-        await _h.CrearServicio().AsignarResponsableAsync(1, "700001");
+        await _h.CrearServicio().AsignarResponsableAsync("1", "700001");
 
         (await Ficha()).Eventos.Last(e => e.EvtTieTipoEvento!.TieTipoEvento == TipoEventoPropuesta.ResponsableAsignado)
             .EvtDatos.Should().Contain("reasignacion");
@@ -158,7 +158,7 @@ public class GestionPropuestaServiceTests : IDisposable
     public async Task PedirAclararElProcedimiento_GeneraUnAvisoParaElLiderYElResponsable()
     {
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().AsignarResponsableAsync(1, "700002");
+        await _h.CrearServicio().AsignarResponsableAsync("1", "700002");
         _h.Notificador.Avisos.Clear();
 
         await Brigada(CaminoCodigo.AclararProcedimiento);
@@ -180,7 +180,7 @@ public class GestionPropuestaServiceTests : IDisposable
     {
         _h.ComoUsuario("700001");
 
-        var error = await Falla(() => _h.CrearServicio().CerrarAsync(1, 3, 10m));
+        var error = await Falla(() => _h.CrearServicio().CerrarAsync("1", 3, 10m));
 
         error.Codigo.Should().Be("TRANSICION_INVALIDA");
         (await _h.Db.Propuesta.CountAsync()).Should().Be(0);
@@ -190,7 +190,7 @@ public class GestionPropuestaServiceTests : IDisposable
     [Fact]
     public async Task UnaRespuestaQueNoExiste_Responde404()
     {
-        var error = await Falla(() => _h.CrearServicio().RegistrarDecisionBrigadaAsync(999, CaminoCodigo.Eliminar));
+        var error = await Falla(() => _h.CrearServicio().RegistrarDecisionBrigadaAsync("999", CaminoCodigo.Eliminar));
 
         error.StatusCode.Should().Be(404);
     }
@@ -198,7 +198,7 @@ public class GestionPropuestaServiceTests : IDisposable
     [Fact]
     public async Task LaDecisionDeBrigada_RechazaValoresQueNoSonUnaDecision()
     {
-        var accion = () => _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, "no_se");
+        var accion = () => _h.CrearServicio().RegistrarDecisionBrigadaAsync("1", "no_se");
 
         var error = await Falla(accion);
 
@@ -278,7 +278,7 @@ public class GestionPropuestaServiceTests : IDisposable
     public async Task LaDecisionFinalEliminar_ProgramaElSeguimientoAutomatico_A30DiasConLiderYResponsableDeLaPropuesta()
     {
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().AsignarResponsableAsync(1, "700002");
+        await _h.CrearServicio().AsignarResponsableAsync("1", "700002");
         await Brigada(CaminoCodigo.Eliminar);
         await Lider(CaminoCodigo.Eliminar);
 
@@ -311,7 +311,7 @@ public class GestionPropuestaServiceTests : IDisposable
         await LlevarAEnProcesoConSimplificarAsync();
         _h.ComoUsuario("700001");
 
-        await _h.CrearServicio().PasarASeguimientoAsync(1, null);
+        await _h.CrearServicio().PasarASeguimientoAsync("1", null);
 
         var p = await Ficha();
         p.F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.EnSeguimiento);
@@ -328,11 +328,11 @@ public class GestionPropuestaServiceTests : IDisposable
         await LlevarAEnProcesoConSimplificarAsync();
         _h.ComoUsuario("700001");
 
-        var pasada = await Falla(() => _h.CrearServicio().PasarASeguimientoAsync(1, new DateTime(2026, 12, 1, 15, 0, 0, DateTimeKind.Utc)));
+        var pasada = await Falla(() => _h.CrearServicio().PasarASeguimientoAsync("1", new DateTime(2026, 12, 1, 15, 0, 0, DateTimeKind.Utc)));
         pasada.Codigo.Should().Be("VALIDATION_ERROR");
 
         var elegida = new DateTime(2027, 1, 20, 21, 30, 0, DateTimeKind.Utc);
-        await _h.CrearServicio().PasarASeguimientoAsync(1, elegida);
+        await _h.CrearServicio().PasarASeguimientoAsync("1", elegida);
 
         (await _h.Db.Seguimiento.SingleAsync()).SegFechaProgramada.ToUniversalTime().Should().Be(elegida);
     }
@@ -358,11 +358,11 @@ public class GestionPropuestaServiceTests : IDisposable
                 await Lider(CaminoCodigo.Eliminar);
                 break;
             default:
-                await _h.CrearServicio().ComentarAsync(1, "Solo para crear la ficha.");
+                await _h.CrearServicio().ComentarAsync("1", "Solo para crear la ficha.");
                 break;
         }
 
-        var error = await Falla(() => _h.CrearServicio().PasarASeguimientoAsync(1, null));
+        var error = await Falla(() => _h.CrearServicio().PasarASeguimientoAsync("1", null));
 
         error.Codigo.Should().Be("TRANSICION_INVALIDA");
         error.StatusCode.Should().Be(422);
@@ -508,7 +508,7 @@ public class GestionPropuestaServiceTests : IDisposable
     [InlineData("inventada")]
     public async Task LasDecisionesDeBrigadaYLider_NoAceptanAutomatizar(string camino)
     {
-        var brigada = await Falla(() => _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, camino));
+        var brigada = await Falla(() => _h.CrearServicio().RegistrarDecisionBrigadaAsync("1", camino));
         _h.ComoUsuario("800001", "Líder Uno");
         var lider = await Falla(() => _h.CrearServicio().RegistrarDecisionLiderAsync(1, camino));
 
@@ -530,7 +530,7 @@ public class GestionPropuestaServiceTests : IDisposable
     private async Task LlevarAEnSeguimientoConSimplificarAsync()
     {
         await LlevarAEnProcesoConSimplificarAsync();
-        await _h.CrearServicio().PasarASeguimientoAsync(1, null);
+        await _h.CrearServicio().PasarASeguimientoAsync("1", null);
     }
 
     [Fact]
@@ -538,7 +538,7 @@ public class GestionPropuestaServiceTests : IDisposable
     {
         await LlevarAEnSeguimientoConSimplificarAsync();
 
-        var error = await Falla(() => _h.CrearServicio().CerrarAsync(1, null, null));
+        var error = await Falla(() => _h.CrearServicio().CerrarAsync("1", null, null));
 
         error.Codigo.Should().Be("IMPACTO_REQUERIDO");
         error.StatusCode.Should().Be(422);
@@ -553,7 +553,7 @@ public class GestionPropuestaServiceTests : IDisposable
     {
         await LlevarAEnSeguimientoConSimplificarAsync();
 
-        var error = await Falla(() => _h.CrearServicio().CerrarAsync(1, personas, horas is null ? null : (decimal)horas));
+        var error = await Falla(() => _h.CrearServicio().CerrarAsync("1", personas, horas is null ? null : (decimal)horas));
 
         error.Codigo.Should().Be("IMPACTO_REQUERIDO");
         (await Ficha()).F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.EnSeguimiento);
@@ -564,7 +564,7 @@ public class GestionPropuestaServiceTests : IDisposable
     {
         await LlevarAEnSeguimientoConSimplificarAsync();
 
-        await _h.CrearServicio().CerrarAsync(1, 3, 12.5m);
+        await _h.CrearServicio().CerrarAsync("1", 3, 12.5m);
 
         var p = await Ficha();
         p.F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.Cerrada);
@@ -583,8 +583,8 @@ public class GestionPropuestaServiceTests : IDisposable
         await Lider(CaminoCodigo.Mantener);                              // en seguimiento
         _h.ComoUsuario("700001");
 
-        (await Falla(() => _h.CrearServicio().CerrarAsync(1, null, null))).Codigo.Should().Be("IMPACTO_REQUERIDO");
-        await _h.CrearServicio().CerrarAsync(1, 2, 4m);
+        (await Falla(() => _h.CrearServicio().CerrarAsync("1", null, null))).Codigo.Should().Be("IMPACTO_REQUERIDO");
+        await _h.CrearServicio().CerrarAsync("1", 2, 4m);
 
         (await Ficha()).F.PreEstadoPropuesta.Should().Be(EstadoPropuesta.Cerrada);
     }
@@ -607,7 +607,7 @@ public class GestionPropuestaServiceTests : IDisposable
             });
         await _h.Db.SaveChangesAsync();
 
-        await _h.CrearServicio().CerrarAsync(1, 3, 12.5m);
+        await _h.CrearServicio().CerrarAsync("1", 3, 12.5m);
 
         var seguimientos = await _h.Db.Seguimiento.AsNoTracking().OrderBy(s => s.SegIdSeguimiento).ToListAsync();
         seguimientos.Where(s => s.SegEstadoSeguimiento == "cancelado").Select(s => s.SegResultado).Should().Equal("Propuesta cerrada", "Propuesta cerrada");
@@ -622,11 +622,11 @@ public class GestionPropuestaServiceTests : IDisposable
     public async Task Cerrar_EnUnEstadoQueNoEsEnSeguimiento_Responde422TransicionInvalida()
     {
         await Brigada(CaminoCodigo.Eliminar);                       // en revisión
-        (await Falla(() => _h.CrearServicio().CerrarAsync(1, 3, 12m))).Codigo.Should().Be("TRANSICION_INVALIDA");
+        (await Falla(() => _h.CrearServicio().CerrarAsync("1", 3, 12m))).Codigo.Should().Be("TRANSICION_INVALIDA");
 
         await Lider(CaminoCodigo.Simplificar);                      // sin concordancia
-        await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Simplificar);   // final simplificar: en proceso
-        var error = await Falla(() => _h.CrearServicio().CerrarAsync(1, 3, 12m));
+        await _h.CrearServicio().RegistrarDecisionBrigadaAsync("1", CaminoCodigo.Simplificar);   // final simplificar: en proceso
+        var error = await Falla(() => _h.CrearServicio().CerrarAsync("1", 3, 12m));
 
         error.Codigo.Should().Be("TRANSICION_INVALIDA");
         error.Message.Should().Contain("seguimiento");
@@ -637,7 +637,7 @@ public class GestionPropuestaServiceTests : IDisposable
     [Fact]
     public async Task Responsable_DebeSerUnMiembroActivoDeLaBrigada()
     {
-        var error = await Falla(() => _h.CrearServicio().AsignarResponsableAsync(1, "800001"));
+        var error = await Falla(() => _h.CrearServicio().AsignarResponsableAsync("1", "800001"));
 
         error.Codigo.Should().Be("RESPONSABLE_INVALIDO");
         error.StatusCode.Should().Be(422);
@@ -647,10 +647,10 @@ public class GestionPropuestaServiceTests : IDisposable
     public async Task Responsable_ReasignarAlMismo_NoGeneraEventoNiAviso()
     {
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().AsignarResponsableAsync(1, "700002");
+        await _h.CrearServicio().AsignarResponsableAsync("1", "700002");
         var avisos = _h.Notificador.Avisos.Count;
 
-        await _h.CrearServicio().AsignarResponsableAsync(1, "700002");
+        await _h.CrearServicio().AsignarResponsableAsync("1", "700002");
 
         (await Ficha()).Eventos.Count(e => e.EvtTieTipoEvento!.TieTipoEvento == TipoEventoPropuesta.ResponsableAsignado).Should().Be(1);
         _h.Notificador.Avisos.Count.Should().Be(avisos);
@@ -659,7 +659,7 @@ public class GestionPropuestaServiceTests : IDisposable
     [Fact]
     public async Task Lider_AsignarUnaPersonaInactiva_Responde422()
     {
-        var error = await Falla(() => _h.CrearServicio().AsignarLiderAsync(1, "0000"));
+        var error = await Falla(() => _h.CrearServicio().AsignarLiderAsync("1", "0000"));
 
         error.Codigo.Should().Be("LIDER_INVALIDO");
     }
@@ -668,7 +668,7 @@ public class GestionPropuestaServiceTests : IDisposable
     public async Task Lider_AsignarAQuienNoEstaEnLaListaDeLideres_Responde422_SinCrearLaFicha()
     {
         // 700002 es personal activo, pero no es jefe de nadie en la estructura.
-        var error = await Falla(() => _h.CrearServicio().AsignarLiderAsync(1, "700002"));
+        var error = await Falla(() => _h.CrearServicio().AsignarLiderAsync("1", "700002"));
 
         error.Codigo.Should().Be("LIDER_INVALIDO");
         error.StatusCode.Should().Be(422);
@@ -682,7 +682,7 @@ public class GestionPropuestaServiceTests : IDisposable
         _h.FuentePersonas.Personas.Add(new BrigadaDePoda.Api.Servicios.Externos.Personas.PersonaActivaFuente(
             "900001", "Autor Uno", "ANALISTA", "AREA A", "x", null));
 
-        var error = await Falla(() => _h.CrearServicio().AsignarLiderAsync(1, "900001"));
+        var error = await Falla(() => _h.CrearServicio().AsignarLiderAsync("1", "900001"));
 
         error.Codigo.Should().Be("LIDER_INVALIDO");
         error.Message.Should().NotContain("autor", "el motivo no se revela para no exponer al autor");
@@ -693,7 +693,7 @@ public class GestionPropuestaServiceTests : IDisposable
     {
         _h.Organizacion.Falla = true;
 
-        var error = await Falla(() => _h.CrearServicio().AsignarLiderAsync(1, "800002"));
+        var error = await Falla(() => _h.CrearServicio().AsignarLiderAsync("1", "800002"));
 
         error.Codigo.Should().Be("FUENTE_NO_DISPONIBLE");
         error.StatusCode.Should().Be(503);
@@ -706,7 +706,7 @@ public class GestionPropuestaServiceTests : IDisposable
         await Lider(CaminoCodigo.Simplificar);
 
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().AsignarLiderAsync(1, "800002");
+        await _h.CrearServicio().AsignarLiderAsync("1", "800002");
 
         var p = await Ficha();
         p.F.PreIdDocumentoLider.Should().Be("800002");
@@ -725,7 +725,7 @@ public class GestionPropuestaServiceTests : IDisposable
         await Lider(CaminoCodigo.Simplificar);
         _h.ComoUsuario("700001");
 
-        var error = await Falla(() => _h.CrearServicio().AsignarLiderAsync(1, "800002"));
+        var error = await Falla(() => _h.CrearServicio().AsignarLiderAsync("1", "800002"));
 
         error.Codigo.Should().Be("DECISION_FINAL_EXISTENTE");
     }
@@ -736,7 +736,7 @@ public class GestionPropuestaServiceTests : IDisposable
         await Brigada(CaminoCodigo.Eliminar);
         var antes = (await Ficha()).Eventos.Count;
 
-        await _h.CrearServicio().AsignarLiderAsync(1, "800001");
+        await _h.CrearServicio().AsignarLiderAsync("1", "800001");
 
         (await Ficha()).Eventos.Count.Should().Be(antes);
     }
@@ -746,7 +746,7 @@ public class GestionPropuestaServiceTests : IDisposable
     {
         _h.ComoUsuario("700001");
 
-        await _h.CrearServicio().AsignarLiderAsync(1, "800002");
+        await _h.CrearServicio().AsignarLiderAsync("1", "800002");
 
         _h.Notificador.Avisos.Should().Contain(a => a.Tipo == TipoAviso.LiderAsignado && a.DocumentoLider == "800002");
         _h.Notificador.Avisos.Should().NotContain(a => a.Tipo == TipoAviso.ResponsableAsignado, "el responsable no se asigna solo");

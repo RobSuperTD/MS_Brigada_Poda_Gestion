@@ -89,7 +89,7 @@ public class HealthController : ControllerBase
         {
             var ids = await _db.Propuesta.AsNoTracking()
                 .Where(p => p.PreEstado && p.PreIdRespuestaFormulario != null)
-                .Select(p => p.PreIdRespuestaFormulario!.Value)
+                .Select(p => p.PreIdRespuestaFormulario!)
                 .ToListAsync(ct);
             return ids.Count(id => !lectura.PorId.ContainsKey(id));
         }

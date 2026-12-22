@@ -1,3 +1,4 @@
+using BrigadaDePoda.Api.Domain.Formulario;
 using System.ComponentModel.DataAnnotations;
 
 namespace BrigadaDePoda.Api.Dtos.Gestion;
@@ -40,8 +41,14 @@ public sealed record ProyectoDetalleResponse(
 
 public sealed class SeguimientoRequest
 {
-    /// <summary>ID de Forms de la propuesta (obligatorio). <c>idProyecto</c> solo vale con el flag <c>SeguimientosProyecto</c> encendido.</summary>
-    public long? IdPropuesta { get; set; }
+    /// <summary>ID de respuesta (texto) de la propuesta (obligatorio). <c>idProyecto</c> solo vale con el flag <c>SeguimientosProyecto</c> encendido.</summary>
+    public string? IdPropuesta
+    {
+        get => _idPropuesta;
+        set => _idPropuesta = IdRespuesta.Normalizar(value);
+    }
+
+    private string? _idPropuesta;
 
     public long? IdProyecto { get; set; }
 
@@ -74,7 +81,7 @@ public sealed class SeguimientoEstadoRequest
 public sealed record SeguimientoResponse(
     long Id,
     string Tipo,
-    long? IdPropuesta,
+    string? IdPropuesta,
     long? IdProyecto,
     string? Proyecto,
     string Titulo,

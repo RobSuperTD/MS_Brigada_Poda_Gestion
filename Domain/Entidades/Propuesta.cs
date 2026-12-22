@@ -185,9 +185,10 @@ public class Propuesta
 
     // ---------- Gestión (tanda 3 §3.5): la ficha de gestión de una respuesta del formulario ----------
 
-    /// <summary>ID de respuesta de Forms (<c>RES_ID_RESPUESTA</c>): llave de la ficha con Snowflake.</summary>
+    /// <summary>ID de respuesta (<c>RES_ID_RESPUESTA</c>, texto): llave de la ficha con Snowflake.</summary>
+    [MaxLength(50)]
     [Column("pre_id_respuesta_formulario")]
-    public long? PreIdRespuestaFormulario { get; set; }
+    public string? PreIdRespuestaFormulario { get; set; }
 
     /// <summary>SHA-256 del contenido de la respuesta, para detectar <c>contenido_modificado</c>.</summary>
     [MaxLength(64)]

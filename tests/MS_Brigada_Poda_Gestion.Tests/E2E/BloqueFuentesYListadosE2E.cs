@@ -15,7 +15,7 @@ public class BloqueFuentesYListadosE2E : E2EBase
         Respuesta(150, Elenco.Autor1);
         Respuesta(151, Elenco.Autor2);
 
-        var cuerpo = await Exito(await EnBloque(Elenco.Brigada1, "responsable", new { ids = new long[] { 150, 151, 999 }, documento = Elenco.Brigada3 }));
+        var cuerpo = await Exito(await EnBloque(Elenco.Brigada1, "responsable", new { ids = new[] { "150", "151", "999" }, documento = Elenco.Brigada3 }));
 
         var resultados = cuerpo.GetProperty("resultados").EnumerateArray().ToList();
         resultados.Select(r => r.GetProperty("ok").GetBoolean()).Should().Equal(true, true, false);
@@ -36,10 +36,10 @@ public class BloqueFuentesYListadosE2E : E2EBase
         Respuesta(151, Elenco.Autor2);
         var organizacional = await CrearProyecto("Macro Ahorro", "organizacional", Elenco.Lider3);
         var brigada = await CrearProyecto("Taller semanal", "brigada", Elenco.Lider3);
-        await Exito(await EnBloque(Elenco.Brigada1, "proyecto", new { ids = new long[] { 150, 151 }, idProyecto = brigada }));
+        await Exito(await EnBloque(Elenco.Brigada1, "proyecto", new { ids = new[] { "150", "151" }, idProyecto = brigada }));
         Slack.Limpiar();
 
-        var cuerpo = await Exito(await EnBloque(Elenco.Brigada1, "proyecto", new { ids = new long[] { 150, 151 }, idProyecto = organizacional }));
+        var cuerpo = await Exito(await EnBloque(Elenco.Brigada1, "proyecto", new { ids = new[] { "150", "151" }, idProyecto = organizacional }));
 
         cuerpo.GetProperty("resultados").EnumerateArray().Should().OnlyContain(r => r.GetProperty("ok").GetBoolean());
         foreach (var id in new long[] { 150, 151 })
@@ -51,7 +51,7 @@ public class BloqueFuentesYListadosE2E : E2EBase
 
         SlackPara(CorreoLider3).Should().HaveCount(1);
         SlackPara(CorreoLider3)[0].Texto.Should().Contain("2").And.Contain("#150").And.Contain("#151");
-        var invalido = await Exito(await EnBloque(Elenco.Brigada1, "proyecto", new { ids = new long[] { 150 }, idProyecto = 987654 }));
+        var invalido = await Exito(await EnBloque(Elenco.Brigada1, "proyecto", new { ids = new[] { "150" }, idProyecto = 987654 }));
         invalido.GetProperty("resultados")[0].GetProperty("codigo").GetString().Should().Be("PROYECTO_INVALIDO");
     }
 
@@ -62,7 +62,7 @@ public class BloqueFuentesYListadosE2E : E2EBase
         Respuesta(151, Elenco.Autor1, "Eliminar");
         await Exito(await DecidirLider(Elenco.Lider1, 150, "eliminar"));   // la 150 ya tiene decisión final
 
-        var cuerpo = await Exito(await EnBloque(Elenco.Brigada1, "decision-brigada", new { ids = new long[] { 150, 151 }, camino = "simplificar" }));
+        var cuerpo = await Exito(await EnBloque(Elenco.Brigada1, "decision-brigada", new { ids = new[] { "150", "151" }, camino = "simplificar" }));
 
         var resultados = cuerpo.GetProperty("resultados").EnumerateArray().ToList();
         resultados[0].GetProperty("ok").GetBoolean().Should().BeFalse();
@@ -77,10 +77,10 @@ public class BloqueFuentesYListadosE2E : E2EBase
     {
         Respuesta(150, Elenco.Autor1);
 
-        (await EnBloque(Elenco.Lider1, "responsable", new { ids = new long[] { 150 }, documento = Elenco.Brigada1 })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await EnBloque(Elenco.Brigada1, "inventada", new { ids = new long[] { 150 } })).StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await EnBloque(Elenco.Brigada1, "responsable", new { ids = new long[] { } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var invalido = await Exito(await EnBloque(Elenco.Brigada1, "decision-brigada", new { ids = new long[] { 150 }, camino = "no_se" }));
+        (await EnBloque(Elenco.Lider1, "responsable", new { ids = new[] { "150" }, documento = Elenco.Brigada1 })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await EnBloque(Elenco.Brigada1, "inventada", new { ids = new[] { "150" } })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await EnBloque(Elenco.Brigada1, "responsable", new { ids = new string[] { } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var invalido = await Exito(await EnBloque(Elenco.Brigada1, "decision-brigada", new { ids = new[] { "150" }, camino = "no_se" }));
         invalido.GetProperty("resultados")[0].GetProperty("ok").GetBoolean().Should().BeFalse();
         FichasCreadas().Should().Be(0);
     }
@@ -91,14 +91,14 @@ public class BloqueFuentesYListadosE2E : E2EBase
         Respuesta(150, Elenco.Autor1);
         Respuesta(151, Elenco.Autor2);
 
-        await Exito(await EnBloque(Elenco.Brigada1, "responsable", new { ids = new long[] { 150, 151 }, documento = Elenco.Brigada3 }));
+        await Exito(await EnBloque(Elenco.Brigada1, "responsable", new { ids = new[] { "150", "151" }, documento = Elenco.Brigada3 }));
 
         FichasCreadas().Should().Be(2);
         foreach (var id in new long[] { 150, 151 })
         {
             (await TiposDeEventos(Elenco.Brigada1, id)).Should().BeEquivalentTo(new[] { "ingresada_formulario", "responsable_asignado", "lider_asignado" });
             var operaciones = EnBase(db => db.EventoPropuesta
-                .Where(e => e.EvtPrePropuesta!.PreIdRespuestaFormulario == id && e.EvtTieTipoEvento!.TieTipoEvento != "notificacion_slack")
+                .Where(e => e.EvtPrePropuesta!.PreIdRespuestaFormulario == id.ToString() && e.EvtTieTipoEvento!.TieTipoEvento != "notificacion_slack")
                 .Select(e => e.EvtIdOperacion).Distinct().ToList());
             operaciones.Should().HaveCount(1, $"los eventos de la propuesta {id} salen de una sola operación");
         }

@@ -30,7 +30,7 @@ public class DecisionLiderYRechazoTests : IDisposable
         => (await accion.Should().ThrowAsync<ErrorNegocioException>()).Which;
 
     private async Task<BrigadaDePoda.Api.Domain.Entidades.Propuesta> Ficha(long id = 1)
-        => await _h.Db.Propuesta.AsNoTracking().Include(p => p.PreCamCaminoLider).Include(p => p.PreCamCaminoBrigada).SingleAsync(p => p.PreIdRespuestaFormulario == id);
+        => await _h.Db.Propuesta.AsNoTracking().Include(p => p.PreCamCaminoLider).Include(p => p.PreCamCaminoBrigada).SingleAsync(p => p.PreIdRespuestaFormulario == id.ToString());
 
     private async Task<List<string>> Tipos(long id = 1)
     {
@@ -43,13 +43,13 @@ public class DecisionLiderYRechazoTests : IDisposable
     private Task Decidir(string camino, string? justificacion = Justificacion, int? personas = 3, decimal? horas = 6m, string lider = "800001")
     {
         _h.ComoUsuario(lider, "Líder");
-        return _h.CrearServicio().RegistrarDecisionLiderAsync(1, camino, justificacion, personas, horas);
+        return _h.CrearServicio().RegistrarDecisionLiderAsync("1", camino, justificacion, personas, horas);
     }
 
     private Task Rechazar(string usuario = "800001", string? justificacion = Justificacion, string? nuevo = "800002")
     {
         _h.ComoUsuario(usuario, "Líder");
-        return _h.CrearServicio().RechazarAsignacionAsync(1, justificacion, nuevo);
+        return _h.CrearServicio().RechazarAsignacionAsync("1", justificacion, nuevo);
     }
 
     // ---------------------------------------------------------------- R-DEC-11 / R-DEC-12
@@ -163,7 +163,7 @@ public class DecisionLiderYRechazoTests : IDisposable
     public async Task Rechazar_DescartaLaDecisionLaJustificacionYLaEstimacion_YRecalculaElEstado()
     {
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Simplificar);
+        await _h.CrearServicio().RegistrarDecisionBrigadaAsync("1", CaminoCodigo.Simplificar);
         await Decidir(CaminoCodigo.Mantener);                          // sin concordancia: en revisión
 
         await Rechazar();
@@ -196,7 +196,7 @@ public class DecisionLiderYRechazoTests : IDisposable
     public async Task Rechazar_ConLaBrigadaYaEnAclararProcedimiento_ConservaSuDecision()
     {
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.AclararProcedimiento);
+        await _h.CrearServicio().RegistrarDecisionBrigadaAsync("1", CaminoCodigo.AclararProcedimiento);
 
         await Rechazar();
 
@@ -269,12 +269,12 @@ public class DecisionLiderYRechazoTests : IDisposable
         _h.ComoUsuario("700001");
         if (responsable is not null)
         {
-            await _h.CrearServicio().AsignarResponsableAsync(1, responsable);
+            await _h.CrearServicio().AsignarResponsableAsync("1", responsable);
         }
 
         var tipo = (await _h.Db.TipoProyecto.AsNoTracking().SingleAsync(t => t.TipTipoProyecto == "organizacional")).TipIdTipoProyecto;
         var proyecto = await _h.CrearProyectos().CrearAsync(new ProyectoRequest { Nombre = "Macro A", IdTipoProyecto = tipo, DocumentoLider = "800002" });
-        await _h.CrearAsociacion().AsignarAsync(1, proyecto.Id);
+        await _h.CrearAsociacion().AsignarAsync("1", proyecto.Id);
         return proyecto.Id;
     }
 
@@ -283,7 +283,7 @@ public class DecisionLiderYRechazoTests : IDisposable
     {
         var idProyecto = await ConProyectoDelLider2Async();
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Simplificar);
+        await _h.CrearServicio().RegistrarDecisionBrigadaAsync("1", CaminoCodigo.Simplificar);
         await Decidir(CaminoCodigo.Mantener, lider: "800002");          // sin concordancia con la brigada ni con el autor: en revisión
 
         await Rechazar(usuario: "800002", nuevo: null);
@@ -316,13 +316,13 @@ public class DecisionLiderYRechazoTests : IDisposable
         await Rechazar(usuario: "800002", nuevo: null);
 
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Eliminar);   // otra actualización de gestión
-        await _h.CrearServicio().AsignarResponsableAsync(1, "700002");
+        await _h.CrearServicio().RegistrarDecisionBrigadaAsync("1", CaminoCodigo.Eliminar);   // otra actualización de gestión
+        await _h.CrearServicio().AsignarResponsableAsync("1", "700002");
 
         var ficha = await Ficha();
         ficha.PreIdDocumentoLider.Should().BeNull("la actualización no vuelve a guardar al jefe del autor (800001)");
         ficha.PreRechazoPendiente.Should().BeTrue();
-        var detalle = await _h.CrearConsulta().ObtenerAsync(1, paraLider: false);
+        var detalle = await _h.CrearConsulta().ObtenerAsync("1", paraLider: false);
         detalle!.Lider.Should().BeNull();
         detalle.Proyecto.Should().BeNull();
         detalle.LiderNoDisponible.Should().BeFalse();
@@ -335,7 +335,7 @@ public class DecisionLiderYRechazoTests : IDisposable
         await Rechazar(usuario: "800002", nuevo: null);
 
         _h.ComoUsuario("800002", "Líder Dos");
-        (await _h.CrearConsulta().ObtenerAsync(1, paraLider: true)).Should().BeNull();
+        (await _h.CrearConsulta().ObtenerAsync("1", paraLider: true)).Should().BeNull();
         (await _h.CrearConsulta().ListarAsync(new FiltroGestion { Alcance = "lider" }, paraLider: true)).Items.Should().BeEmpty();
         _h.ComoUsuario("800001", "Líder Uno");
         (await _h.CrearConsulta().ListarAsync(new FiltroGestion { Alcance = "lider" }, paraLider: true)).Items.Should().BeEmpty();
@@ -348,7 +348,7 @@ public class DecisionLiderYRechazoTests : IDisposable
         await Rechazar(usuario: "800002", nuevo: null);
         _h.ComoUsuario("700001");
 
-        await _h.CrearServicio().AsignarLiderAsync(1, "800001");
+        await _h.CrearServicio().AsignarLiderAsync("1", "800001");
 
         var ficha = await Ficha();
         ficha.PreRechazoPendiente.Should().BeFalse();
@@ -365,7 +365,7 @@ public class DecisionLiderYRechazoTests : IDisposable
         var tipo = (await _h.Db.TipoProyecto.AsNoTracking().SingleAsync(t => t.TipTipoProyecto == "organizacional")).TipIdTipoProyecto;
         var otro = await _h.CrearProyectos().CrearAsync(new ProyectoRequest { Nombre = "Macro B", IdTipoProyecto = tipo, DocumentoLider = "800001" });
 
-        await _h.CrearAsociacion().AsignarAsync(1, otro.Id);
+        await _h.CrearAsociacion().AsignarAsync("1", otro.Id);
 
         var ficha = await Ficha();
         ficha.PreRechazoPendiente.Should().BeFalse();
@@ -406,7 +406,7 @@ public class DecisionLiderYRechazoTests : IDisposable
     {
         await ConProyectoDelLider2Async();
         _h.ComoUsuario("700001");
-        await _h.CrearServicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Eliminar);
+        await _h.CrearServicio().RegistrarDecisionBrigadaAsync("1", CaminoCodigo.Eliminar);
         await Decidir(CaminoCodigo.Eliminar, lider: "800002");          // brigada = líder: decisión final
 
         (await Falla(() => Rechazar(usuario: "800002", nuevo: null))).Codigo.Should().Be("DECISION_FINAL_EXISTENTE");

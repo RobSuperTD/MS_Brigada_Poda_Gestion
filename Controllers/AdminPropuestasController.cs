@@ -1,4 +1,5 @@
 using BrigadaDePoda.Api.Data;
+using BrigadaDePoda.Api.Domain.Formulario;
 using BrigadaDePoda.Api.Funcionalidades;
 using BrigadaDePoda.Api.Seguridad;
 using BrigadaDePoda.Api.Servicios.Externos.Formulario;
@@ -36,9 +37,9 @@ public class AdminPropuestasController : ControllerBase
 
         var ids = await _db.Propuesta.AsNoTracking()
             .Where(p => p.PreEstado && p.PreIdRespuestaFormulario != null)
-            .Select(p => p.PreIdRespuestaFormulario!.Value)
+            .Select(p => p.PreIdRespuestaFormulario!)
             .ToListAsync(ct);
-        var huerfanas = ids.Where(id => !lectura.PorId.ContainsKey(id)).OrderBy(id => id).ToList();
+        var huerfanas = ids.Where(id => !lectura.PorId.ContainsKey(id)).OrderBy(id => id, IdRespuesta.OrdenNatural).ToList();
 
         return Ok(new
         {

@@ -60,7 +60,7 @@ public abstract class E2EBase : IAsyncLifetime
         {
             Colaborador = autor == Elenco.Autor1 ? Elenco.NombreAutor1 : $"Autor Reservado {autor}"
         };
-        App.Respuestas.Respuestas[id] = respuesta;
+        App.Respuestas.Respuestas[id.ToString()] = respuesta;
         return respuesta;
     }
 
@@ -135,7 +135,7 @@ public abstract class E2EBase : IAsyncLifetime
         => await Exito(await Cliente(quien).GetAsync($"/api/propuestas?{consulta}"));
 
     protected static IReadOnlyList<long> Ids(JsonElement lista)
-        => lista.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetInt64()).ToList();
+        => lista.GetProperty("items").EnumerateArray().Select(i => long.Parse(i.GetProperty("id").GetString()!)).ToList();
 
     protected Task<HttpResponseMessage> AsignarResponsable(string quien, long id, string documentoResponsable)
         => Cliente(quien).PatchAsync($"/api/propuestas/{id}/responsable", Json(new { documento = documentoResponsable }));

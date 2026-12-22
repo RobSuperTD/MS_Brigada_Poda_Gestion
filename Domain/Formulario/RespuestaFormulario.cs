@@ -10,7 +10,9 @@ namespace BrigadaDePoda.Api.Domain.Formulario;
 /// </summary>
 public sealed record RespuestaFormulario
 {
-    public long Id { get; init; }
+    /// <summary>ID de la respuesta (`RES_ID_RESPUESTA`, texto): el ID de Forms como texto («13») o un código histórico («EI-114»).</summary>
+    public string Id { get; init; } = string.Empty;
+
     public DateTime? FechaInicio { get; init; }
     public DateTime? FechaFinalizacion { get; init; }
 

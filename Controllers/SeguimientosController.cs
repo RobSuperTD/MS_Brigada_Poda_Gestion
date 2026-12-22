@@ -35,7 +35,7 @@ public class SeguimientosController : ControllerBase
     public async Task<ActionResult<object>> Listar(
         [FromQuery] DateTime? desde = null,
         [FromQuery] DateTime? hasta = null,
-        [FromQuery] long? propuesta = null,
+        [FromQuery] string? propuesta = null,
         [FromQuery] long? proyecto = null,
         CancellationToken ct = default)
     {

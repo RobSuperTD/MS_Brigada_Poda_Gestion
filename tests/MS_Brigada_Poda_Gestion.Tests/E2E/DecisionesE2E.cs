@@ -248,7 +248,7 @@ public class DecisionesE2E : E2EBase
                 db.Camino.Add(camino);
             }
 
-            (await db.Propuesta.SingleAsync(p => p.PreIdRespuestaFormulario == 150)).PreCamCaminoBrigada = camino;
+            (await db.Propuesta.SingleAsync(p => p.PreIdRespuestaFormulario == "150")).PreCamCaminoBrigada = camino;
             await db.SaveChangesAsync();
         }
 

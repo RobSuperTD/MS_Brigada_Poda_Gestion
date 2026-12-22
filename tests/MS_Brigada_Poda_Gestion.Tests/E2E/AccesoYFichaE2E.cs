@@ -71,7 +71,7 @@ public class AccesoYFichaE2E : E2EBase
 
         var detalle = await Detalle(Elenco.Brigada1, 150);
 
-        detalle.GetProperty("id").GetInt64().Should().Be(150, "el id público es el ID de respuesta de Forms");
+        detalle.GetProperty("id").GetString().Should().Be("150", "el id público es el ID de respuesta, como texto");
         detalle.GetProperty("estado").GetString().Should().Be("nueva");
         detalle.GetProperty("decisionUsuario").GetString().Should().Be("simplificar");
         detalle.GetProperty("responsable").ValueKind.Should().Be(JsonValueKind.Null);
@@ -125,7 +125,7 @@ public class AccesoYFichaE2E : E2EBase
 
         var ingreso = (await Eventos(Elenco.Brigada1, 150, "ingresada_formulario")).Single();
         ingreso.GetProperty("origen").GetString().Should().Be("sistema");
-        Datos(ingreso)!.Value.GetProperty("idRespuestaFormulario").GetInt64().Should().Be(150);
+        Datos(ingreso)!.Value.GetProperty("idRespuestaFormulario").GetString().Should().Be("150");
     }
 
     [Caso("CP-FIC-05", "Si el contenido cambia en el formulario, la siguiente actualización lo registra sin guardar valores")]
@@ -135,7 +135,7 @@ public class AccesoYFichaE2E : E2EBase
         await Exito(await DecidirBrigada(Elenco.Brigada1, 150, "eliminar"));
         (await Eventos(Elenco.Brigada1, 150, "contenido_modificado")).Should().BeEmpty();
 
-        App.Respuestas.Respuestas[150] = original with { Actividad = "Actividad editada en el Excel" };
+        App.Respuestas.Respuestas["150"] = original with { Actividad = "Actividad editada en el Excel" };
         await Exito(await DecidirBrigada(Elenco.Brigada1, 150, "simplificar"));
 
         var evento = (await Eventos(Elenco.Brigada1, 150, "contenido_modificado")).Single();

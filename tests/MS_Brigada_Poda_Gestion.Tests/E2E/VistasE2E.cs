@@ -8,7 +8,7 @@ namespace MS_Brigada_Poda_Gestion.Tests.E2E;
 public class VistasE2E : E2EBase
 {
     private static JsonElement Item(JsonElement lista, long id)
-        => lista.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetInt64() == id);
+        => lista.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetString() == id.ToString());
 
     [Caso("CP-VST-01", "El detalle cuenta los eventos que ve el usuario (sin lectura, avisos de Slack ni comentarios) y trae el umbral de alerta")]
     public async Task Vst01()

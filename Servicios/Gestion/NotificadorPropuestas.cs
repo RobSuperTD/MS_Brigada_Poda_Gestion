@@ -186,8 +186,8 @@ public sealed class NotificadorPropuestas : INotificadorPropuestas
     {
         var ids = resultados.SelectMany(r => r.Mensaje.Entregas).Select(e => e.Aviso.IdRespuestaFormulario).Distinct().ToList();
         var fichas = await _db.Propuesta
-            .Where(p => p.PreIdRespuestaFormulario != null && ids.Contains(p.PreIdRespuestaFormulario.Value) && p.PreEstado)
-            .ToDictionaryAsync(p => p.PreIdRespuestaFormulario!.Value, ct);
+            .Where(p => p.PreIdRespuestaFormulario != null && ids.Contains(p.PreIdRespuestaFormulario) && p.PreEstado)
+            .ToDictionaryAsync(p => p.PreIdRespuestaFormulario!, ct);
 
         foreach (var resultado in resultados)
         {

@@ -18,13 +18,15 @@ public sealed class MockRespuestaFormularioRepository : IRespuestaFormularioRepo
     }
 
     /// <summary>IDs de las respuestas sintéticas.</summary>
-    public static IReadOnlyList<long> Ids => Construir().Select(r => r.Id).ToList();
+    public static IReadOnlyList<string> Ids => Construir().Select(r => r.Id).ToList();
 
     public Task<InstantaneaRespuestas> ObtenerTodasAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(new InstantaneaRespuestas(_respuestas.Value, _reloj.GetUtcNow().UtcDateTime, false));
 
-    public async Task<RespuestaFormulario?> ObtenerPorIdAsync(long id, CancellationToken cancellationToken = default)
-        => (await ObtenerTodasAsync(cancellationToken)).PorId.GetValueOrDefault(id);
+    public async Task<RespuestaFormulario?> ObtenerPorIdAsync(string id, CancellationToken cancellationToken = default)
+        => IdRespuesta.Normalizar(id) is { } clave
+            ? (await ObtenerTodasAsync(cancellationToken)).PorId.GetValueOrDefault(clave)
+            : null;
 
     public void Invalidar()
     {
@@ -46,7 +48,7 @@ public sealed class MockRespuestaFormularioRepository : IRespuestaFormularioRepo
             string afectado, string herramienta, string control, string camino, string? area = "PRODUCCION")
             => new()
             {
-                Id = id,
+                Id = id.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 FechaInicio = new DateTime(2026, 11, 10, 8, 0, 0, DateTimeKind.Utc).AddDays(id % 20),
                 FechaFinalizacion = new DateTime(2026, 11, 10, 8, 12, 0, DateTimeKind.Utc).AddDays(id % 20),
                 Colaborador = nombre,

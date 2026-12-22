@@ -78,7 +78,7 @@ public class GestionPropuestaService
     // ======================================================================================
 
     /// <summary>Registra o cambia la decisión de la brigada (cualquier miembro). R-DEC-05 y R-DEC-07.</summary>
-    public Task RegistrarDecisionBrigadaAsync(long id, string camino, CancellationToken ct = default)
+    public Task RegistrarDecisionBrigadaAsync(string id, string camino, CancellationToken ct = default)
     {
         ValidarDecision(camino);
         return EjecutarAsync(async (op, avisos) =>
@@ -111,7 +111,7 @@ public class GestionPropuestaService
     /// <b>estimación de coste laboral</b> (R-DEC-12, personas y horas/mes por persona) son obligatorias con cualquier decisión.
     /// </summary>
     public Task RegistrarDecisionLiderAsync(
-        long id, string camino, string? justificacion, int? personas, decimal? horasMes, CancellationToken ct = default)
+        string id, string camino, string? justificacion, int? personas, decimal? horasMes, CancellationToken ct = default)
     {
         ValidarDecision(camino);
         var texto = ValidarJustificacion(justificacion);
@@ -199,7 +199,7 @@ public class GestionPropuestaService
     /// proyecto (R-DEC-14) la propuesta vuelve a la brigada: sin proyecto, sin líder y con la marca «asignación rechazada». Siempre con
     /// justificación, y solo mientras no haya decisión final.
     /// </summary>
-    public Task RechazarAsignacionAsync(long id, string? justificacion, string? documentoNuevoLider, CancellationToken ct = default)
+    public Task RechazarAsignacionAsync(string id, string? justificacion, string? documentoNuevoLider, CancellationToken ct = default)
     {
         var texto = ValidarJustificacion(justificacion);
         return EjecutarAsync(async (op, avisos) =>
@@ -357,7 +357,7 @@ public class GestionPropuestaService
     /// «mantener») y la propuesta se cierra. Solo desde <c>en_seguimiento</c>. Los seguimientos que sigan <c>programado</c> se cancelan
     /// (R-SEG-11).
     /// </summary>
-    public Task CerrarAsync(long id, int? personas, decimal? horasMes, CancellationToken ct = default)
+    public Task CerrarAsync(string id, int? personas, decimal? horasMes, CancellationToken ct = default)
         => EjecutarAsync(async (op, avisos) =>
         {
             var ctx = await CargarContextoAsync(id, ct);
@@ -432,7 +432,7 @@ public class GestionPropuestaService
     // ======================================================================================
 
     /// <summary>Asigna o reasigna el responsable: cualquier miembro de la brigada, a otro miembro activo (R-RESP-06).</summary>
-    public Task AsignarResponsableAsync(long id, string documento, CancellationToken ct = default)
+    public Task AsignarResponsableAsync(string id, string documento, CancellationToken ct = default)
         => EjecutarAsync(async (op, avisos) =>
         {
             var miembros = await _brigada.ObtenerAsync(ct);
@@ -454,7 +454,7 @@ public class GestionPropuestaService
         }, ct);
 
     /// <summary>La brigada asigna directamente un líder, elegido de la lista de líderes (R-LID-02 y R-LID-05).</summary>
-    public Task AsignarLiderAsync(long id, string documento, CancellationToken ct = default)
+    public Task AsignarLiderAsync(string id, string documento, CancellationToken ct = default)
         => EjecutarAsync(async (op, avisos) =>
         {
             var ctx = await CargarContextoAsync(id, ct);
@@ -544,7 +544,7 @@ public class GestionPropuestaService
     private static readonly string[] TiposProceso = { "critico", "soporte", "estrategico" };
 
     /// <summary>Clasificación interna de la brigada: solo cambia los campos informados (proceso, criticidad, duplicado, análisis).</summary>
-    public Task ClasificarAsync(long id, Dtos.Gestion.ClasificacionGestionRequest solicitud, CancellationToken ct = default)
+    public Task ClasificarAsync(string id, Dtos.Gestion.ClasificacionGestionRequest solicitud, CancellationToken ct = default)
         => EjecutarAsync(async (op, avisos) =>
         {
             if (solicitud.TipoProceso is not null && !TiposProceso.Contains(solicitud.TipoProceso))
@@ -611,7 +611,7 @@ public class GestionPropuestaService
         }, ct);
 
     /// <summary>Comentario interno de la brigada en la línea de tiempo (no lo ve el líder).</summary>
-    public Task ComentarAsync(long id, string comentario, CancellationToken ct = default)
+    public Task ComentarAsync(string id, string comentario, CancellationToken ct = default)
         => EjecutarAsync(async (op, avisos) =>
         {
             if (string.IsNullOrWhiteSpace(comentario))
@@ -634,25 +634,25 @@ public class GestionPropuestaService
     /// Aplica una acción a varias propuestas. Cada una va en su propia transacción: si una falla las demás
     /// siguen, y el resultado dice cuáles salieron bien.
     /// </summary>
-    public async Task<IReadOnlyList<Dtos.Gestion.ResultadoEnBloque>> EnBloqueAsync(
-        IReadOnlyList<long> ids, Func<long, Task> accion, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Dtos.Gestion.ResultadoEnBloquePropuesta>> EnBloqueAsync(
+        IReadOnlyList<string> ids, Func<string, Task> accion, CancellationToken ct = default)
     {
-        var resultados = new List<Dtos.Gestion.ResultadoEnBloque>();
+        var resultados = new List<Dtos.Gestion.ResultadoEnBloquePropuesta>();
         _avisosEnBloque = new List<AvisoPropuesta>();
         try
         {
-            foreach (var id in ids.Distinct())
+            foreach (var id in ids.Select(i => i?.Trim() ?? string.Empty).Distinct(IdRespuesta.Comparador))
             {
                 try
                 {
                     await accion(id);
-                    resultados.Add(new Dtos.Gestion.ResultadoEnBloque(id, true, null, null));
+                    resultados.Add(new Dtos.Gestion.ResultadoEnBloquePropuesta(id, true, null, null));
                 }
                 catch (ErrorNegocioException ex)
                 {
                     _db.ChangeTracker.Clear();
                     _caminos = null;
-                    resultados.Add(new Dtos.Gestion.ResultadoEnBloque(id, false, ex.Codigo, ex.Message));
+                    resultados.Add(new Dtos.Gestion.ResultadoEnBloquePropuesta(id, false, ex.Codigo, ex.Message));
                 }
             }
         }
@@ -853,7 +853,7 @@ public class GestionPropuestaService
     /// Pasa la propuesta de <c>en_proceso</c> con decisión final a <c>en_seguimiento</c> y programa su seguimiento (la brigada).
     /// <paramref name="fecha"/> es opcional: si falta, la calcula §5.3; si viene, solo debe ser futura.
     /// </summary>
-    public Task PasarASeguimientoAsync(long id, DateTime? fecha, CancellationToken ct = default)
+    public Task PasarASeguimientoAsync(string id, DateTime? fecha, CancellationToken ct = default)
         => EjecutarAsync(async (op, avisos) =>
         {
             var ctx = await CargarContextoAsync(id, ct);
@@ -924,7 +924,7 @@ public class GestionPropuestaService
     // Contexto, líder y utilidades
     // ======================================================================================
 
-    internal async Task<ContextoGestion> CargarContextoAsync(long id, CancellationToken ct)
+    internal async Task<ContextoGestion> CargarContextoAsync(string id, CancellationToken ct)
     {
         var respuesta = await _formulario.ObtenerPorIdAsync(id, ct)
                         ?? throw new ErrorNegocioException("NOT_FOUND", "La propuesta no existe.", 404);
@@ -935,7 +935,7 @@ public class GestionPropuestaService
             .Include(p => p.PreCamCaminoBrigada)
             .Include(p => p.PreCamCaminoLider)
             .Include(p => p.PreCamCaminoFinal)
-            .FirstOrDefaultAsync(p => p.PreIdRespuestaFormulario == id && p.PreEstado, ct);
+            .FirstOrDefaultAsync(p => p.PreIdRespuestaFormulario == respuesta.Id && p.PreEstado, ct);
 
         return new ContextoGestion { Contenido = contenido, Ficha = ficha };
     }
