@@ -48,9 +48,9 @@ public class CierreYResponsableE2E : E2EBase
     {
         await EnSeguimiento(150);
         var extra = await Leer(await Cliente(Elenco.Brigada1).PostAsync("/api/seguimientos",
-            Json(new { idPropuesta = 150, titulo = "Llamar", fechaProgramada = "2027-02-10T15:00:00Z", incluyeLider = true })));
+            Json(new { idPropuesta = "150", titulo = "Llamar", fechaProgramada = "2027-02-10T15:00:00Z", incluyeLider = true })));
         var hecho = await Leer(await Cliente(Elenco.Brigada1).PostAsync("/api/seguimientos",
-            Json(new { idPropuesta = 150, titulo = "Ya hecho", fechaProgramada = "2027-02-12T15:00:00Z" })));
+            Json(new { idPropuesta = "150", titulo = "Ya hecho", fechaProgramada = "2027-02-12T15:00:00Z" })));
         await Exito(await Cliente(Elenco.Brigada1).PatchAsync($"/api/seguimientos/{hecho.GetProperty("id").GetInt64()}/estado", Json(new { estado = "realizado" })));
 
         await Exito(await Cerrar(Elenco.Brigada1, 150, 2, 8m));

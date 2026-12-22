@@ -15,7 +15,8 @@ public sealed record AutorFormulario(string? Documento, string? Nombre);
 /// </summary>
 public sealed record PropuestaContenido
 {
-    public long IdRespuestaFormulario { get; init; }
+    /// <summary>ID de la respuesta (texto): «13» en el formulario, «EI-114» en el histórico.</summary>
+    public string IdRespuestaFormulario { get; init; } = string.Empty;
     public DateTime? FechaFormulario { get; init; }
     public AutorFormulario Autor { get; init; } = new(null, null);
     public string? Actividad { get; init; }

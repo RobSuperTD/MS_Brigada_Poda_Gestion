@@ -94,7 +94,10 @@ El usuario de la aplicación (`usr_mantenimiento`) solo **lee y escribe** datos;
 tablas y los permisos con **`Database/dba/01_brigada_poda_gestion.sql`** (se ejecuta una
 vez, con el rol dueño, sobre la base de la aplicación; también registra la migración en
 `brigada_poda_gestion."__EFMigrationsHistory"`). **Tanda 4:** sobre una base que ya tiene el 01, el DBA ejecuta además **`Database/dba/03_tanda_cuatro.sql`**
-(una vez, después del 01; una sola transacción; solo agrega columnas y amplía dos `CHECK`, no toca datos). Permisos: `SELECT, INSERT, UPDATE` (sin `DELETE`: el Gobierno de Datos
+(una vez, después del 01; una sola transacción; solo agrega columnas y amplía dos `CHECK`, no toca datos). **ID de respuesta de texto:**
+`RES_ID_RESPUESTA` de Snowflake pasó de `NUMBER` a `VARCHAR` (el formulario trae «13»; el histórico, «EI-114» o «NO-246»), así que el DBA ejecuta además
+**`Database/dba/05_id_respuesta_texto.sql`** (una vez, después del 04 o del consolidado 03_04, y **antes** de desplegar la versión nueva): pasa
+`bpg_propuesta.pre_id_respuesta_formulario` de `bigint` a `varchar(50)` conservando los valores. Permisos: `SELECT, INSERT, UPDATE` (sin `DELETE`: el Gobierno de Datos
 prohíbe el borrado físico). La API no migra ni siembra al arrancar; los catálogos se cargan una vez con `-- --seed` (idempotente) usando ese mismo usuario.
 
 `Database/dba/02_verificar_nomenclatura.sql` (solo lectura) lista los objetos que incumplan estas reglas; debe devolver cero filas.

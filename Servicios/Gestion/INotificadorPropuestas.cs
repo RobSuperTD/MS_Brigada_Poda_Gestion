@@ -26,7 +26,7 @@ public static class TipoAviso
 public sealed record AvisoPropuesta
 {
     public required string Tipo { get; init; }
-    public required long IdRespuestaFormulario { get; init; }
+    public required string IdRespuestaFormulario { get; init; }
     public required Guid Operacion { get; init; }
     public long IdFicha { get; init; }
     public string? Actividad { get; init; }

@@ -8,7 +8,7 @@ namespace MS_Brigada_Poda_Gestion.Tests.E2E;
 public class LiderE2E : E2EBase
 {
     private static JsonElement Item(JsonElement lista, long id)
-        => lista.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetInt64() == id);
+        => lista.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetString() == id.ToString());
 
     [Caso("CP-LID-01", "El líder se muestra desde el principio: es el jefe del autor, «por jerarquía» y sin confirmar")]
     public async Task Lid01()
@@ -38,8 +38,8 @@ public class LiderE2E : E2EBase
         var lider1 = await Exito(await Cliente(Elenco.Lider1).GetAsync("/api/propuestas?alcance=lider"));
         var lider2 = await Exito(await Cliente(Elenco.Lider2).GetAsync("/api/propuestas?alcance=lider"));
 
-        lider1.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetInt64()).Should().BeEquivalentTo(new[] { 100L, 101L });
-        lider2.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetInt64()).Should().BeEquivalentTo(new[] { 102L });
+        lider1.GetProperty("items").EnumerateArray().Select(i => long.Parse(i.GetProperty("id").GetString()!)).Should().BeEquivalentTo(new[] { 100L, 101L });
+        lider2.GetProperty("items").EnumerateArray().Select(i => long.Parse(i.GetProperty("id").GetString()!)).Should().BeEquivalentTo(new[] { 102L });
         FichasCreadas().Should().Be(0, "ver «Gestionar decisiones» no crea fichas");
     }
 

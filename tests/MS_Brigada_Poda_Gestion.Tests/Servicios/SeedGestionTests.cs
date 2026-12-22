@@ -59,7 +59,7 @@ public class SeedGestionTests
 
         ctx.Db.Propuesta.Add(new Propuesta
         {
-            PreIdRespuestaFormulario = 150,
+            PreIdRespuestaFormulario = "150",
             PreUsuarioCreacion = "sistema",
             PreFechaCreacion = DateTime.UtcNow
         });

@@ -1,4 +1,5 @@
 using System.Text;
+using BrigadaDePoda.Api.Domain.Formulario;
 using BrigadaDePoda.Api.Domain.Servicios;
 
 namespace BrigadaDePoda.Api.Servicios.Gestion;
@@ -121,7 +122,7 @@ public static class ConstructorMensajesSlack
     /// <summary>Un solo mensaje para varias propuestas de una acción en bloque (decisión #45).</summary>
     public static string Resumen(string tipoAviso, string destinatario, IReadOnlyList<AvisoPropuesta> avisos, string urlApp)
     {
-        var ids = avisos.Select(a => a.IdRespuestaFormulario).Distinct().OrderBy(i => i).ToList();
+        var ids = avisos.Select(a => a.IdRespuestaFormulario).Distinct().OrderBy(i => i, IdRespuesta.OrdenNatural).ToList();
         var lista = string.Join(", ", ids.Take(MaximoEnResumen).Select(i => $"#{i}"));
         if (ids.Count > MaximoEnResumen)
         {
@@ -158,8 +159,8 @@ public static class ConstructorMensajesSlack
             ? $"{separador}En seguimiento: el primer seguimiento es el {CalendarioLaboral.FechaEnBogota(fecha):dd/MM/yyyy}."
             : string.Empty;
 
-    private static string EnlacePropuesta(string urlApp, long id)
-        => $"<{urlApp.TrimEnd('/')}/propuesta/{id}|Ir a la propuesta>";
+    private static string EnlacePropuesta(string urlApp, string id)
+        => $"<{urlApp.TrimEnd('/')}/propuesta/{Uri.EscapeDataString(id)}|Ir a la propuesta>";
 
     private static string Etiqueta(string? decision)
         => string.IsNullOrWhiteSpace(decision) ? "sin definir" : decision.Replace('_', ' ');

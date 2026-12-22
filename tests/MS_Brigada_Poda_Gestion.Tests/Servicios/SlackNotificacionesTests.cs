@@ -53,10 +53,10 @@ public class SlackNotificacionesTests : IDisposable
         _h.ComoUsuario("700001", "Miembro Uno");
         if (conResponsable)
         {
-            await Servicio().AsignarResponsableAsync(id, "700001");
+            await Servicio().AsignarResponsableAsync(id.ToString(), "700001");
         }
 
-        await Servicio().RegistrarDecisionBrigadaAsync(id, CaminoCodigo.Eliminar);
+        await Servicio().RegistrarDecisionBrigadaAsync(id.ToString(), CaminoCodigo.Eliminar);
         _h.ComoUsuario("800001", "Líder Uno");
         await Servicio().RegistrarDecisionLiderAsync(id, CaminoCodigo.Eliminar);
     }
@@ -79,7 +79,7 @@ public class SlackNotificacionesTests : IDisposable
     {
         _h.ComoUsuario("700001", "Miembro Uno");
 
-        await Servicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Eliminar);
+        await Servicio().RegistrarDecisionBrigadaAsync("1", CaminoCodigo.Eliminar);
 
         // El responsable no se asigna solo: solo se avisa al líder derivado.
         var mensaje = _slack.Enviados.Should().ContainSingle().Subject;
@@ -120,7 +120,7 @@ public class SlackNotificacionesTests : IDisposable
     {
         _h.ComoUsuario("700001", "Miembro Uno");
 
-        await Servicio().AsignarResponsableAsync(1, "700002");
+        await Servicio().AsignarResponsableAsync("1", "700002");
 
         _slack.Enviados.Should().HaveCount(2);
         _slack.Enviados.Single(e => e.Correo == "dos@ejemplo.invalid").Mensaje.Should().Contain("*responsable*");
@@ -132,7 +132,7 @@ public class SlackNotificacionesTests : IDisposable
     {
         _h.ComoUsuario("700001", "Miembro Uno");
 
-        await Servicio().AsignarResponsableAsync(1, "700001");
+        await Servicio().AsignarResponsableAsync("1", "700001");
 
         _slack.Enviados.Should().Contain(e => e.Correo == "uno@ejemplo.invalid" && e.Mensaje.Contains("*responsable*"),
             "es una parte involucrada aunque haya sido quien actuó");
@@ -142,10 +142,10 @@ public class SlackNotificacionesTests : IDisposable
     public async Task AlPedirAclarar_SeAvisaAlLiderYAlResponsable_PeroNoAlAutor()
     {
         _h.ComoUsuario("700001", "Miembro Uno");
-        await Servicio().AsignarResponsableAsync(1, "700002");
+        await Servicio().AsignarResponsableAsync("1", "700002");
         _slack.Enviados.Clear();
 
-        await Servicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.AclararProcedimiento);
+        await Servicio().RegistrarDecisionBrigadaAsync("1", CaminoCodigo.AclararProcedimiento);
 
         _slack.Enviados.Select(e => e.Correo).Should().BeEquivalentTo(new[] { "lider1@ejemplo.invalid", "dos@ejemplo.invalid" });
         _slack.Enviados.Should().OnlyContain(e => e.Mensaje.Contains("aclarar el procedimiento") && e.Mensaje.Contains("#1")
@@ -158,11 +158,11 @@ public class SlackNotificacionesTests : IDisposable
         _h.Agregar(GestionHarness.Respuesta(2));
         _h.ComoUsuario("700001", "Miembro Uno");
         var servicio = Servicio();
-        await servicio.AsignarResponsableAsync(1, "700002");
-        await servicio.AsignarResponsableAsync(2, "700002");
+        await servicio.AsignarResponsableAsync("1", "700002");
+        await servicio.AsignarResponsableAsync("2", "700002");
         _slack.Enviados.Clear();
 
-        await servicio.EnBloqueAsync(new long[] { 1, 2 }, id => servicio.RegistrarDecisionBrigadaAsync(id, CaminoCodigo.AclararProcedimiento));
+        await servicio.EnBloqueAsync(new[] { "1", "2" }, id => servicio.RegistrarDecisionBrigadaAsync(id, CaminoCodigo.AclararProcedimiento));
 
         _slack.Enviados.Should().HaveCount(2, "uno al líder y uno al responsable, no cuatro");
         _slack.Enviados.Should().OnlyContain(e => e.Mensaje.Contains("*2*") && e.Mensaje.Contains("aclarar el procedimiento"));
@@ -174,13 +174,13 @@ public class SlackNotificacionesTests : IDisposable
         // Asignaciones, decisión final y cierre de una propuesta; aclarar procedimiento y un resumen en bloque en otras.
         await DecisionFinalAsync(1);
         _h.ComoUsuario("700001", "Miembro Uno");
-        await Servicio().CerrarAsync(1, 3, 12m);
+        await Servicio().CerrarAsync("1", 3, 12m);
         _h.Agregar(GestionHarness.Respuesta(2));
         _h.Agregar(GestionHarness.Respuesta(3));
-        await Servicio().AsignarResponsableAsync(2, "700002");
-        await Servicio().RegistrarDecisionBrigadaAsync(2, CaminoCodigo.AclararProcedimiento);
+        await Servicio().AsignarResponsableAsync("2", "700002");
+        await Servicio().RegistrarDecisionBrigadaAsync("2", CaminoCodigo.AclararProcedimiento);
         var servicio = Servicio();
-        await servicio.EnBloqueAsync(new long[] { 2, 3 }, id => servicio.AsignarResponsableAsync(id, "700001"));
+        await servicio.EnBloqueAsync(new[] { "2", "3" }, id => servicio.AsignarResponsableAsync(id, "700001"));
 
         _slack.Enviados.Should().NotBeEmpty();
         _slack.Enviados.Should().OnlyContain(e => e.Mensaje.StartsWith(":scissors: *Brigada de Poda* · "),
@@ -216,7 +216,7 @@ public class SlackNotificacionesTests : IDisposable
         _h.Agregar(GestionHarness.Respuesta(2, actividad: "<!channel> & <https://malo.invalid|click>"));
         _h.ComoUsuario("700001", "Miembro Uno");
 
-        await Servicio().RegistrarDecisionBrigadaAsync(2, CaminoCodigo.Eliminar);
+        await Servicio().RegistrarDecisionBrigadaAsync("2", CaminoCodigo.Eliminar);
 
         var mensaje = _slack.Enviados.Single().Mensaje;
         mensaje.Should().Contain("&lt;!channel&gt; &amp; &lt;https://malo.invalid|click&gt;");
@@ -237,7 +237,7 @@ public class SlackNotificacionesTests : IDisposable
     {
         _h.ComoUsuario("700001", "Miembro Uno");
 
-        await Servicio().AsignarLiderAsync(1, "800002"); // 800002 no tiene correo
+        await Servicio().AsignarLiderAsync("1", "800002"); // 800002 no tiene correo
 
         _slack.Enviados.Should().BeEmpty();
         var evento = (await EventosSlack()).Should().ContainSingle().Subject;
@@ -251,7 +251,7 @@ public class SlackNotificacionesTests : IDisposable
         _slack.Resultado = new ResultadoEnvioSlack(false, "HTTP_500");
         _h.ComoUsuario("700001", "Miembro Uno");
 
-        await Servicio().RegistrarDecisionBrigadaAsync(1, CaminoCodigo.Eliminar);
+        await Servicio().RegistrarDecisionBrigadaAsync("1", CaminoCodigo.Eliminar);
 
         (await _h.Db.Propuesta.AsNoTracking().SingleAsync()).PreCamIdCaminoBrigada.Should().NotBeNull("la decisión se confirmó");
         (await EventosSlack()).Should().ContainSingle().Which.Datos.Should().Contain("fallida").And.Contain("HTTP_500");
@@ -261,7 +261,7 @@ public class SlackNotificacionesTests : IDisposable
     public async Task SiElEnvioExplota_ElNotificadorRealNoLanza()
     {
         var real = _h.CrearNotificadorReal(new SlackQueLanza());
-        var aviso = new AvisoPropuesta { Tipo = TipoAviso.LiderAsignado, IdRespuestaFormulario = 1, Operacion = Guid.NewGuid(), DocumentoLider = "800001" };
+        var aviso = new AvisoPropuesta { Tipo = TipoAviso.LiderAsignado, IdRespuestaFormulario = "1", Operacion = Guid.NewGuid(), DocumentoLider = "800001" };
 
         var envio = () => real.NotificarAsync(new[] { aviso });
 
@@ -293,7 +293,7 @@ public class SlackNotificacionesTests : IDisposable
         _h.ComoUsuario("700001", "Miembro Uno");
         var servicio = Servicio();
 
-        var resultados = await servicio.EnBloqueAsync(new long[] { 1, 2, 3 }, id => servicio.AsignarResponsableAsync(id, "700002"));
+        var resultados = await servicio.EnBloqueAsync(new[] { "1", "2", "3" }, id => servicio.AsignarResponsableAsync(id, "700002"));
 
         resultados.Should().OnlyContain(r => r.Ok);
         _slack.Enviados.Should().HaveCount(2, "uno al responsable y uno al líder, no seis");
@@ -312,7 +312,7 @@ public class SlackNotificacionesTests : IDisposable
         _h.ComoUsuario("700001", "Miembro Uno");
         var servicio = Servicio();
 
-        await servicio.EnBloqueAsync(new long[] { 1 }, id => servicio.AsignarResponsableAsync(id, "700002"));
+        await servicio.EnBloqueAsync(new[] { "1" }, id => servicio.AsignarResponsableAsync(id, "700002"));
 
         _slack.Enviados.Single(e => e.Correo == "dos@ejemplo.invalid").Mensaje.Should().Contain("*responsable* de la propuesta *#1*");
     }
@@ -322,7 +322,7 @@ public class SlackNotificacionesTests : IDisposable
     {
         _h.ComoUsuario("700001", "Miembro Uno");
 
-        var accion = () => Servicio().RegistrarDecisionBrigadaAsync(1, "no_existe");
+        var accion = () => Servicio().RegistrarDecisionBrigadaAsync("1", "no_existe");
 
         await accion.Should().ThrowAsync<Exception>();
         _slack.Enviados.Should().BeEmpty();
@@ -347,7 +347,7 @@ public class SlackNotificacionesTests : IDisposable
     public void LosMensajesDeResumen_ListanLosPrimerosDiezYContanElResto()
     {
         var avisos = Enumerable.Range(1, 13)
-            .Select(i => new AvisoPropuesta { Tipo = TipoAviso.ResponsableAsignado, IdRespuestaFormulario = i, Operacion = Guid.NewGuid() })
+            .Select(i => new AvisoPropuesta { Tipo = TipoAviso.ResponsableAsignado, IdRespuestaFormulario = i.ToString(), Operacion = Guid.NewGuid() })
             .ToList();
 
         var texto = ConstructorMensajesSlack.Resumen(TipoAviso.ResponsableAsignado, TipoDestinatario.Brigada, avisos, "https://app.invalid/x/");
@@ -361,7 +361,7 @@ public class SlackNotificacionesTests : IDisposable
     {
         var aviso = new AvisoPropuesta
         {
-            Tipo = TipoAviso.Cierre, IdRespuestaFormulario = 7, Operacion = Guid.NewGuid(), Actividad = "Cuadrar caja",
+            Tipo = TipoAviso.Cierre, IdRespuestaFormulario = "7", Operacion = Guid.NewGuid(), Actividad = "Cuadrar caja",
             DecisionFinal = "simplificar", Cerrada = true, Personas = 3, HorasMes = 12.5m, Concordancia = "brigada+lider"
         };
 

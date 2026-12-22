@@ -61,7 +61,7 @@ public class MapeadorFormularioTests
 
     private static RespuestaFormulario Base() => new()
     {
-        Id = 150,
+        Id = "150",
         FechaFinalizacion = new DateTime(2026, 11, 20, 9, 30, 0),
         Colaborador = "  Persona Sintética  ",
         IdColaborador = " 1000000001 ",
@@ -85,7 +85,7 @@ public class MapeadorFormularioTests
     {
         var c = _mapeador.Mapear(Base(), Catalogos);
 
-        c.IdRespuestaFormulario.Should().Be(150);
+        c.IdRespuestaFormulario.Should().Be("150");
         c.Autor.Documento.Should().Be("1000000001");
         c.Autor.Nombre.Should().Be("Persona Sintética");
         c.Actividad.Should().Be("Consolidar ventas");

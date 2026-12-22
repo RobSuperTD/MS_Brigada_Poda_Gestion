@@ -32,7 +32,8 @@ public sealed record FuenteResponse(DateTime ActualizadoEnUtc, bool Desactualiza
 /// </summary>
 public record PropuestaGestionResponse
 {
-    public long Id { get; init; }
+    /// <summary>ID de respuesta (texto): «13» del formulario o «EI-114» del histórico.</summary>
+    public string Id { get; init; } = string.Empty;
     public DateTime? Fecha { get; init; }
     public string? Actividad { get; init; }
     public OpcionCatalogo? TipoSituacion { get; init; }

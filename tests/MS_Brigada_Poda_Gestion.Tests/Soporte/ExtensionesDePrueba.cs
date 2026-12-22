@@ -11,5 +11,5 @@ public static class ExtensionesDePrueba
     /// La decisión del líder con una justificación y una estimación válidas (tanda 4: son obligatorias): 2 personas, 4,5 horas/mes por persona.
     /// </summary>
     public static Task RegistrarDecisionLiderAsync(this GestionPropuestaService servicio, long id, string camino)
-        => servicio.RegistrarDecisionLiderAsync(id, camino, JustificacionDePrueba, 2, 4.5m);
+        => servicio.RegistrarDecisionLiderAsync(id.ToString(), camino, JustificacionDePrueba, 2, 4.5m);
 }

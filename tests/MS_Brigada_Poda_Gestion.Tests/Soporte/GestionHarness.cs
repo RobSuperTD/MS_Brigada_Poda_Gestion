@@ -106,12 +106,12 @@ public sealed class NotificadorCaptura : INotificadorPropuestas
 
 public sealed class RespuestasFalsas : IRespuestaFormularioRepository
 {
-    public Dictionary<long, RespuestaFormulario> Respuestas { get; } = new();
+    public Dictionary<string, RespuestaFormulario> Respuestas { get; } = new();
 
     public Task<InstantaneaRespuestas> ObtenerTodasAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(new InstantaneaRespuestas(Respuestas.Values.ToList(), DateTime.UtcNow, false));
 
-    public Task<RespuestaFormulario?> ObtenerPorIdAsync(long id, CancellationToken cancellationToken = default)
+    public Task<RespuestaFormulario?> ObtenerPorIdAsync(string id, CancellationToken cancellationToken = default)
         => Task.FromResult(Respuestas.GetValueOrDefault(id));
 
     public void Invalidar()
@@ -169,7 +169,11 @@ public sealed class GestionHarness : IDisposable
     public LideresService Lideres => new(Organizacion, Personas, NullLogger<LideresService>.Instance);
     public GestionPropuestaService Servicio { get; private set; }
 
-    public static RespuestaFormulario Respuesta(long id, string autor = "900001", string camino = "Eliminar", string? actividad = null) => new()
+    public static RespuestaFormulario Respuesta(long id, string autor = "900001", string camino = "Eliminar", string? actividad = null)
+        => Respuesta(id.ToString(), autor, camino, actividad);
+
+    /// <summary>Respuesta con ID de texto: «13» del formulario o «EI-114» del histórico.</summary>
+    public static RespuestaFormulario Respuesta(string id, string autor = "900001", string camino = "Eliminar", string? actividad = null) => new()
     {
         Id = id,
         FechaFinalizacion = new DateTime(2026, 11, 20, 9, 30, 0),

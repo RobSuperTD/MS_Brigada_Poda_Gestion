@@ -67,7 +67,7 @@ public sealed class RespuestasControladas : IRespuestaFormularioRepository
         return Task.FromResult(new InstantaneaRespuestas(_datos.Respuestas.Values.ToList(), DateTime.UtcNow, Desactualizada));
     }
 
-    public Task<RespuestaFormulario?> ObtenerPorIdAsync(long id, CancellationToken cancellationToken = default)
+    public Task<RespuestaFormulario?> ObtenerPorIdAsync(string id, CancellationToken cancellationToken = default)
     {
         Revisar();
         return Task.FromResult(_datos.Respuestas.GetValueOrDefault(id));

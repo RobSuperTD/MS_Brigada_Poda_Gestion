@@ -10,7 +10,7 @@ public class SeguimientosE2E : E2EBase
     private Task<HttpResponseMessage> Programar(string quien, object cuerpo) => Cliente(quien).PostAsync("/api/seguimientos", Json(cuerpo));
 
     private static object SobrePropuesta(long id, string titulo = "Llamar al área", string fecha = "2026-12-22T15:00:00Z", string? responsable = null, bool incluyeLider = false)
-        => new { idPropuesta = id, titulo, fechaProgramada = fecha, documentoResponsable = responsable, incluyeLider };
+        => new { idPropuesta = id.ToString(), titulo, fechaProgramada = fecha, documentoResponsable = responsable, incluyeLider };
 
     private static object SobreProyecto(long id, string titulo = "Revisar avance", string fecha = "2026-12-23T15:00:00Z")
         => new { idProyecto = id, titulo, fechaProgramada = fecha };

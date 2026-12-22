@@ -95,7 +95,7 @@ public sealed class AccionEnBloqueRequest
 {
     [Required]
     [MinLength(1)]
-    public List<long> Ids { get; set; } = new();
+    public List<string> Ids { get; set; } = new();
 
     public string? Documento { get; set; }
     public string? Camino { get; set; }
@@ -103,3 +103,6 @@ public sealed class AccionEnBloqueRequest
 }
 
 public sealed record ResultadoEnBloque(long Id, bool Ok, string? Codigo, string? Mensaje);
+
+/// <summary>Resultado de una acción en bloque sobre propuestas; <paramref name="Id"/> es el ID de respuesta (texto).</summary>
+public sealed record ResultadoEnBloquePropuesta(string Id, bool Ok, string? Codigo, string? Mensaje);

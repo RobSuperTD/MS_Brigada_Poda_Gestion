@@ -154,7 +154,7 @@ public class ConsultaPropuestasService
     // ======================================================================================
 
     /// <summary>Detalle de una propuesta, o <c>null</c> si no existe o no es visible para el usuario.</summary>
-    public async Task<PropuestaDetalleGestionResponse?> ObtenerAsync(long id, bool paraLider, CancellationToken ct = default)
+    public async Task<PropuestaDetalleGestionResponse?> ObtenerAsync(string id, bool paraLider, CancellationToken ct = default)
     {
         var (vista, fuente) = await CargarUnaAsync(id, ct);
         if (paraLider && vista is not null && vista.Lider.NoDisponible)
@@ -254,7 +254,7 @@ public class ConsultaPropuestasService
     /// líder solo los eventos marcados para él y los nombres de la brigada salen como «Brigada de Poda».
     /// </summary>
     public async Task<IReadOnlyList<EventoGestionResponse>?> ObtenerEventosAsync(
-        long id, bool paraLider, DateTime? desde, DateTime? hasta, string[]? tipos, CancellationToken ct = default)
+        string id, bool paraLider, DateTime? desde, DateTime? hasta, string[]? tipos, CancellationToken ct = default)
     {
         var (vista, _) = await CargarUnaAsync(id, ct);
         if (vista is null || (paraLider && !(vista.Lider.TieneLider && vista.Lider.Documento == _usuario.Documento)))
@@ -314,7 +314,8 @@ public class ConsultaPropuestasService
         var instantanea = await _formulario.ObtenerTodasAsync(ct);
         var catalogos = await _catalogos.ObtenerAsync(ct);
         var fichas = await ConsultaFichas().Where(p => p.PreIdRespuestaFormulario != null).ToListAsync(ct);
-        var porId = fichas.GroupBy(f => f.PreIdRespuestaFormulario!.Value).ToDictionary(g => g.Key, g => g.First());
+        var porId = fichas.GroupBy(f => f.PreIdRespuestaFormulario!, IdRespuesta.Comparador)
+            .ToDictionary(g => g.Key, g => g.First(), IdRespuesta.Comparador);
 
         var vistas = new List<Vista>(instantanea.Respuestas.Count);
         var estructuraCaida = false;
@@ -356,10 +357,11 @@ public class ConsultaPropuestasService
         return (vistas, new FuenteResponse(instantanea.ActualizadoEnUtc, instantanea.Desactualizada));
     }
 
-    private async Task<(Vista? Vista, FuenteResponse Fuente)> CargarUnaAsync(long id, CancellationToken ct)
+    private async Task<(Vista? Vista, FuenteResponse Fuente)> CargarUnaAsync(string id, CancellationToken ct)
     {
         var instantanea = await _formulario.ObtenerTodasAsync(ct);
         var fuente = new FuenteResponse(instantanea.ActualizadoEnUtc, instantanea.Desactualizada);
+        id = IdRespuesta.Normalizar(id) ?? string.Empty;
         if (!instantanea.PorId.TryGetValue(id, out var respuesta))
         {
             return (null, fuente);
@@ -514,7 +516,7 @@ public class ConsultaPropuestasService
             bool Contiene(string? campo) => NormalizadorTexto.Normalizar(campo).Contains(texto, StringComparison.Ordinal);
 
             consulta = consulta.Where(v =>
-                v.Contenido.IdRespuestaFormulario.ToString().Contains(crudo, StringComparison.Ordinal)
+                v.Contenido.IdRespuestaFormulario.Contains(crudo, StringComparison.OrdinalIgnoreCase)
                 || Contiene(v.Contenido.Actividad)
                 || (v.Ficha?.PrePropuestaProyectos.Any(x => x.PprEstado && Contiene(x.PprPryProyecto?.PryProyecto)) ?? false)
                 || (!paraLider
@@ -568,6 +570,13 @@ public class ConsultaPropuestasService
         return consulta;
     }
 
+    /// <summary>Clave de orden del ID de respuesta: natural (13 antes que 100, EI-9 antes que EI-114).</summary>
+    private readonly record struct ClaveId(string Id) : IComparable
+    {
+        public int CompareTo(object? obj)
+            => obj is ClaveId otra ? IdRespuesta.OrdenNatural.Compare(Id, otra.Id) : 1;
+    }
+
     private static IEnumerable<Vista> Ordenar(IEnumerable<Vista> consulta, FiltroGestion f)
     {
         var descendente = !string.Equals(f.Direccion, "asc", StringComparison.OrdinalIgnoreCase);
@@ -575,7 +584,7 @@ public class ConsultaPropuestasService
 
         Func<Vista, IComparable?> selector = clave switch
         {
-            "id" => v => v.Contenido.IdRespuestaFormulario,
+            "id" => v => new ClaveId(v.Contenido.IdRespuestaFormulario),
             "autor" => v => Clave(v.Contenido.Autor.Nombre),
             "actividad" => v => Clave(v.Contenido.Actividad),
             "estado" => v => v.Ficha?.PreEstadoPropuesta ?? EstadoPropuesta.Nueva,
@@ -597,7 +606,7 @@ public class ConsultaPropuestasService
         // Los valores vacíos van siempre al final, sin importar la dirección.
         var ordenada = consulta.OrderBy(v => selector(v) is null);
         ordenada = descendente ? ordenada.ThenByDescending(selector) : ordenada.ThenBy(selector);
-        return ordenada.ThenBy(v => v.Contenido.IdRespuestaFormulario);
+        return ordenada.ThenBy(v => v.Contenido.IdRespuestaFormulario, IdRespuesta.OrdenNatural);
     }
 
     /// <summary>Código de una decisión guardada; «automatizar» (anterior a la tanda 4) se lee como «simplificar».</summary>
